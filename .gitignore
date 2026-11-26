@@ -1,0 +1,24 @@
+# ownback/Ryzentosh: control plane only. Every Ryzentosh-* folder is its own git repo.
+/Ryzentosh-*/
+/repositories/
+/.worktrees/
+
+# Local, private or bulky. Never committed.
+/.private/
+/backups-local/
+/logs-local/
+/artifacts/
+/staging/
+/temp/
+.agents/state/locks/*.lock
+.agents/state/session-*.json
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/worktrees/
+
+# OS / editor noise
+.DS_Store
+._*
+*.swp
+tools/bin/

@@ -1,0 +1,141 @@
+#!/usr/bin/python3
+"""PreToolUse guard for writes to ESPs, /System and /Library/Extensions.
+
+Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md):
+- Internal ESP: never-touch paths are always blocked. Writable paths need the EFI lock held by the root orchestrator.
+- USB known-good ESP: writes need the EFI lock (promotion only).
+- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons: need the EFI lock (root orchestrator).
+- Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
+  they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
+This is a guard rail against mistakes, not a security boundary.
+"""
+import os
+import re
+import shlex
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from ryz_common import (ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE,  # noqa: E402
+                        block, lock_held_by_root, read_input)
+
+data = read_input()
+tool = data.get("tool_name", "")
+inp = data.get("tool_input", {}) or {}
+cwd = data.get("cwd") or os.getcwd()
+
+
+def esp_rel(path):
+    for base in (ESP_INTERNAL, ESP_USB):
+        if path == base or path.startswith(base + "/"):
+            return base, path[len(base):].lstrip("/")
+    return None, None
+
+
+def check_path(path, how):
+    path = os.path.normpath(os.path.expanduser(path))
+    base, rel = esp_rel(path)
+    if base == ESP_INTERNAL:
+        if any(rel == n or rel.startswith(n + "/") for n in ESP_NEVER) or rel in ("", "EFI"):
+            block("%s on '%s' is never allowed: the internal ESP is shared with Linux (Limine). "
+                  "Only EFI/OC*, opencore-*.txt and RYZENTOSH-BRIDGE are writable." % (how, path))
+        ok = any(rel == w or rel.startswith(w + "/") for w in ESP_WRITABLE) or ESP_WRITABLE_RE.match(rel)
+        if not ok:
+            block("%s on '%s' is outside the writable ESP paths." % (how, path))
+        if rel.startswith("RYZENTOSH-BRIDGE"):
+            return
+        if not lock_held_by_root(cwd):
+            block("%s on '%s' needs the EFI lock held by the Root Orchestrator (tools/efi-lock acquire)." % (how, path))
+        return
+    if base == ESP_USB:
+        if not lock_held_by_root(cwd):
+            block("%s on the known-good USB '%s' needs the EFI lock (promotion only)." % (how, path))
+        return
+    if path.startswith("/System/") or path == "/System":
+        block("%s on '%s': /System is sealed. Never write there." % (how, path))
+    for p in ("/Library/Extensions", "/Library/LaunchDaemons", "/Library/LaunchAgents"):
+        if path.startswith(p):
+            if not lock_held_by_root(cwd):
+                block("%s on '%s' changes the live system; it needs the EFI lock held by the Root Orchestrator." % (how, path))
+
+
+if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+    fp = inp.get("file_path") or inp.get("notebook_path") or ""
+    if fp:
+        check_path(fp, tool)
+    sys.exit(0)
+
+if tool != "Bash":
+    sys.exit(0)
+
+cmd = inp.get("command", "")
+if "RYZENTOSH_OWNER_APPROVED=1" in cmd:
+    sys.exit(0)
+
+DESTRUCTIVE = re.compile(
+    r"\bdiskutil\s+(erase\w*|partitionDisk|zeroDisk|secureErase|reformat|apfs\s+(delete\w*|eraseVolume)|"
+    r"splitPartition|mergePartitions|resizeVolume|addPartition)\b|\bnewfs_\w+|\bgpt\s+(add|remove|destroy|create)\b|"
+    r"\bdd\b[^|;]*\bof=/dev/|\bnvram\s+-c\b|\bfdisk\b.*-[ey]|\bcsrutil\s+(disable|enable|clear)\b")
+if DESTRUCTIVE.search(cmd):
+    block("Destructive disk/NVRAM/SIP command needs explicit owner approval first "
+          "(see efi-and-boot.md approval matrix). After the owner approves in chat, re-run with RYZENTOSH_OWNER_APPROVED=1.")
+
+PROT = re.compile(r"^(/Volumes/NO NAME|/Volumes/BIOS|/System|/Library/(Extensions|LaunchDaemons|LaunchAgents))(/|$)")
+ALL_ARGS_ARE_TARGETS = {"rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chflags", "tee", "truncate", "bless",
+                        "PlistBuddy", "/usr/libexec/PlistBuddy", "plutil", "sed", "perl", "xattr", "kmutil", "launchctl"}
+LAST_ARG_IS_TARGET = {"cp", "rsync", "ditto", "install", "ln", "scp"}
+SOURCE_AND_TARGET = {"mv"}
+
+
+def segments(c):
+    return [x for x in re.split(r"&&|\|\||;|\||\n", c) if x.strip()]
+
+
+def targets_of(seg):
+    t = []
+    for m in re.finditer(r">>?\s*(\"[^\"]+\"|'[^']+'|(?:\\ |\S)+)", seg):
+        t.append(m.group(1).strip("\"'").replace("\\ ", " "))
+    seg_nr = re.sub(r"\d*>>?\s*(\"[^\"]+\"|'[^']+'|\S+)", " ", seg)
+    try:
+        toks = shlex.split(seg_nr)
+    except ValueError:
+        toks = seg_nr.split()
+    while toks and (re.match(r"^\w+=", toks[0]) or toks[0] in ("sudo", "-S", "-p", "''", "env", "command", "exec", "time")):
+        toks = toks[1:]
+    if not toks:
+        return t
+    verb = os.path.basename(toks[0])
+    args = [a for a in toks[1:] if not a.startswith("-")]
+    joined = " ".join(toks[1:])
+    conditional = {
+        "PlistBuddy": re.search(r"-c\s+['\"]?\s*(Set|Add|Delete|Merge|Import|Clear|Save|Copy)\b", joined, re.I),
+        "plutil": re.search(r"-(replace|insert|remove|convert|create)\b", joined),
+        "sed": re.search(r"(^|\s)-[a-zA-Z]*i", joined),
+        "perl": re.search(r"(^|\s)-[a-zA-Z]*i", joined),
+        "kmutil": re.search(r"\b(install|load|unload|create|rebuild)\b", joined),
+        "launchctl": re.search(r"\b(load|unload|bootstrap|bootout|enable|disable)\b", joined),
+        "bless": re.search(r"--(folder|file|mount|device|setBoot|nextonly|bootefi)\b", joined),
+    }
+    if verb in conditional:
+        if conditional[verb]:
+            t += [a for a in args if a.startswith("/")]
+    elif verb in ALL_ARGS_ARE_TARGETS or toks[0] in ALL_ARGS_ARE_TARGETS:
+        t += args
+    elif verb in LAST_ARG_IS_TARGET and args:
+        t.append(args[-1])
+    elif verb in SOURCE_AND_TARGET:
+        t += args
+    elif verb == "tar" and "-C" in toks:
+        t.append(toks[toks.index("-C") + 1])
+    elif verb == "unzip" and "-d" in toks:
+        t.append(toks[toks.index("-d") + 1])
+    elif verb == "dd":
+        t += [a[3:] for a in toks if a.startswith("of=")]
+    return t
+
+
+for seg in segments(cmd):
+    for tgt in targets_of(seg):
+        tp = os.path.normpath(os.path.expanduser(tgt))
+        if PROT.match(tp):
+            check_path(tp, "Bash write")
+sys.exit(0)

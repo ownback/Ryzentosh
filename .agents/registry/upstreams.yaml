@@ -1,0 +1,22 @@
+# Upstream sources. A repo may be cloned into repositories/ only when license_checked is true.
+# reuse: copy | study-only | none     ai_use: allowed | prohibited | unclear
+# Seeded from docs/Research/RESEARCH_SNAPSHOT_2026-11-26.md. license_checked=false until someone reads the LICENSE file.
+upstreams:
+  - {name: vermilion-xtx, url: https://github.com/ownback/vermilion-xtx, license: mixed (MIT + PolyForm-NC), reuse: study-only, ai_use: allowed, license_checked: true, local: ~/Projects/vermilion (archived)}
+  - {name: RedNavi, url: https://github.com/Helemen7/RedNavi, license: BSD-3-Clause, reuse: copy, ai_use: unclear, license_checked: false}
+  - {name: Cobalt64, url: https://github.com/Almosst-DEV/Cobalt64, license: MIT, reuse: copy, ai_use: unclear, license_checked: false}
+  - {name: AMDRadeonRDNA4, url: https://github.com/RX4Darwin/AMDRadeonRDNA4.kext, license: BSD-3-Clause, reuse: copy, ai_use: unclear, license_checked: false}
+  - {name: nullarc, url: https://github.com/luuumi-dev/nullarc, license: mixed (MIT/GPL-2.0 + PolyForm-NC), reuse: study-only, ai_use: unclear, license_checked: false}
+  - {name: nvidia-macos-driver, url: https://github.com/nullmoth/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: unclear, license_checked: false}
+  - {name: tinygrad, url: https://github.com/tinygrad/tinygrad, license: MIT, reuse: copy, ai_use: allowed, license_checked: false, note: "AM driver: Navi 31 PSP/GMC/MEC bring-up"}
+  - {name: mesa, url: https://gitlab.freedesktop.org/mesa/mesa, license: MIT, reuse: copy, ai_use: allowed, license_checked: false, note: shallow clone}
+  - {name: linux-amdgpu, url: https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git, license: GPL-2.0 (driver) / MIT (register headers), reuse: "headers copy, logic study-only", ai_use: allowed, license_checked: false, note: "sparse: drivers/gpu/drm/amd"}
+  - {name: RyzenHV, url: https://github.com/OverlordDev/ryzen-hypervisor.framework, license: MIT, reuse: copy, ai_use: unclear, license_checked: false}
+  - {name: AirportMtkWlan, url: https://github.com/Arxusion/AirportMtkWlan, license: GPL-2.0, reuse: copy (GPL repos only), ai_use: unclear, license_checked: false}
+  - {name: AirportMtk-AWDL, url: https://github.com/Arxusion/AirportMtk-AWDL, license: GPL-2.0, reuse: copy (GPL repos only), ai_use: unclear, license_checked: false}
+  - {name: owl, url: https://github.com/seemoo-lab/owl, license: GPL-3.0, reuse: study-only, ai_use: unclear, license_checked: false}
+  - {name: OpenCorePkg, url: https://github.com/acidanthera/OpenCorePkg, license: BSD-3-Clause, reuse: copy, ai_use: unclear, license_checked: false}
+  - {name: Lilu, url: https://github.com/acidanthera/Lilu, license: BSD-3-Clause, reuse: copy, ai_use: unclear, license_checked: false}
+  - {name: NootRX, url: https://github.com/ChefKissInc/NootRX, license: TSNPL (reported AI-prohibited), reuse: none, ai_use: unclear, license_checked: false, note: "do not clone until LICENSE is read by a human-equivalent check"}
+  - {name: NootedRed, url: https://github.com/ChefKissInc/NootedRed, license: TSNPL (reported AI-prohibited), reuse: none, ai_use: unclear, license_checked: false}
+  - {name: rea, url: https://github.com/morluto/rea, license: MIT, reuse: tool, ai_use: allowed, license_checked: false, note: "REA MCP is already connected in T3"}

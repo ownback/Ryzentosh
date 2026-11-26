@@ -1,0 +1,41 @@
+# EFI and boot-test policy
+
+## The two EFIs (identify them by UUID, never by volume name)
+
+| Role | Disk | UUID | Notes |
+|---|---|---|---|
+| **Known-good** (default boot) | USB stick, volume "BIOS", MBR/FAT32 | volume `09529A66-EA62-3722-B753-6172ED2D3E2F` | `EFI/BOOT/BOOTx64.efi` (OpenCore 1.0.8 bootstrap) + `EFI/OC`. `EFI/KNOWN-GOOD.{txt,sha256}` records what it is |
+| **Candidate** | Internal ESP `disk0s1`, volume "NO NAME" | partition `63F7967D-8567-4B43-A507-CEB98095FF48` | **Shared with Omarchy Linux.** Write only `EFI/OC`, `EFI/OC.prev`, `EFI/OC.bad`, `opencore-*.txt`, `RYZENTOSH-BRIDGE/` |
+
+**Never touch on the internal ESP:** `EFI/BOOT` (it is **Limine**, not OpenCore), `EFI/limine`, `EFI/Linux`, `EFI/arch`, `limine.conf`, `loader/`, `666a6cbfa3c24f47a6865da2e07f2d64/`. The PreToolUse hook enforces this.
+
+The live state is recorded in `.agents/state/efi-state.yaml`. Re-check the UUIDs with `diskutil info` before every write. Disk numbers change between boots.
+
+## One EFI change at a time
+
+- Lock: `.agents/state/locks/efi.lock` (JSON: holder thread, PR, created). **Only the Root Orchestrator** creates it, with `tools/efi-lock acquire`, and releases it after promotion or rollback.
+- One change = one PR in one project repo, plus its `config.plist` diff in a Ryzentosh-EFI PR.
+- While the lock is held, nobody else stages, boots or edits an ESP.
+
+## Test boot (one-shot)
+
+1. `tools/efi-stage <candidate-dir>`: verifies the UUID, backs up the current `EFI/OC` to `backups-local/efi/<timestamp>/` and to `EFI/OC.prev`, copies the candidate to `EFI/OC`, inserts the private SMBIOS identity from `.private/`, enables the OpenCore file log, and writes hashes to `efi-state.yaml`. A dry run (`--dry-run`, staging into `temp/`) comes first, always.
+2. Set a one-time boot to the internal OpenCore entry (`tools/efi-oneshot`, which uses the `BootNext` NVRAM variable). If BootNext turns out unreliable on this firmware or OpenCore config, record that in `efi-state.yaml` and ping the owner to pick the entry by hand.
+3. Reboot. Rebooting needs no owner approval.
+4. **Failure handling:** a panic reboots into firmware defaults, i.e. the USB (known-good), so rollback is automatic. A hang means pinging the owner to power-cycle. There is no serial console, SSH or second machine, so every piece of evidence must persist on disk.
+5. After auto-login, the **boot reporter** LaunchAgent (control-plane test infra, never shipped) writes `logs-local/boot-<ts>/report.json`: the booted EFI (OpenCore version and path from NVRAM), panics, `log show --last boot` filtered to Ryzentosh subsystems, the OpenCore log, `kmutil showloaded`, IORegistry snapshots and display state. Then it starts T3 so the Orchestrator resumes.
+6. **Promotion:** if the feature tests and the regression suite pass, copy the candidate to the USB (the previous USB tree becomes `EFI/OC.prev` on the USB), regenerate `KNOWN-GOOD.*`, tag Ryzentosh-EFI and update COMPATIBILITY_MATRIX.
+7. **Rollback:** restore `EFI/OC.prev` to `EFI/OC` on the internal ESP, mark the PR as failed and attach the report.
+
+## Approval matrix
+
+- **No approval needed:** reboot, staging to the internal ESP (allowed paths only), one-shot boot, promotion to USB.
+- **Ask the owner first:** macOS reinstall, NVRAM reset, BIOS settings (incl. enabling the iGPU), anything on the user data volume, anything on the Linux partition, archiving or deleting repos, SIP/AMFI changes that are new.
+
+## Linux bridge (Omarchy on disk0s2)
+
+Omarchy can provide ground truth on the same hardware: amdgpu/umr register and DCN traces, EDID, ACPI dumps, Wi-Fi/BT firmware behaviour. Its root is LUKS-encrypted, so each Linux boot needs the owner. Protocol:
+
+- `/Volumes/NO NAME/RYZENTOSH-BRIDGE/inbox/NNNN-<task>.md`: self-contained instructions for the T3 agent the owner runs in Linux (commands, expected outputs, where to write them, a safety note).
+- `.../outbox/NNNN-<task>/`: results, logs, and a `DONE` file with a summary. Keep the ESP under 1 GB used. Bulky data stays on the Linux disk and gets summarised.
+- Ping the owner: "Bridge task NNNN ready, please boot Omarchy."

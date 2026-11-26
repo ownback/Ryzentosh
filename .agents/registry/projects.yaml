@@ -1,0 +1,90 @@
+# Ryzentosh project registry. Status: planned | created | active | paused | archived
+# t3_project_id: fill in when the T3 project is created (t3_project_create, workspaceRoot = path).
+projects:
+  Ryzentosh:
+    repo: ownback/Ryzentosh
+    path: ~/Projects/Ryzentosh
+    t3_project_id: 995d0ba9-bf59-46e3-9202-1dd2b15b9a8b
+    status: created
+    license: BSD-3-Clause
+    scope: Control plane. Policies, registry, roadmap, compatibility matrix, the /ryzentosh skill, subagents, hooks, boot-test tooling, distribution manifest.
+    release: Tagged distribution manifest pinning every component version.
+    depends_on: []
+
+  Ryzentosh-EFI:
+    repo: ownback/Ryzentosh-EFI
+    path: ~/Projects/Ryzentosh/Ryzentosh-EFI
+    status: planned
+    license: BSD-3-Clause
+    scope: >
+      Hand-maintained ("dotfiles") OpenCore EFI for this hardware. config.plist with identity
+      placeholders, SSDTs, USB map, tested kexts, SMBIOS rationale (ADR-0003), boot-args policy,
+      reinstall guide. NO build script.
+    release: Tagged EFI tree after each promoted change, plus human steps for adding your own SMBIOS identity.
+    depends_on: [all kext projects via their releases]
+
+  Ryzentosh-dGPU:
+    repo: ownback/Ryzentosh-dGPU
+    path: ~/Projects/Ryzentosh/Ryzentosh-dGPU
+    status: planned
+    license: BSD-3-Clause   # clean-room. Mesa parts stay MIT inside their own component
+    scope: >
+      Full RX 7900 XTX (Navi 31: GC 11.0.0, DCN 3.2, VCN 4, PSP 13, SMU 13) stack. Bring-up, memory/VM,
+      queues, display (EDID-driven modes, 240 Hz, VRR, HDR, multi-monitor, HDMI, hot-plug), IOAccelerator,
+      Metal, OpenGL, OpenCL, Vulkan (RADV ICD), VideoToolbox, DP/HDMI audio, power, sleep, GPU reset, sensors.
+    release: Boot kext(s) for EFI/OC/Kexts + user-space bundle installed by Ryzentosh-POST.
+    depends_on: [Ryzentosh-EFI]
+
+  Ryzentosh-iGPU:
+    repo: ownback/Ryzentosh-iGPU
+    path: ~/Projects/Ryzentosh/Ryzentosh-iGPU
+    status: planned
+    license: BSD-3-Clause
+    scope: Raphael iGPU (gfx1036, 2 CU) feasibility, then a driver. iGPU desktop with dGPU offload, or a clean switch (ADR-0005). The iGPU is currently disabled in BIOS.
+    release: Kext(s) + bundle.
+    depends_on: [Ryzentosh-dGPU]
+
+  Ryzentosh-CPU:
+    repo: ownback/Ryzentosh-CPU
+    path: ~/Projects/Ryzentosh/Ryzentosh-CPU
+    status: planned
+    license: MIT   # starts from RyzenHV (MIT)
+    scope: Hypervisor.framework on AMD-V/SVM (start from RyzenHV), CPU power management, CCD/V-Cache topology, SMC CPU sensors, fewer AMD kernel patches.
+    release: Kext(s).
+    depends_on: [Ryzentosh-EFI]
+
+  Ryzentosh-WIRELESS:
+    repo: ownback/Ryzentosh-WIRELESS
+    path: ~/Projects/Ryzentosh/Ryzentosh-WIRELESS
+    status: planned
+    license: GPL-2.0-only
+    scope: MediaTek RZ616 (14c3:0616, subsys 105b:e0cd) Wi-Fi (base AirportMtkWlan) + Bluetooth (USB IDs TBD).
+    release: Kext(s).
+    depends_on: [Ryzentosh-EFI]
+
+  Ryzentosh-AIR:
+    repo: ownback/Ryzentosh-AIR
+    path: ~/Projects/Ryzentosh/Ryzentosh-AIR
+    status: planned
+    license: GPL-2.0-only
+    scope: AWDL, AirDrop, Handoff, Universal Clipboard, Sidecar, Continuity Camera, Auto Unlock.
+    release: Kext(s)/daemons.
+    depends_on: [Ryzentosh-WIRELESS]
+
+  Ryzentosh-PLATFORM:
+    repo: ownback/Ryzentosh-PLATFORM
+    path: ~/Projects/Ryzentosh/Ryzentosh-PLATFORM
+    status: planned
+    license: BSD-3-Clause
+    scope: Audio (ALC4080 USB parity path), USB, Intel I225-V Ethernet, NVMe power (Phison E26), sensors, ACPI devices, sleep, and the SSE/T2 question if ADR-0003 needs code.
+    release: Kext(s).
+    depends_on: [Ryzentosh-EFI]
+
+  Ryzentosh-POST:
+    repo: ownback/Ryzentosh-POST
+    path: ~/Projects/Ryzentosh/Ryzentosh-POST
+    status: planned
+    license: BSD-3-Clause
+    scope: SwiftUI post-installer, updater, uninstaller, diagnostics, rollback.
+    release: .pkg in a .dmg.
+    depends_on: [Ryzentosh-dGPU]

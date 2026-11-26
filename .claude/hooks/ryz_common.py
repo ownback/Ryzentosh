@@ -1,0 +1,68 @@
+"""Shared helpers for Ryzentosh Claude Code hooks. Python 3.9 compatible (/usr/bin/python3)."""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]          # ~/Projects/Ryzentosh
+LOCK = ROOT / ".agents/state/locks/efi.lock"
+PRIVATE = ROOT / ".private"
+
+ESP_INTERNAL = "/Volumes/NO NAME"
+ESP_USB = "/Volumes/BIOS"
+ESP_WRITABLE = ("EFI/OC", "EFI/OC.prev", "EFI/OC.bad", "RYZENTOSH-BRIDGE")
+ESP_WRITABLE_RE = re.compile(r"^opencore-[^/]*\.txt$")
+ESP_NEVER = ("EFI/BOOT", "EFI/limine", "EFI/Linux", "EFI/arch", "limine.conf", "loader",
+             "666a6cbfa3c24f47a6865da2e07f2d64")
+
+
+def read_input():
+    try:
+        return json.load(sys.stdin)
+    except Exception:
+        return {}
+
+
+def block(msg):
+    """Exit code 2: Claude Code blocks the tool call and shows stderr to the model."""
+    sys.stderr.write("[ryzentosh-guard] " + msg + "\n")
+    sys.exit(2)
+
+
+def role_for(cwd):
+    p = Path(cwd).resolve()
+    try:
+        rel = p.relative_to(ROOT)
+    except ValueError:
+        return "outside", None
+    parts = rel.parts
+    if not parts:
+        return "root-orchestrator", None
+    if parts[0].startswith("Ryzentosh-"):
+        return "project-lead", parts[0]
+    if parts[0] == ".worktrees" and len(parts) > 1:
+        return "project-lead", parts[1].split("--")[0]
+    return "root-orchestrator", None
+
+
+def lock_info():
+    if not LOCK.exists():
+        return None
+    try:
+        return json.loads(LOCK.read_text())
+    except Exception:
+        return {"holder": "unreadable"}
+
+
+def lock_held_by_root(cwd):
+    role, _ = role_for(cwd)
+    return lock_info() is not None and role == "root-orchestrator"
+
+
+def git(args, cwd):
+    try:
+        return subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return ""

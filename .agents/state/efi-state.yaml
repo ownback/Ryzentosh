@@ -1,0 +1,30 @@
+# EFI state. Updated by tools/efi-stage and the Root Orchestrator. Re-verify UUIDs with `diskutil info` before any write.
+known_good:
+  device: USB "BIOS" (MBR/FAT32, ~7.8 GB)
+  volume_uuid: 09529A66-EA62-3722-B753-6172ED2D3E2F
+  seeded: 2026-11-27T00:46Z
+  source: byte-identical copy of internal EFI/OC as booted 2026-11-26 + OpenCore-1.0.8-RELEASE BOOTx64.efi
+  opencore: 1.0.8 (OpenCore.efi sha256 9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4)
+  manifest: EFI/KNOWN-GOOD.sha256
+  boot_tested: false   # first task: a one-shot boot from USB to prove it boots
+candidate:
+  device: internal ESP disk0s1 "NO NAME" (2.1 GB FAT32, shared with Omarchy/Limine)
+  partition_uuid: 63F7967D-8567-4B43-A507-CEB98095FF48
+  volume_uuid: D48D3529-E3E4-3EF7-AE2F-A9E520D22F10
+  writable_paths: [EFI/OC, EFI/OC.prev, EFI/OC.bad, "opencore-*.txt", RYZENTOSH-BRIDGE]
+  never_touch: [EFI/BOOT, EFI/limine, EFI/Linux, EFI/arch, limine.conf, loader, 666a6cbfa3c24f47a6865da2e07f2d64]
+  notes:
+    - EFI/BOOT/BOOTX64.EFI is Limine (sha256 8a7214bf..., same as EFI/limine/limine_x64.efi).
+    - How firmware starts OpenCore (a Boot#### entry to \EFI\OC\OpenCore.efi?) is UNVERIFIED. Check before writing tools/efi-oneshot.
+current_boot:
+  opencore_version: REL-108-2026-09-27
+  smbios_model: MacPro7,1
+  csr_active_config: "0x0A03"
+  boot_args: "-v keepsyms=1 debug=0x100 pci=0x8000000 amtk_awdl_offchan=0 ipc_control_port_options=0 phxdebug=1"
+  kexts: [AMFIPass, AppleMCEReporterDisabler, BlueToolFixup, Lilu, MtkWirelessBT, MtkWirelessWifi, NVMeFix, RestrictEvents, RyzentoshSSE, SMCProcessorAMD, USBToolBox, UTBMap, VermilionAudio, VermilionBoot, VermilionTrust, VirtualSMC]
+  ssdts: [SSDT-CPUR-B650EI, SSDT-EC-USBX-B650EI]
+  drivers: [HfsPlus, OpenRuntime]
+  live_workarounds:
+    - /Library/LaunchDaemons/local.phxboot.plist runs ~/gpu/phxboot-navi31.sh at boot (GPU power-up by script). Remove together with its replacement.
+lock: null   # see .agents/state/locks/efi.lock
+history: []

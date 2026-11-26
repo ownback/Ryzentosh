@@ -1,0 +1,4 @@
+# Forks of upstream kexts/tools, named ownback/Ryzentosh-<SHORT>.
+# Ask the owner before forking anything licensed noncommercial or unlicensed.
+# Entry: {fork: ownback/Ryzentosh-X, upstream: <url>, license, reason, created, upstream_remote: upstream}
+forks: []

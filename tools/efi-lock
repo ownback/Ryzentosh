@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+"""EFI lock. Only the Root Orchestrator (cwd = control-plane root) may hold it.
+
+  tools/efi-lock status
+  tools/efi-lock acquire --pr <url> --reason "<one line>"
+  tools/efi-lock release
+"""
+import argparse
+import datetime
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCK = ROOT / ".agents/state/locks/efi.lock"
+
+ap = argparse.ArgumentParser()
+ap.add_argument("cmd", choices=["status", "acquire", "release"])
+ap.add_argument("--pr", default="")
+ap.add_argument("--reason", default="")
+a = ap.parse_args()
+
+if a.cmd == "status":
+    print(LOCK.read_text() if LOCK.exists() else "free")
+    sys.exit(0)
+
+if Path(os.getcwd()).resolve() != ROOT:
+    sys.exit("efi-lock: only the Root Orchestrator (cwd %s) may %s the EFI lock." % (ROOT, a.cmd))
+
+if a.cmd == "acquire":
+    if LOCK.exists():
+        sys.exit("efi-lock: already held:\n" + LOCK.read_text())
+    if not a.pr or not a.reason:
+        sys.exit("efi-lock: --pr and --reason are required (one EFI change = one PR).")
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    LOCK.write_text(json.dumps({"holder": "root-orchestrator", "pr": a.pr, "reason": a.reason,
+                                "created": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")}, indent=1) + "\n")
+    print("efi-lock: acquired")
+else:
+    if LOCK.exists():
+        LOCK.unlink()
+    print("efi-lock: released")

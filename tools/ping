@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fallback owner ping for scripts that cannot call the PushNotification tool.
+# Agents: use the PushNotification tool instead (T3 push to desktop + phone).
+# Usage: tools/ping "message"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+msg="${1:-Ryzentosh needs you}"
+mkdir -p "$ROOT/logs-local"
+printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$msg" >> "$ROOT/logs-local/pings.log"
+/usr/bin/osascript -e "display notification \"$(printf '%s' "$msg" | sed 's/"/\\"/g')\" with title \"Ryzentosh\" sound name \"Glass\"" 2>/dev/null || true

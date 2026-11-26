@@ -1,0 +1,156 @@
+#!/usr/bin/python3
+"""Stage a candidate OpenCore tree onto the internal ESP. Dry-run by default.
+
+  tools/efi-stage <candidate-OC-dir>                 # dry run: stages into temp/efi-dryrun/<ts>/ and prints a diff
+  tools/efi-stage <candidate-OC-dir> --apply         # real: needs the EFI lock; writes only EFI/OC and EFI/OC.prev
+  tools/efi-stage --rollback --apply                 # restore EFI/OC.prev -> EFI/OC (keeps the failed tree as EFI/OC.bad)
+
+<candidate-OC-dir> is an `OC` folder (OpenCore.efi, config.plist, ACPI/, Drivers/, Kexts/, ...), usually a checkout
+of Ryzentosh-EFI's EFI/OC with the new kext release dropped in. The private SMBIOS identity from .private/smbios.json
+is inserted into the staged config.plist (the public repo only has placeholders). Nothing outside EFI/OC* is touched.
+"""
+import argparse
+import datetime
+import filecmp
+import hashlib
+import json
+import os
+import plistlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCK = ROOT / ".agents/state/locks/efi.lock"
+ESP_MOUNT = Path("/Volumes/NO NAME")
+ESP_PARTUUID = "63F7967D-8567-4B43-A507-CEB98095FF48"
+SMBIOS = ROOT / ".private/smbios.json"
+TS = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def die(msg):
+    sys.exit("efi-stage: " + msg)
+
+
+def verify_esp():
+    info = subprocess.run(["diskutil", "info", str(ESP_MOUNT)], capture_output=True, text=True).stdout
+    if ESP_PARTUUID not in info:
+        die("%s is not the internal ESP (partition UUID %s not found). Refusing." % (ESP_MOUNT, ESP_PARTUUID))
+
+
+def sha_tree(p):
+    out = {}
+    for f in sorted(Path(p).rglob("*")):
+        if f.is_file() and not f.name.startswith("._"):
+            out[str(f.relative_to(p))] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+def insert_identity(cfg_path):
+    if not SMBIOS.exists():
+        die("missing %s (private SMBIOS identity)" % SMBIOS)
+    ident = json.loads(SMBIOS.read_text())
+    with open(cfg_path, "rb") as f:
+        cfg = plistlib.load(f)
+    gen = cfg.setdefault("PlatformInfo", {}).setdefault("Generic", {})
+    for k in ("SystemProductName", "SystemSerialNumber", "MLB", "SystemUUID"):
+        if k in ident:
+            gen[k] = ident[k]
+    if "ROM" in ident:
+        gen["ROM"] = bytes.fromhex(ident["ROM"].replace(":", "").replace("-", "")) if isinstance(ident["ROM"], str) else ident["ROM"]
+    with open(cfg_path, "wb") as f:
+        plistlib.dump(cfg, f)
+
+
+def validate(oc, strict, accept):
+    if not (oc / "OpenCore.efi").exists() or not (oc / "config.plist").exists():
+        die("%s is not an OC tree (needs OpenCore.efi and config.plist)" % oc)
+    ocv = shutil.which("ocvalidate") or str(ROOT / "tools/bin/ocvalidate")
+    if os.path.exists(ocv):
+        r = subprocess.run([ocv, str(oc / "config.plist")], capture_output=True, text=True)
+        issues = [l for l in r.stdout.splitlines() if l.strip() and not l.startswith(("NOTE", "Completed"))]
+        print("ocvalidate: %s" % ("OK" if r.returncode == 0 else "; ".join(issues)))
+        if r.returncode != 0 and strict and not accept:
+            die("ocvalidate reported issues; fix them or pass --accept-issues \"<reason>\" (recorded in history)")
+    else:
+        print("warning: ocvalidate not found (tools/bin/ocvalidate); skipping validation")
+
+
+def diff_summary(a, b):
+    ha, hb = sha_tree(a), sha_tree(b)
+    added = sorted(set(hb) - set(ha)); removed = sorted(set(ha) - set(hb))
+    changed = sorted(k for k in set(ha) & set(hb) if ha[k] != hb[k])
+    for tag, items in (("+", added), ("-", removed), ("~", changed)):
+        for i in items:
+            print(" %s %s" % (tag, i))
+    return hb
+
+
+def record(entry):
+    log = ROOT / ".agents/state/efi-history.jsonl"
+    with open(log, "a") as f:
+        f.write(json.dumps(entry) + "\n")
+
+
+ap = argparse.ArgumentParser()
+ap.add_argument("candidate", nargs="?")
+ap.add_argument("--apply", action="store_true")
+ap.add_argument("--rollback", action="store_true")
+ap.add_argument("--accept-issues", default="", help="reason for staging despite ocvalidate issues (recorded)")
+a = ap.parse_args()
+
+if a.apply:
+    if Path(os.getcwd()).resolve() != ROOT:
+        die("only the Root Orchestrator may apply (run from %s)" % ROOT)
+    if not LOCK.exists():
+        die("EFI lock not held. Run tools/efi-lock acquire --pr <url> --reason <...> first.")
+    verify_esp()
+
+if a.rollback:
+    if not a.apply:
+        die("rollback is only meaningful with --apply")
+    cur, prev, bad = ESP_MOUNT / "EFI/OC", ESP_MOUNT / "EFI/OC.prev", ESP_MOUNT / "EFI/OC.bad"
+    if not prev.exists():
+        die("no EFI/OC.prev to roll back to")
+    if bad.exists():
+        shutil.rmtree(bad)
+    cur.rename(bad); prev.rename(cur); shutil.copytree(cur, prev)
+    record({"ts": TS, "action": "rollback", "lock": json.loads(LOCK.read_text())})
+    print("rolled back: EFI/OC <- EFI/OC.prev (failed tree kept as EFI/OC.bad)")
+    sys.exit(0)
+
+if not a.candidate:
+    die("candidate OC dir required")
+cand = Path(a.candidate).resolve()
+if cand.name != "OC":
+    die("candidate must be an 'OC' directory")
+
+work = ROOT / "temp/efi-dryrun" / TS if not a.apply else ROOT / "staging" / TS
+(work).mkdir(parents=True, exist_ok=True)
+staged = work / "OC"
+shutil.copytree(cand, staged, ignore=shutil.ignore_patterns("._*", ".DS_Store"))
+insert_identity(staged / "config.plist")
+validate(staged, a.apply, a.accept_issues)
+
+current = ESP_MOUNT / "EFI/OC"
+print("diff vs live %s:" % current)
+hashes = diff_summary(current, staged) if current.exists() else sha_tree(staged)
+
+if not a.apply:
+    print("DRY RUN: staged tree is %s (contains private identity; temp/ is gitignored). Nothing written to the ESP." % staged)
+    sys.exit(0)
+
+backup = ROOT / "backups-local/efi" / TS
+shutil.copytree(current, backup / "OC")
+prev = ESP_MOUNT / "EFI/OC.prev"
+if prev.exists():
+    shutil.rmtree(prev)
+current.rename(prev)
+shutil.copytree(staged, current)
+if sha_tree(current) != hashes:
+    die("post-copy hash mismatch on the ESP! EFI/OC.prev still holds the previous tree.")
+subprocess.run(["sync"])
+shutil.rmtree(work)
+record({"ts": TS, "action": "stage", "candidate": str(cand), "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text())})
+print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: one-shot boot." % backup)

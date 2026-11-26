@@ -1,0 +1,49 @@
+# Ryzentosh model policy. Edit this file, not the prompts.
+# The Root Orchestrator picks each project thread's model/effort from `threads`.
+# Project Leads pick their subagents' models from `subagents` (the defaults in .claude/agents/*.md mirror this).
+# Every PR records "Models used: <model>/<effort> per stage".
+# T3 modelSelection: {instanceId: claudeAgent, model: <id>, options: [{id: effort, value: <effort>}, {id: ultracode, value: false}, {id: fastMode, value: false}]}
+
+models:
+  strongest: claude-opus-5-5     # kernel, GPU, hypervisor, RE conclusions
+  reviewer:  claude-fable-5-2    # independent review: a different model family from the implementer
+  mid:       claude-sonnet-5-5   # tests, refactors, release work, wireless and platform plumbing
+  small:     claude-haiku-5-5    # search, log grepping, doc drafts, triage
+
+efforts: [low, medium, high, xhigh, max, ultrathink]
+
+defaults:
+  ultracode: false   # Orchestrator controls fan-out on purpose. Allow per thread only for large, splittable tasks.
+  fastMode: false
+
+threads:
+  root-orchestrator:            { model: strongest, effort: high }
+  dgpu-architecture:            { model: strongest, effort: max }     # memory/VM, command submission, display engine, reset
+  dgpu-implementation:          { model: strongest, effort: xhigh }
+  igpu:                         { model: strongest, effort: xhigh }
+  cpu-hypervisor:               { model: strongest, effort: max }
+  cpu-power-sensors:            { model: strongest, effort: high }
+  wireless:                     { model: strongest, effort: high }
+  air-continuity:               { model: strongest, effort: xhigh }   # AWDL RE-heavy
+  platform:                     { model: mid,       effort: high }    # audio, USB, Ethernet, NVMe, ACPI
+  efi-config:                   { model: strongest, effort: high }
+  post-installer:               { model: mid,       effort: high }
+  docs-or-triage:               { model: small,     effort: medium }
+
+subagents:
+  repo-cartographer: { model: small,     effort: low }
+  web-researcher:    { model: small,     effort: medium }
+  reverse-engineer:  { model: strongest, effort: xhigh }
+  architect:         { model: strongest, effort: max }
+  implementer:       { model: strongest, effort: high }   # drop to mid for non-kernel code
+  test-engineer:     { model: mid,       effort: medium }
+  builder:           { model: small,     effort: low }
+  reviewer:          { model: reviewer,  effort: high }   # if the implementer was Fable, use strongest instead
+  license-auditor:   { model: mid,       effort: medium }
+  doc-writer:        { model: small,     effort: low }
+  release-manager:   { model: mid,       effort: medium }
+
+rules:
+  - Escalate one effort step after a failed hardware test caused by a reasoning error.
+  - Never use small for code that runs in the kernel.
+  - "max is prone to overthinking (Anthropic docs): use it for design and root-cause work, not routine edits."
