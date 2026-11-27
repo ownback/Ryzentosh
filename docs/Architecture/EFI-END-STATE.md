@@ -43,8 +43,7 @@ The planned SSDTs are provisional: each one only lands with evidence that macOS 
 
 **Removed without a replacement** (workarounds): AMFIPass, VermilionTrust, RyzentoshSSE.
 
-**Not in the EFI:** the Metal, OpenGL, OpenCL, Vulkan and VideoToolbox user-space drivers, installed into `/Library` by
-Ryzentosh-POST and signed so that AMFI stays fully on (G-AMFI). Ethernet (Apple's AppleEthernetE1000) and the USB
+**Not in the EFI:** the Metal, OpenGL, OpenCL, Vulkan and VideoToolbox user-space drivers. **How they ship is open (ADR-0004, owner decision pending).** RB-0004a and the B/C gate (Ryzentosh-GPU #13) show that a third-party bundle in `/Library` can't load into the library-validation processes (WindowServer, Safari, Finder, the WebKit GPU process) with AMFI fully on. The AMFI-intact routes found are Apple's own gfx10.3 bundles (iGPU only, if RB-0004c passes) and the paravirt guest stack (option C, very costly). Ethernet (Apple's AppleEthernetE1000) and the USB
 audio device need no kext.
 
 ## config.plist at the end
