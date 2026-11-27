@@ -1,6 +1,6 @@
 # RB-0004c: ASIC assumptions in Apple's AMD X6000 user-space drivers (ADR-0004 option B)
 
-ADR: ADR-0004, research item (3). Repo: Ryzentosh-dGPU. Queued after RB-0004a. Needs the KDK for the kernel interface.
+ADR: ADR-0004, research item (3). Repo: Ryzentosh-dGPU. Queued after RB-0004a. Uses the KDK (installed 2026-11-27: AMDRadeonX6000, X6000HWServices, X6000Framebuffer, IOAcceleratorFamily2) for the kernel interface.
 
 ## Why
 Option B reuses Apple's own Navi 2x user-space drivers (`AMDRadeonX6000MTLDriver.bundle`, the GL driver, `AMDRadeonX6000HWServices`) unchanged, with a Ryzentosh kernel driver behind them. It keeps AMFI intact and is the most "Apple" path, but Apple's code emits gfx10.3 ISA and Navi 2x PM4. RDNA3 (gfx11) differs in ISA encoding, MES/queue model and several packets. This brief measures how deep the gap is before anyone designs around it.
