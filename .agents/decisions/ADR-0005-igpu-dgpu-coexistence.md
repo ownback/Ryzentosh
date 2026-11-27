@@ -13,6 +13,14 @@ Status: **proposed, waiting for the owner** (seed by the Set-Up Agent Helper, 20
 ## Parity question to the owner (open, 2026-11-27)
 The owner asked: "is this how a real Mac does it?" The answer they got: only MacBook Pros (with a hardware mux) put the desktop on the iGPU and switch to the dGPU. Desktop Intel Macs drive the display from the dGPU. Some iMacs (iMac19,x/20,x) keep the Intel iGPU enabled but **headless**, for media encode/decode (Quick Sync). Mac Pros have no iGPU. The owner may change the target. Option D below is the real-Mac desktop pattern.
 
+## Owner motivation and how this gets decided (2026-11-27)
+The owner's goal is **power saving**: they like the iGPU driving the desktop while the dGPU isn't needed, and are unsure about option D. Option B (Mac Pro / eGPU model) is parity-compatible: macOS itself supports displays on one GPU while apps render on another. So the question is whether B pays off on this hardware. It is decided with numbers, and the ADR stays proposed until they exist:
+1. **dGPU idle power** at 1440p/240 Hz with the monitor on the dGPU (RDNA3 is known for high idle draw at high refresh rates), and with the dGPU headless and runtime-suspended. Linux ground truth: bridge task 0004 (part A now; part C once the iGPU is enabled).
+2. **Board outputs:** can the ROG STRIX B650E-I's rear I/O drive 2560×1440@240 from the Raphael iGPU (RB-0005b)?
+3. **Frame-copy cost** of rendering on the dGPU and scanning out on the iGPU over PCIe: bandwidth, added latency and fps for games (RB-0005c, measured with Linux PRIME once the iGPU is enabled).
+Proposed decision rule, for the owner to confirm with the numbers: choose B if headless dGPU idle saves a meaningful amount (order of 20 W or more), an iGPU output reaches 1440p@240 (or the owner accepts its limit), and the copy cost for games is small or avoidable by moving the cable. Otherwise ship A (one GPU per boot) and keep the dGPU driving the display.
+Enabling the iGPU in the BIOS is an owner step. The iGPU Lead asks for it when part C is next.
+
 ## Options
 | | Model | Parity anchor | Notes |
 |---|---|---|---|

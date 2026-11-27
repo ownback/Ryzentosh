@@ -1,6 +1,6 @@
 # ADR-0003: SMBIOS model and T2 services
 
-Status: **policy accepted, model choice proposed.** Seeded by the Set-Up Agent Helper (2026-11-27). Reworked by the Root Orchestrator on 2026-11-27 after the owner's decision on T2 parity ("we must fake the T2"), which replaces the earlier "absent, never faked" policy. The SMBIOS model may change (owner).
+Status: **accepted** for the T2 policy (owner confirmed the reworked text exactly, 2026-11-27: every T2 service that involves no cryptography is implemented for real; explicitly no Apple Pay, no Touch ID, no forged Secure Enclave or FairPlay identities). The model choice stays proposed until RB-0003a/c. Seeded by the Set-Up Agent Helper (2026-11-27). Reworked by the Root Orchestrator on 2026-11-27 after the owner's decision on T2 parity ("we must fake the T2"), which replaces the earlier "absent, never faked" policy. The SMBIOS model may change (owner).
 
 ## Facts
 - Today: `MacPro7,1`. The private identity lives in `.private/smbios.json` and `tools/efi-stage` inserts it. The public repo has placeholders only.

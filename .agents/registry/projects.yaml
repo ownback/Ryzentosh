@@ -62,7 +62,7 @@ projects:
     path: ~/Projects/Ryzentosh/Ryzentosh-WIRELESS
     t3_project_id: mcp:d8afccf6-d34d-4ab8-83fe-5d9960d9fb04
     status: created
-    license: GPL-2.0-only
+    license: GPL-3.0-only   # relicensed 2026-11-27 (owner); AirportMtkWlan base has GPL-3.0-only files
     scope: MediaTek RZ616 (14c3:0616, subsys 105b:e0cd) Wi-Fi (base AirportMtkWlan) + Bluetooth (USB 0489:e0e2, Foxconn).
     release: Kext(s).
     depends_on: [Ryzentosh-EFI]

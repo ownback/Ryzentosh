@@ -20,4 +20,5 @@ Each brief states: the ADR question it answers, what is known, the questions, th
 | [RB-0003h](RB-0003h-audio-and-storage.md): Audio and storage paths | 0003 | [PLATFORM#3](https://github.com/ownback/Ryzentosh-PLATFORM/issues/3) | queued (M5) | none |
 | [RB-0005a](RB-0005a-multi-gpu-presentation.md): Multi-GPU presentation and GPU selection on 25G241 | 0005 | [iGPU#1](https://github.com/ownback/Ryzentosh-iGPU/issues/1) | queued (after M1) | none (RE only) |
 | [RB-0005b](RB-0005b-board-display-outputs.md): B650E-I display outputs vs 1440p@240 | 0005 | [iGPU#2](https://github.com/ownback/Ryzentosh-iGPU/issues/2) | queued (after M1) | none |
+| [RB-0005c](RB-0005c-pcie-frame-copy-cost.md): Cost of dGPU render + iGPU scanout over PCIe | 0005 | [iGPU#3](https://github.com/ownback/Ryzentosh-iGPU/issues/3) | analysis any time; measurement needs the iGPU enabled | bridge 0001 (lspci) |
 
