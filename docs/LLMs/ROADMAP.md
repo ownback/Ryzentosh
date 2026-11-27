@@ -28,7 +28,7 @@ Display without acceleration. It's tested through candidate boots (G-EFI) and is
 - **M1.2 Modes.** EDID/DisplayID parsing, 2560×1440@240 and every mode the monitor advertises, DP link training on DCN 3.2. Exit: the Displays pane lists the same modes a Mac lists for this monitor.
 - **M1.3 HDR/EDR, VRR, HDMI, hot-plug, multi-monitor.**
 - **M1.4 Installer/recovery framebuffer** from the EFI kext alone.
-- **M1.5 Display sleep, system sleep/wake ×3, GPU reset** (with E3).
+- **M1.5 Display sleep, system sleep/wake ×3, GPU reset** (with E3), and **runtime power-down of an idle, headless dGPU** (BACO/BOCO), which ADR-0005 option B needs (the dGPU idles at 30–50 W today).
 - **Exit:** a candidate without phxboot boots, sleeps and wakes three times, and shows all EDID modes. `ResizeAppleGpuBars` is justified or removed (E3).
 
 ## M2: dGPU acceleration
@@ -50,7 +50,7 @@ VideoToolbox decode/encode on VCN 4. T2 media service for real on VCN 4 (RB-0003
 - **PLATFORM:** USB audio (`0b05:1a5c`), I225-V, NVMe power, sensors, sleep.
 
 ## M6: iGPU
-**Target on hold:** the owner is reconsidering it after the parity answer (real desktop Macs drive the display from the dGPU; some iMacs keep the iGPU headless for media). ADR-0005 now also lists option D (iMac style). RB-0005a (multi-GPU presentation, RE only) and RB-0005b (board outputs vs 240 Hz) may start once M1 is done. Then the owner enables the iGPU in the BIOS when the iGPU Lead asks → Raphael gfx1036 feasibility → the option the owner picks.
+**Target leaning B (ADR-0005, owner 2026-11-27):** the iGPU drives the desktop, and the dGPU is headless, on demand and powered down when idle (Mac Pro / eGPU model). A (one GPU per boot) is the fallback. It's accepted after bridge 0004 (idle power) and RB-0005b (an iGPU output reaches 1440p@240) verify the owner's numbers. RB-0005a (multi-GPU presentation, RE only) and RB-0005b/c may start once M1 is done. Then the owner enables the iGPU in the BIOS when the iGPU Lead asks → Raphael gfx1036 feasibility → A, then B.
 
 ## M7: Ryzentosh-POST
 Installer/updater/rollback app for user-space components. Recovery and installer get a correct framebuffer from the EFI kexts alone (M1.4). Owner step before it starts: accept the `xcode` plugin's `xcrun agent` install.
