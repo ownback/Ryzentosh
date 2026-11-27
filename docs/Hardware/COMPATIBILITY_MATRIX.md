@@ -18,7 +18,7 @@ macOS **26.7.1 (25G241)** (pinned) · OpenCore **1.0.8** · SMBIOS MacPro7,1. St
 | FileVault (T2/SEP key wrapping) | yes | ? | ⚪ (RB-0003f: real non-SEP path, if 25G241 has one) | |
 | Touch ID / Apple Pay / SEP attestation | yes | 🔴 | ⛔ never faked: needs Apple-provisioned T2 keys (ADR-0003) | |
 | Hypervisor.framework | Intel VT-x | 🔴 | ⚪ | |
-| Wi-Fi | yes | 🟡 MtkWirelessWifi 1.1.1: 802.11ax, 5 GHz 80 MHz, 94/42 Mbps; ~1 min gateway dropouts seen | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0); networkQuality baseline |
+| Wi-Fi | yes | 🟡 MtkWirelessWifi 1.1.1: 802.11ax, 5 GHz 80 MHz, 94/42 Mbps; ~1 min gateway dropouts seen. AirportMtkWlan 2.3.3 AWDL beta tried 2026-11-27: worse (Clipboard Mac→iPhone lost, uplink −15 %, Tx 432), rolled back (EFI PR #10) | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0); networkQuality baseline |
 | Bluetooth | yes | 🟡 AirPods connect and play; the iPhone can't be connected from either side | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | AirDrop | yes | 🟡 discovery both ways, **no transfer** | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | Handoff | yes | ✅ Safari tab iPhone → Mac Dock | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
