@@ -1,6 +1,6 @@
-# ADR-0004: Delivering the user-space GPU driver without relaxing AMFI
+# ADR-0004: Delivering the user-space GPU driver (AMFI policy)
 
-Status: **partly accepted.** The bar ("released stable builds keep AMFI fully intact") was **accepted by the owner on 2026-11-27** ("Yes, absolutely"). The delivery path (options A–E) is still proposed and is re-decided after RB-0004a/b/c. Seeded by the Set-Up Agent Helper, 2026-11-27. This is the central open research problem for dGPU parity and DRM. The Root Orchestrator owns it, the architect subagent writes the final ADR, and the reverse-engineer supplies the facts.
+Status: **accepted: option A** (owner, 2026-11-28). This **replaces** the bar accepted on 2026-11-27 ("stable builds keep AMFI fully intact"). Evidence: RB-0004a (Ryzentosh-GPU #6) and the B/C gate (Ryzentosh-GPU #13): Apple's AMD stack on 25G241 has no gfx11 path (B dead for the 7900 XTX), D is dead, and C (paravirt guest) costs more than a native driver and shows "Paravirtual device". Seeded by the Set-Up Agent Helper 2026-11-27; decided by the owner.
 
 ## Problem
 On a real Mac, Metal reaches the GPU through Apple-signed user-space bundles. For AMD these are `AMDRadeonX6000MTLDriver.bundle` and the GL driver, plus `AMDRadeonX6000HWServices`. IOAccelerator's IORegistry properties name the bundles, and Metal.framework loads them into every Metal process, **WindowServer included**. Those processes are platform binaries with library validation, so a third-party bundle only loads if AMFI is weakened (`amfi=0x80`, AMFIPass). The research snapshot reports that weakening AMFI **breaks FairPlay DRM**, and the owner wants FairPlay. Apple ships no RDNA3 (gfx11) user-space driver, so Apple's own bundles can't drive a 7900 XTX as-is.
@@ -21,3 +21,13 @@ The live system today runs AMFIPass and VermilionTrust (see `.agents/state/efi-s
 - Development may use option A behind an explicit release stage (research/alpha), never in the USB known-good, and the boot reporter records the AMFI state on every boot.
 - Research briefs: `docs/Research/briefs/RB-0004a` … `RB-0004d` (issues ownback/Ryzentosh-dGPU#1–4). Originally: (1) the loading chain from IOAccelerator properties to Metal.framework to the bundle, plus WindowServer's library-validation rules on 25G241; (2) the feasibility of option C (VMM checks, protocol); (3) whether option B can work at all (ASIC assumptions in the X6000 MTLDriver).
 - Re-decide when (1) and (2) are answered. Record the outcome in `docs/Research/` and supersede this ADR.
+
+
+## Decision (owner, 2026-11-28)
+**Option A: our own Metal (and GL/Vulkan/VideoToolbox) user-space drivers, with AMFI relaxed as narrowly as possible.** The owner's words: "A fully functional RX 7900 XTX with AMFI OFF is preferable to a crippled GPU with AMFI ON, provided the security implications are understood and the rest of macOS works correctly. I'd still aim for targeted AMFI exceptions eventually, but I wouldn't let AMFI become the reason you abandon native Metal acceleration." Metal performance matters for Apple's pro apps (Logic Pro, Final Cut Pro).
+
+Consequences:
+- Stable releases may ship with AMFI relaxed. The relaxation must be **documented, targeted and honest**: the goal is library-validation exceptions only for our own signed bundles (a possible future component, e.g. Ryzentosh-AMFI, that replaces AMFIPass/VermilionTrust with a narrow, auditable exception). Global `amfi=0x80`-style relaxation is a fallback, never the goal.
+- **FairPlay/DRM stays a goal** (owner): find out exactly which DRM paths the relaxation breaks (RB-0004d) and look for a middle ground. Never forge keys or attestation (ADR-0003).
+- E4 changes from "retire AMFIPass" to "replace AMFIPass/VermilionTrust with our own targeted AMFI exception". Apple Secure Boot (E-SB) is re-evaluated against that.
+- The iGPU option B research (RB-0004c for Raphael) continues for ADR-0005, but it is no longer the Metal plan of record.

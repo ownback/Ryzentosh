@@ -1,6 +1,17 @@
 # STATE (control plane)
 
-Updated: 2026-11-27 ~20:55 by the Root Orchestrator (claude-opus-5-5 / high).
+Updated: 2026-11-28 ~00:25 by the Root Orchestrator (claude-opus-5-5 / high). **PAUSED by the owner until the weekly reset (~4 d 11 h).**
+
+## Resume after the pause (read this first)
+The owner paused the project at 2026-11-28 ~00:25 to save tokens for other projects. All Leads are idle and checkpointed, and the EFI lock is free. **Internal EFI/OC = USB EFI/OC** = Ryzentosh-EFI b2b2252 (MtkWireless 1.1.3), tag known-good-2026-11-28. Normal boots use the USB, and no candidate is staged.
+Decided just before the pause: **ADR-0004 = option A** (our own Metal drivers; AMFI relaxed as narrowly as possible; targeted exceptions are the aim; FairPlay stays a goal); MtkWireless 1.1.3 adopted (soak waived).
+When the owner is back:
+1. The owner runs **bridge 0005** in Omarchy (dGPU DP → dGPU HDMI → BIOS iGPU on + motherboard HDMI; then BIOS restored, cable back to DP, boot macOS normally). Then `tools/bridge-sync`; hand `logs-local/bridge/0005-display-outputs/` to the GPU Lead and the headless-dGPU power to ADR-0005.
+2. GPU Lead (opus/high): the **display-driver ADR** (M1.0, ~1–1.5 sessions) using the 0005 data; then RB-0004c for the Raphael iGPU (ADR-0005); then RB-0004d (what AMFI relaxation breaks in FairPlay/DRM) and a design note on a targeted AMFI exception (possible Ryzentosh-AMFI; needs an owner decision on a new repo).
+3. WIRELESS Lead: launch W2 (#5, ABI headers + guard). Give it the owner's T3 result (Universal Clipboard 10/10 both ways on 1.1.3).
+4. PLATFORM: RyzentoshSSE removal as one EFI change, using the test plan on PLATFORM#4; FileVault one-shot test (owner decision).
+5. EFI Lead: the small docs PR that removes acpi/*.dsl. ACPI Lead: its follow-up issues. Later: RB-0003c (SMBIOS), CPU/HV (max effort), POST.
+6. Pacing: weekly budget is back to 100% at the reset. Keep ≤2–3 Opus at max/xhigh; briefs at high.
 
 ## Phase
 **M0 → M1: Root Orchestrator in charge** (thread `mcp:launch:a7693a13…`, since 2026-11-27). Setup is complete and the Set-Up Agent Helper is settled. Current goal: RB-0004a and RB-0003a/b research, first EFI PR (E1, EFI#4), the owner's first USB-first boot.

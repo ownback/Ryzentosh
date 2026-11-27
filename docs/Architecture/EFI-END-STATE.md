@@ -43,12 +43,11 @@ The planned SSDTs are provisional: each one only lands with evidence that macOS 
 
 **Removed without a replacement** (workarounds): AMFIPass, VermilionTrust, RyzentoshSSE.
 
-**Not in the EFI:** the Metal, OpenGL, OpenCL, Vulkan and VideoToolbox user-space drivers. **How they ship is open (ADR-0004, owner decision pending).** RB-0004a and the B/C gate (Ryzentosh-GPU #13) show that a third-party bundle in `/Library` can't load into the library-validation processes (WindowServer, Safari, Finder, the WebKit GPU process) with AMFI fully on. The AMFI-intact routes found are Apple's own gfx10.3 bundles (iGPU only, if RB-0004c passes) and the paravirt guest stack (option C, very costly). Ethernet (Apple's AppleEthernetE1000) and the USB
-audio device need no kext.
+**Not in the EFI:** the Metal, OpenGL, OpenCL, Vulkan and VideoToolbox user-space drivers, installed into `/Library` by Ryzentosh-POST. Per ADR-0004 (option A, owner 2026-11-28) they load with AMFI relaxed as narrowly as possible: the target is a targeted library-validation exception for our own signed bundles, not a global relaxation. Ethernet (Apple's AppleEthernetE1000) and the USB audio device need no kext.
 
 ## config.plist at the end
-- SIP fully on. Kexts injected by OpenCore don't need SIP off.
-- Apple Secure Boot Medium (`SecureBootModel` j160). Full Security with ApECID is an owner decision (ADR-0003).
+- SIP as far on as ADR-0004's targeted AMFI exception allows (kexts injected by OpenCore don't need SIP off). Today's AMFIPass/VermilionTrust are replaced by that exception.
+- Apple Secure Boot Medium (`SecureBootModel` j160) if it can coexist with the AMFI exception (re-evaluated under ADR-0004). Full Security with ApECID is an owner decision (ADR-0003).
 - Empty boot-args: no `-v`, `keepsyms`, `debug`, `phxdebug`, `ipc_control_port_options`, `amtk_awdl_offchan`;
   `pci=0x8000000` only if PLATFORM finds no device-scoped fix.
 - The AMD_Vanilla kernel patches stay in config.plist (they must apply before any kext runs) until Ryzentosh-CPU can
