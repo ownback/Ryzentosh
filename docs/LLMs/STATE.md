@@ -3,7 +3,7 @@
 Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
 
 ## Phase
-**M0 → M1: Root Orchestrator in charge** (thread `mcp:launch:a7693a13…`, since 2026-11-27). Setup is complete and the Set-Up Agent Helper is settled. Current goal: ADR-0004/0003/0005 research briefs, refined ROADMAP, first EFI PR (waits on ADR-0006 approval).
+**M0 → M1: Root Orchestrator in charge** (thread `mcp:launch:a7693a13…`, since 2026-11-27). Setup is complete and the Set-Up Agent Helper is settled. Current goal: RB-0004a and RB-0003a/b research, first EFI PR (E1, EFI#4), the owner's first USB-first boot.
 
 ## Done
 - USB known-good seeded at `/Volumes/BIOS` (`EFI/KNOWN-GOOD.*`). **It hasn't been boot-tested yet.** The firmware boots internal first, and the USB is reached with F8.
@@ -22,14 +22,16 @@ Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
   - dGPU#1 RB-0004a Metal loading chain, opus-5-5/max, branch `research/1-metal-loading-chain`. The kernel half needs the KDK; the Lead reports when it's actually blocked.
   - EFI#4 E1 import live EFI as dotfiles, opus-5-5/high, branch `feat/4-import-live-efi`. Routing-off commit separate, pending ADR-0006.
   - EFI#1+#2 RB-0003a/b, opus-5-5/high, branch `research/1-smbios-t2`.
-- Control-plane issue ownback/Ryzentosh#1: E2 (ADR-0006 mechanism), blocked on approval + bridge 0001 + E1.
+- Control-plane issue ownback/Ryzentosh#1: E2 is now the *optional* agent-set BootNext step (owner approval before any work).
+- **Owner decisions recorded 2026-11-27** (relayed by the setup helper; `docs/LLMs/DECISIONS.md`): all code may be studied (study-only clones with `.RYZENTOSH-STUDY-ONLY`, never pasted; NootRX/NootedRed still never read); **ADR-0006 accepted as B-manual** (USB first, candidate by F8); **ADR-0003 reworked** (each T2 service for real, no forged Apple-provisioned keys; new briefs RB-0003d–h → EFI#5, PLATFORM#1–3, dGPU#5); ADR-0004 bar accepted (stable = AMFI fully on); ADR-0005 on hold (owner reconsidering; option D iMac-style added). Leads informed.
+- E1 boot-args decided with the EFI Lead: drop only `debug=0x100`; keep `phxdebug=1` (VermilionBoot debug selectors used by phxboot → G-Switchover/E4), `amtk_awdl_offchan=0` (→ Ryzentosh-WIRELESS#1), `pci=0x8000000`, `ipc_control_port_options=0` (→ E4).
 
 ## Next (Orchestrator)
-1. Answer Lead messages. Review the E1 PR when its test request arrives. Stage it (lock) only after the USB known-good has passed an F8 boot.
-2. After the owner's Omarchy session: `tools/bridge-sync` to pull outboxes 0001/0003 into `logs-local/bridge/`; hand EDID/DCN/firmware facts to the dGPU Lead; use `efibootmgr.txt` for E2.
-3. After ADR-0006 approval: mark it accepted, implement E2 (ownback/Ryzentosh#1).
-4. When RB-0004a reports: re-decide ADR-0004 (with the architect), then queue RB-0004b/c in the dGPU thread or new threads.
-5. Ask for the KDK only when the dGPU Lead says the kernel half is blocked. The xcode plugin waits until M7.
+1. Answer Lead messages. When E1's test request arrives: review the PR, take the lock, stage to internal `EFI/OC`, ping "candidate staged, please boot internal". Prerequisite: the owner's first USB-first boot report shows `booted_from: usb` with no flags (that is also the first boot test of the USB known-good; set `known_good.boot_tested: true` then).
+2. After the owner's Omarchy session: `tools/bridge-sync` to pull outboxes 0001/0003 into `logs-local/bridge/`; hand EDID/DCN/firmware facts to the dGPU Lead.
+3. When RB-0004a reports: re-decide ADR-0004's delivery path (with the architect), then queue RB-0004b/c.
+4. When RB-0003b reports: start RB-0003c/d (EFI) and a PLATFORM thread for RB-0003e/f.
+5. On the owner's answers: finalize ADR-0005 (iGPU target), and relicense Ryzentosh-WIRELESS if they agree to GPL-3.0.
 
 ## Known issues on the live system (evidence for the roadmap)
 - **Poster extensions crash-loop on the Vermilion graphics stack:** DynamicBackgroundPosterExtension (Messages backgrounds) and MercuryPosterExtension (wallpaper). This loads the CPU and spins the fans. The owner keeps Messages closed as a workaround. It's a dGPU parity test case, and the boot reporter counts it under `crashes_since_boot`.
@@ -41,8 +43,10 @@ Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
 - Wi-Fi (MtkWirelessWifi, en1) dropped the link to the gateway for about 1–2 min on 2026-11-27 (gateway ping 100% loss, then recovered on its own). WIRELESS evidence; check `log show` around that time when the WIRELESS Lead starts.
 
 ## Owner asks (open)
-- **Approve or reject ADR-0006** (needed for the E1 routing commit and E2). Pinged 2026-11-27.
-- **One session at the machine**, pinged only when E1 is ready to stage (a reboot now would interrupt the running Leads): (a) reboot, F8 → USB "BIOS" → macOS, so the known-good is boot-tested once (the boot reporter records it); (b) boot Omarchy (LUKS) and run bridge tasks 0001 and 0003 (both read-only). 0002 waits for a later decision.
-- Later, on request: KDK 25G241 (when the dGPU Lead is blocked), the `xcode` plugin (M7).
+- **BIOS: boot order USB first** (ADR-0006 B-manual). That reboot is also the first boot test of the USB known-good. The reboot interrupts running Lead threads; T3 autostarts and the Orchestrator resumes them.
+- **Boot Omarchy** (F8 → internal Limine, LUKS) and run bridge tasks **0001 and 0003** (both read-only). 0002 waits for a later decision.
+- **Download KDK 25G241** (the dGPU Lead needs it for RB-0004a's kernel half).
+- Low priority: accept the `xcode` plugin (M7).
+- Answers pending: the iGPU target (ADR-0005) and the Ryzentosh-WIRELESS relicense to GPL-3.0.
 
 Model/effort this session: claude-opus-5-5 / high.

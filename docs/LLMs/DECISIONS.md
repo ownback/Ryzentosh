@@ -1,6 +1,6 @@
 # Owner decisions (standing; don't re-ask)
 
-Collected by the Set-Up Agent Helper on 2026-11-26/27. Full context: `docs/LLMs/history/SETUP_PROMPT.md` §0.
+Collected by the Set-Up Agent Helper on 2026-11-26/27, plus the owner answers it relayed on 2026-11-27 (recorded by the Root Orchestrator). Full context: `docs/LLMs/history/SETUP_PROMPT.md` §0.
 
 | Topic | Decision |
 |---|---|
@@ -8,11 +8,15 @@ Collected by the Set-Up Agent Helper on 2026-11-26/27. Full context: `docs/LLMs/
 | Parity | "If a real Mac can do it, Ryzentosh can, in full parity." No workarounds, no background scripts. |
 | DRM | FairPlay (Apple TV+, Netflix in Safari) is a goal. |
 | Games / APIs | Metal, Vulkan (MoltenVK allowed, RADV ICD preferred), OpenGL, OpenCL, WebGL, WebGPU should perform close to Linux/Windows. |
-| iGPU | After the dGPU. Wish: iGPU drives the desktop, dGPU on demand. A manual switch is an acceptable fallback. |
+| iGPU | After the dGPU. Wish: iGPU drives the desktop, dGPU on demand. A manual switch is an acceptable fallback. **Under review (2026-11-27):** told that only mux-equipped MacBook Pros put the desktop on the iGPU and switch; desktop Intel Macs drive the display from the dGPU (some iMacs keep the iGPU headless for media). The owner may change the target. ADR-0005 waits for that answer. |
 | SMBIOS | May change (ADR-0003). |
+| T2 (ADR-0003, 2026-11-27) | Owner wants T2 parity. Policy: **implement each T2 service for real** (Apple Secure Boot via OpenCore `SecureBootModel`/ApECID, HEVC/H.264 encode on VCN 4, the audio and NVMe paths, and a presence report macOS accepts *where no cryptographic identity is involved*). **Never forge Apple-provisioned keys or attestation** (Secure Enclave identity, FairPlay key handling, Apple Pay, Touch ID pairing): that would be DRM/payment circumvention. |
 | dGPU license | Clean-room ("whatever is most Apple-like wins"). Vermilion, NullMoth and nullarc are study-only. Nothing from vermilion-xtx or phxboot is forked or carried forward. |
 | Unlicensed code | Owner allows using it. Policy: study and reimplement, never copy (no license = all rights reserved). |
+| Study policy (2026-11-27) | "All code is fine to STUDY." Study-only repos are cloned in `repositories/` with a `.RYZENTOSH-STUDY-ONLY` marker (nullarc, nvidia-macos-driver + thanhnndev fork, YYavicWiFi, RTL8814Native, owl, plus vermilion-xtx). Read and learn, then reimplement. Code from repos that aren't copy-licensed is never pasted into ours. **Exception: NootRX/NootedRed** (ChefKiss license §3(c) forbids AI reading, summarizing or analyzing, even when a person initiates it): never cloned or read by agents. Linux amdgpu covers the same hardware. |
 | Repos | Public. The Orchestrator may create and rename repos and threads. Archiving or deleting needs the owner. |
+| AMFI (ADR-0004, 2026-11-27) | Stable releases keep AMFI fully on ("Yes, absolutely"). Relaxed AMFI only in research/alpha builds. |
+| Boot model (ADR-0006, 2026-11-27) | BIOS boots the **USB known-good first**. Internal `EFI/OC` = candidate, booted by the owner with F8 when the Orchestrator pings "candidate staged, please boot internal". The USB is always the working fallback. Agent-set firmware BootNext (needs `RequestBootVarRouting=false` on the USB) is optional later and needs the owner's approval first. |
 | Automation | Reboot, EFI staging and one-shot boot are allowed without asking. A macOS reinstall needs confirmation first. Ping only for manual steps. |
 | Pings | T3 push notifications only. |
 | Linux (Omarchy) | Stays for now (owner's files). It may be used as a ground-truth reference through the ESP bridge. Each boot needs the owner (LUKS). |
@@ -22,3 +26,7 @@ Collected by the Set-Up Agent Helper on 2026-11-26/27. Full context: `docs/LLMs/
 | macOS | Pinned to 26.7.1 (25G241). Updates off until approved. |
 | Ultracode | Off by default. |
 | Monitor | LG 27GR95QE-B (no speakers). |
+
+## Pending owner answers
+- iGPU target (ADR-0005): keep "iGPU desktop + dGPU on demand", or adopt a real-Mac desktop pattern (dGPU drives the display, iGPU headless for media)?
+- Ryzentosh-WIRELESS license: relicense the still-empty repo from GPL-2.0-only to GPL-3.0 (recommended, because the AirportMtkWlan base is GPL-3.0)?

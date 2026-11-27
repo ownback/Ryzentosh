@@ -1,6 +1,8 @@
 # Upstream sources. license_checked = LICENSE read on 2026-11-27 (GitHub API + file text).
 # reuse: copy | study-only | none     ai_use: allowed | prohibited     local: path under repositories/ (shallow clone)
-# Clone policy: only reuse=copy repos are cloned. Study-only NC code stays out of agent context by default (clean-room dGPU).
+# Clone policy (owner, 2026-11-27): ALL code may be studied. Study-only repos are cloned too, each with a .RYZENTOSH-STUDY-ONLY marker.
+#   Read and learn, then reimplement. Code from repos that aren't reuse=copy is never pasted into ours (cite repo+commit+path for facts).
+#   Exception: ai_use=prohibited (NootRX/NootedRed) is never cloned, indexed or read by agents.
 upstreams:
   # --- graphics
   - {name: RedNavi, url: https://github.com/Helemen7/RedNavi, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: RedNavi, note: "RDNA3 Navi32, DCN 3.2 + PSP/DMCUB bring-up"}
@@ -10,9 +12,9 @@ upstreams:
   - {name: mesa, url: https://gitlab.freedesktop.org/mesa/mesa, license: MIT (most), reuse: copy, ai_use: allowed, license_checked: true, local: mesa, note: "depth-1 clone; RADV/ACO"}
   - {name: linux-amdgpu, url: https://github.com/torvalds/linux, license: "GPL-2.0 (logic) / MIT (amd register headers)", reuse: "headers copy; logic study-only in non-GPL repos", ai_use: allowed, license_checked: true, local: linux-amdgpu, note: "sparse: drivers/gpu/drm/amd, include/(uapi/)drm, mt76, drivers/bluetooth"}
   - {name: vermilion-xtx, url: https://github.com/ownback/vermilion-xtx, license: "MIT + PolyForm-NC parts", reuse: study-only, ai_use: allowed, license_checked: true, local: "vermilion-xtx -> ~/Projects/vermilion", note: "archived; hardware facts only"}
-  - {name: nullarc, url: https://github.com/luuumi-dev/nullarc, license: "mixed; phxaccel/nmplugin/nvmtl-patches PolyForm-NC 1.0.0", reuse: study-only, ai_use: allowed, license_checked: true}
-  - {name: nvidia-macos-driver, url: https://github.com/nullmoth/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: allowed, license_checked: true}
-  - {name: nvidia-macos-driver-thanhnndev, url: https://github.com/thanhnndev/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: allowed, license_checked: true}
+  - {name: nullarc, url: https://github.com/luuumi-dev/nullarc, license: "mixed; phxaccel/nmplugin/nvmtl-patches PolyForm-NC 1.0.0", reuse: study-only, ai_use: allowed, license_checked: true, local: nullarc, marker: .RYZENTOSH-STUDY-ONLY}
+  - {name: nvidia-macos-driver, url: https://github.com/nullmoth/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: allowed, license_checked: true, local: nvidia-macos-driver, marker: .RYZENTOSH-STUDY-ONLY}
+  - {name: nvidia-macos-driver-thanhnndev, url: https://github.com/thanhnndev/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: allowed, license_checked: true, local: nvidia-macos-driver-thanhnndev, marker: .RYZENTOSH-STUDY-ONLY}
   - {name: NootRX, url: https://github.com/ChefKissInc/NootRX, license: "ChefKiss Open Knowledge License v1 (no derivatives, PROHIBITS AI USE)", reuse: none, ai_use: prohibited, license_checked: true, note: "archived. Never clone or read with agents"}
   - {name: NootedRed, url: https://github.com/ChefKissInc/NootedRed, license: "ChefKiss Open Knowledge License v1 (no derivatives, PROHIBITS AI USE)", reuse: none, ai_use: prohibited, license_checked: true, note: "archived. Never clone or read with agents"}
   # --- CPU / hypervisor
@@ -22,12 +24,12 @@ upstreams:
   - {name: AirportMtk-AWDL, url: https://github.com/Arxusion/AirportMtk-AWDL, license: GPL-2.0, reuse: copy (GPL repos), ai_use: allowed, license_checked: true, local: AirportMtk-AWDL, note: "check 'or later' before combining with GPL-3.0"}
   - {name: SimpleMtkWlan, url: https://github.com/jigyanshu-codes/SimpleMtkWlan, license: GPL-2.0, reuse: copy (GPL repos), ai_use: allowed, license_checked: true, local: SimpleMtkWlan}
   - {name: AirportMtk-macOS, url: https://github.com/Hi-Jiajun/AirportMtk-macOS, license: GPL-2.0, reuse: copy (GPL repos), ai_use: allowed, license_checked: true, local: AirportMtk-macOS}
-  - {name: YYavicWiFi, url: https://github.com/yusufcanyavic/YYavicWiFi, license: GPL-3.0, reuse: copy (GPL-3.0 repos), ai_use: allowed, license_checked: true}
+  - {name: YYavicWiFi, url: https://github.com/yusufcanyavic/YYavicWiFi, license: GPL-3.0, reuse: copy (GPL-3.0 repos), ai_use: allowed, license_checked: true, local: YYavicWiFi, marker: .RYZENTOSH-STUDY-ONLY}
   - {name: WTLWireless, url: https://github.com/watchthelight-labs/WTLWireless, license: "ISC (except files that say otherwise; see NOTICE.md)", reuse: copy, ai_use: allowed, license_checked: true, local: WTLWireless}
   - {name: mt7925-macos, url: https://github.com/thanhnndev/mt7925-macos, license: "BSD-3-Clause-Clear (portions MediaTek, from mt76)", reuse: copy, ai_use: allowed, license_checked: true, local: mt7925-macos}
-  - {name: RTL8814Native, url: https://github.com/DrogaBox/RTL8814Native, license: "Realtek vendor headers (GPL-2.0 driver lineage); no top-level grant", reuse: study-only, ai_use: allowed, license_checked: true}
+  - {name: RTL8814Native, url: https://github.com/DrogaBox/RTL8814Native, license: "Realtek vendor headers (GPL-2.0 driver lineage); no top-level grant", reuse: study-only, ai_use: allowed, license_checked: true, local: RTL8814Native, marker: .RYZENTOSH-STUDY-ONLY}
   - {name: owly, url: https://github.com/t4t5/owly, license: MIT, reuse: copy, ai_use: allowed, license_checked: true, local: owly}
-  - {name: owl, url: https://github.com/seemoo-lab/owl, license: GPL-3.0, reuse: study-only, ai_use: allowed, license_checked: true, note: archived}
+  - {name: owl, url: https://github.com/seemoo-lab/owl, license: GPL-3.0, reuse: study-only, ai_use: allowed, license_checked: true, local: owl, marker: .RYZENTOSH-STUDY-ONLY, note: archived}
   # --- boot / platform
   - {name: OpenCorePkg, url: https://github.com/acidanthera/OpenCorePkg, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: OpenCorePkg}
   - {name: Lilu, url: https://github.com/acidanthera/Lilu, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: Lilu}

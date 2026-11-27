@@ -2,12 +2,12 @@
 
 ## The two EFIs (identify them by UUID, never by volume name)
 
-> **Current reality (2026-11-27):** the firmware boots the **internal** ESP first, and the USB is chosen by the owner with F8. So a broken internal EFI does **not** fall back on its own. Until ADR-0006 (proposed: candidate in `EFI/OC-TEST` + firmware BootNext) is approved and implemented, every test boot needs the owner available to press F8 if it fails. Root actions (mounting the ESPs, reboot) go through `sudo -n /usr/local/libexec/ryzentosh-priv` (no password).
+> **Boot model (ADR-0006, accepted 2026-11-27: B-manual):** the BIOS boots the **USB known-good first**. The internal `EFI/OC` is the **candidate**: the Orchestrator stages it and pings the owner, "candidate staged, please boot internal", and the owner picks it with F8. Any later reboot (panic, power-cycle) comes back on the USB by itself. A test result counts only when the boot report says `booted_from: internal`. Root actions (mounting the ESPs, reboot) go through `sudo -n /usr/local/libexec/ryzentosh-priv` (no password). Until the owner has switched the BIOS to USB-first and that boot's report shows `booted_from: usb` with no flags, nothing is staged.
 
 
 | Role | Disk | UUID | Notes |
 |---|---|---|---|
-| **Known-good** (offline backup; F8) | USB stick, volume "BIOS", MBR/FAT32 | volume `09529A66-EA62-3722-B753-6172ED2D3E2F` | `EFI/BOOT/BOOTx64.efi` (OpenCore 1.0.8 bootstrap) + `EFI/OC`. `EFI/KNOWN-GOOD.{txt,sha256}` records what it is |
+| **Known-good** (default boot, BIOS USB-first) | USB stick, volume "BIOS", MBR/FAT32 | volume `09529A66-EA62-3722-B753-6172ED2D3E2F` | `EFI/BOOT/BOOTx64.efi` (OpenCore 1.0.8 bootstrap) + `EFI/OC`. `EFI/KNOWN-GOOD.{txt,sha256}` records what it is |
 | **Candidate** | Internal ESP `disk0s1`, volume "NO NAME" | partition `63F7967D-8567-4B43-A507-CEB98095FF48` | **Shared with Omarchy Linux.** Write only `EFI/OC`, `EFI/OC.prev`, `EFI/OC.bad`, `opencore-*.txt`, `RYZENTOSH-BRIDGE/` |
 
 **Never touch on the internal ESP:** `EFI/BOOT` (it is **Limine**, not OpenCore), `EFI/limine`, `EFI/Linux`, `EFI/arch`, `limine.conf`, `loader/`, `666a6cbfa3c24f47a6865da2e07f2d64/`. The PreToolUse hook enforces this.
@@ -23,17 +23,18 @@ The live state is recorded in `.agents/state/efi-state.yaml`. Re-check the UUIDs
 ## Test boot (one-shot)
 
 1. `tools/efi-stage <candidate-dir>`: verifies the UUID, backs up the current `EFI/OC` to `backups-local/efi/<timestamp>/` and to `EFI/OC.prev`, copies the candidate to `EFI/OC`, inserts the private SMBIOS identity from `.private/`, enables the OpenCore file log, and writes hashes to `efi-state.yaml`. A dry run (`--dry-run`, staging into `temp/`) comes first, always.
-2. One-shot boot: **not available yet**. macOS can't set the firmware BootNext while `RequestBootVarRouting=true` (see ADR-0006). Until then, staging means the next boot uses the candidate, so ping the owner first: "Test boot of <PR>: if the screen stays black for 3 min, press F8 and pick the USB".
-3. Reboot. Rebooting needs no owner approval.
-4. **Failure handling:** today, a panic reboots into the candidate again, so the owner boots the USB with F8 and the Orchestrator runs `tools/efi-stage --rollback --apply` from it. After ADR-0006, a panic falls back on its own. A hang means pinging the owner to power-cycle. There is no serial console, SSH or second machine, so every piece of evidence must persist on disk.
+2. Ping the owner: "Candidate <PR> staged, please boot internal (F8 → internal). If it hangs, power-cycle: it comes back on the USB." Batch test boots: each one needs the owner.
+3. The owner reboots into the candidate (or the Orchestrator reboots and the owner presses F8). Rebooting needs no owner approval.
+4. **Failure handling:** a panic or a power-cycle comes back on the USB known-good by itself (F8 is a one-time choice). The panic report lands in `/Library/Logs/DiagnosticReports` on that next boot. Then restore `EFI/OC.prev` with `tools/efi-stage --rollback --apply`, or leave it and re-stage. There is no serial console, SSH or second machine, so every piece of evidence must persist on disk.
 5. After login, the **boot reporter** (`tools/boot-report`, LaunchAgent `org.ryzentosh.boot-report`, installed with `tools/launchd/install-boot-report.sh`; control-plane test infra, never shipped) writes `logs-local/boot-<ts>/report.json` plus raw files. The report covers: which ESP booted (matched through the OpenCore log for this boot, named in UTC), the OpenCore version, firmware BootOrder/BootNext, boot-args, the SIP state, `amfi_relaxed`, third-party kexts, panics and crash counts since boot, displays, `log show --last boot` (Ryzentosh subsystems + kernel faults) and an IOPCIDevice ioreg dump. It pings through `tools/ping` when it raises `flags` (panic, crash loop, BootOrder changed, different ESP). T3 starts on its own (`local.t3code.autostart`), so the Orchestrator reads the newest report when it resumes.
 6. **Promotion:** if the feature tests and the regression suite pass, copy the candidate to the USB (the previous USB tree becomes `EFI/OC.prev` on the USB), regenerate `KNOWN-GOOD.*`, tag Ryzentosh-EFI and update COMPATIBILITY_MATRIX.
 7. **Rollback:** restore `EFI/OC.prev` to `EFI/OC` on the internal ESP, mark the PR as failed and attach the report.
 
 ## Approval matrix
 
-- **No approval needed:** reboot, staging to the internal ESP (allowed paths only), one-shot boot, promotion to USB.
-- **Ask the owner first:** macOS reinstall, NVRAM reset, BIOS settings (incl. enabling the iGPU), anything on the user data volume, anything on the Linux partition, archiving or deleting repos, SIP/AMFI changes that are new.
+- **No approval needed:** reboot, staging to the internal ESP (allowed paths only), promotion to USB.
+- **Needs the owner present:** every candidate test boot (F8 → internal).
+- **Ask the owner first:** macOS reinstall, NVRAM reset, BIOS settings (incl. enabling the iGPU), anything on the user data volume, anything on the Linux partition, archiving or deleting repos, SIP/AMFI changes that are new, turning off `RequestBootVarRouting` / agent-set BootNext (ADR-0006 optional step).
 
 ## Linux bridge (Omarchy on disk0s2)
 

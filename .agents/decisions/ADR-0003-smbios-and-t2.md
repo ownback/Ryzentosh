@@ -1,16 +1,28 @@
-# ADR-0003: SMBIOS model and T2 dependence
+# ADR-0003: SMBIOS model and T2 services
 
-Status: **proposed** (seed by the Set-Up Agent Helper, 2026-11-27). Owner: SMBIOS may change. The Root Orchestrator assigns the open research to a reverse-engineer and a web-researcher.
+Status: **policy accepted, model choice proposed.** Seeded by the Set-Up Agent Helper (2026-11-27). Reworked by the Root Orchestrator on 2026-11-27 after the owner's decision on T2 parity ("we must fake the T2"), which replaces the earlier "absent, never faked" policy. The SMBIOS model may change (owner).
 
 ## Facts
 - Today: `MacPro7,1`. The private identity lives in `.private/smbios.json` and `tools/efi-stage` inserts it. The public repo has placeholders only.
-- macOS 26 Tahoe is the last release for Intel Macs. Every Tahoe-supported Intel model (MacPro7,1, iMac20,x, MacBookPro16,x and the four-port MacBookPro 13" 2020) has a T2. *(Verify the list against Apple's Tahoe compatibility page.)* So every usable SMBIOS claims a T2 that this machine doesn't have.
-- What the T2 does on a real Mac: Secure Enclave (Touch ID, Apple Pay, FileVault key wrapping), secure boot, the SSD controller, HEVC/H.264 encode, the audio controller, the FaceTime camera ISP, and HDR/FairPlay-related key handling on some paths. Missing T2 services have to be *absent cleanly*, the way a Mac without that feature behaves. They must never be faked.
+- macOS 26 Tahoe is the last release for Intel Macs. Every Tahoe-supported Intel model (MacPro7,1, iMac20,x, MacBookPro16,x and the four-port MacBookPro 13" 2020) has a T2. *(RB-0003b verifies the list against Apple's compatibility page.)* So every usable SMBIOS claims a T2 that this machine doesn't have.
+- What the T2 does on a real Mac: Secure Enclave (Touch ID, Apple Pay, FileVault key wrapping, keychain protection), Apple Secure Boot, the SSD controller, HEVC/H.264 encode, the audio controller, the FaceTime camera ISP, and key handling on some DRM paths.
 
-## Questions (each one becomes a research brief)
-1. Which Tahoe code paths branch on the board-id/model, as opposed to on hardware present (IORegistry match)? Examples: GPU policy (`AppleGraphicsDevicePolicy` / AGDP board-id config), power management (`X86PlatformPlugin` frequency vectors), audio, the Displays pane, and Sidecar/AirPlay eligibility.
-2. Which features *require* a T2, and fail or hide when none is present? Examples: Apple TV app 4K/HDR, FairPlay hardware decode, Continuity Camera, and HEVC encode in VideoToolbox (the T2 encoder vs the AMD VCN encoder).
-3. Which model gives the best parity for a desktop with one external display, a discrete AMD GPU and no internal panel? MacPro7,1 (AMD GPUs native, multi-GPU, no built-in display) is the leading candidate. iMac20,x expects an internal panel and a Navi 1x GPU.
+## Decision: T2 policy (accepted, owner 2026-11-27)
+The owner wants T2 parity. The parity rule applies service by service:
 
-## Decision (proposed)
-Keep **MacPro7,1** until the research above shows a concrete parity gain from another model. Any change is its own EFI PR (one change at a time), with a regression boot. Missing T2 features are documented in `docs/Hardware/COMPATIBILITY_MATRIX.md` as "absent, like a Mac without T2 hardware". They're never emulated with fake devices.
+1. **Provide the service for real** wherever this hardware and our software can actually do the work, so macOS gets the same result it gets from a T2:
+   - Apple Secure Boot through OpenCore `SecureBootModel` / ApECID (EFI).
+   - HEVC/H.264 encode (and decode) on VCN 4 through VideoToolbox (dGPU, roadmap M4).
+   - The audio path (USB audio `0b05:1a5c` in place of the T2 audio controller) and the storage path (NVMe in place of the T2 SSD controller), with the features a T2 Mac exposes (PLATFORM).
+   - FileVault and other features whose non-T2 path macOS still supports, done the way macOS does them without a Secure Enclave (RB-0003f decides which exist on 25G241).
+2. **Report the T2's presence in a form macOS accepts only where that involves no cryptographic identity**, and only for services from point 1 that actually work. Any presence signal must be truthful about what it backs. It must never make macOS route a DRM, payment or attestation flow into something that pretends to be a Secure Enclave.
+3. **Never forge Apple-provisioned keys, certificates or attestation.** That covers the Secure Enclave identity, FairPlay key handling, Apple Pay, Touch ID pairing, and anything else that Apple's servers or Apple-signed code verify cryptographically. Faking those would be DRM or payment circumvention, and Ryzentosh doesn't do it. Those features are documented in `docs/Hardware/COMPATIBILITY_MATRIX.md` as "not available: needs Apple-provisioned T2 keys", with the behaviour macOS shows without them.
+
+One research brief per service (`docs/Research/briefs/`): RB-0003d Secure Boot, RB-0003e presence reporting, RB-0003f Secure Enclave features (FileVault, Touch ID, Apple Pay, keychain), RB-0003g media encode/decode, RB-0003h audio and storage. RB-0003b is the survey that classifies every T2 service into points 1, 2 or 3 and checks what the live kexts (RyzentoshSSE and others) do today under the same three classes.
+
+## Questions for the model choice (RB-0003a, RB-0003c)
+1. Which Tahoe code paths branch on the board-id/model, as opposed to on hardware present (IORegistry match)? Examples: GPU policy (AGDP board-id config), power management (`X86PlatformPlugin` frequency vectors), audio, the Displays pane, Sidecar/AirPlay eligibility.
+2. Which model gives the best parity for a desktop with one external display, a discrete AMD GPU and no internal panel? MacPro7,1 (AMD GPUs native, multi-GPU, no built-in display) is the leading candidate. iMac20,x expects an internal panel and a Navi 1x GPU.
+
+## Decision: model (proposed)
+Keep **MacPro7,1** until RB-0003a/c show a concrete parity gain from another model. Any change is its own EFI PR (one change at a time), with a regression boot.

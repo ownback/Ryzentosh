@@ -1,6 +1,6 @@
 # ADR-0004: Delivering the user-space GPU driver without relaxing AMFI
 
-Status: **proposed** (seed by the Set-Up Agent Helper, 2026-11-27). This is the central open research problem for dGPU parity and DRM. The Root Orchestrator owns it, the architect subagent writes the final ADR, and the reverse-engineer supplies the facts.
+Status: **partly accepted.** The bar ("released stable builds keep AMFI fully intact") was **accepted by the owner on 2026-11-27** ("Yes, absolutely"). The delivery path (options A–E) is still proposed and is re-decided after RB-0004a/b/c. Seeded by the Set-Up Agent Helper, 2026-11-27. This is the central open research problem for dGPU parity and DRM. The Root Orchestrator owns it, the architect subagent writes the final ADR, and the reverse-engineer supplies the facts.
 
 ## Problem
 On a real Mac, Metal reaches the GPU through Apple-signed user-space bundles. For AMD these are `AMDRadeonX6000MTLDriver.bundle` and the GL driver, plus `AMDRadeonX6000HWServices`. IOAccelerator's IORegistry properties name the bundles, and Metal.framework loads them into every Metal process, **WindowServer included**. Those processes are platform binaries with library validation, so a third-party bundle only loads if AMFI is weakened (`amfi=0x80`, AMFIPass). The research snapshot reports that weakening AMFI **breaks FairPlay DRM**, and the owner wants FairPlay. Apple ships no RDNA3 (gfx11) user-space driver, so Apple's own bundles can't drive a 7900 XTX as-is.
@@ -17,7 +17,7 @@ The live system today runs AMFIPass and VermilionTrust (see `.agents/state/efi-s
 | E | DriverKit / dext | yes | Today there is no public GPU or IOAccelerator DriverKit family. Watch for one |
 
 ## Decision (proposed)
-- **Released "stable" builds must keep AMFI fully intact.** That's the parity and DRM bar.
+- **Released "stable" builds must keep AMFI fully intact.** That's the parity and DRM bar. *(Accepted by the owner, 2026-11-27.)*
 - Development may use option A behind an explicit release stage (research/alpha), never in the USB known-good, and the boot reporter records the AMFI state on every boot.
-- First research briefs: (1) the loading chain from IOAccelerator properties to Metal.framework to the bundle, plus WindowServer's library-validation rules on 25G241; (2) the feasibility of option C (VMM checks, protocol); (3) whether option B can work at all (ASIC assumptions in the X6000 MTLDriver).
+- Research briefs: `docs/Research/briefs/RB-0004a` … `RB-0004d` (issues ownback/Ryzentosh-dGPU#1–4). Originally: (1) the loading chain from IOAccelerator properties to Metal.framework to the bundle, plus WindowServer's library-validation rules on 25G241; (2) the feasibility of option C (VMM checks, protocol); (3) whether option B can work at all (ASIC assumptions in the X6000 MTLDriver).
 - Re-decide when (1) and (2) are answered. Record the outcome in `docs/Research/` and supersede this ADR.

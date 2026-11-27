@@ -5,29 +5,30 @@ Order set by the owner: dGPU first, then CPU (HV), WIRELESS/AIR and PLATFORM in 
 Refined 2026-11-27 by the Root Orchestrator (setup checklist item 9). Each milestone lists its sub-steps, the research brief or ADR that gates it, and an exit test. "Exit" always means measured on the owner's hardware (pipeline.md, definition of done). Briefs live in `docs/Research/briefs/`.
 
 ## Gates that cut across milestones
-- **G-EFI (ADR-0006):** unattended one-shot boots with automatic fallback. Until it lands, every test boot needs the owner within reach of F8. Needed before any experiment that changes the boot config (RB-0004d, AMFI-off experiments, every kext test).
-- **G-AMFI (ADR-0004):** how the user-space driver ships without relaxing AMFI. Decided after RB-0004a and RB-0004b (+0004c). It gates M3 design, not M1/M2 kernel work. Until it's decided, development uses option A in research/alpha builds only.
-- **G-Switchover:** the day Ryzentosh-dGPU replaces the Vermilion stack in the daily (known-good) EFI. Condition: the Ryzentosh build is at least as good as the live system on every matrix row the live system has (desktop compositing, 1440p@240, Metal apps the owner uses), with no new regressions. Until then Ryzentosh-dGPU is tested only through one-shot candidate boots, and the live Vermilion stack and the phxboot daemon stay as the owner's daily system. Nothing of ours ever depends on Vermilion's interfaces.
+- **G-EFI (ADR-0006, accepted 2026-11-27 as B-manual):** the BIOS boots the USB known-good first. A candidate is staged on internal `EFI/OC` and the owner boots it with F8 when pinged, so every test boot is owner-assisted and test boots are batched. Ready once the owner has switched the BIOS to USB-first and that boot's report shows `booted_from: usb` with no flags. An optional later step (agent-set firmware BootNext) needs the owner's approval.
+- **G-AMFI (ADR-0004):** how the user-space driver ships without relaxing AMFI. Decided after RB-0004a and RB-0004b (+0004c). It gates M3 design, not M1/M2 kernel work. Until it's decided, development uses option A in research/alpha builds only. The bar itself (stable = AMFI fully on) was accepted by the owner on 2026-11-27.
+- **G-Switchover:** the day Ryzentosh-dGPU replaces the Vermilion stack in the daily (known-good) EFI. Condition: the Ryzentosh build is at least as good as the live system on every matrix row the live system has (desktop compositing, 1440p@240, Metal apps the owner uses), with no new regressions. Until then Ryzentosh-dGPU is tested only through candidate boots (F8 → internal), and the live Vermilion stack and the phxboot daemon stay as the owner's daily system. Nothing of ours ever depends on Vermilion's interfaces.
 
 ## EFI track (Ryzentosh-EFI, Orchestrator holds the lock; one change at a time)
-- **E1:** import the live `EFI/OC` as dotfiles (identity scrubbed to placeholders), a per-kext justification table (why each kext is there, which Ryzentosh project replaces it), drop the leftover boot-args `debug=0x100 amtk_awdl_offchan=0 phxdebug=1`, and `RequestBootVarRouting=false` (ADR-0006, owner approval). Prerequisite: the USB known-good has been boot-tested once (owner, F8). Tested the F8 way.
-- **E2:** the ADR-0006 mechanism: `EFI/OC-TEST`, `ryzentosh-priv oneshot-internal-test`, `efi-stage` targeting OC-TEST, then a dry run and a one-shot boot of an unchanged copy. Needs bridge task 0001 (`efibootmgr -v`).
+- **E1** (Ryzentosh-EFI#4): import the live `EFI/OC` as dotfiles (identity scrubbed to placeholders), a per-kext and per-boot-arg justification table, drop `debug=0x100`. `phxdebug=1` stays until G-Switchover/E4, and `amtk_awdl_offchan=0` until WIRELESS replaces the legacy kext (Ryzentosh-WIRELESS#1). Prerequisite: the first USB-first boot report is clean. Tested F8 → internal.
+- **E2 (optional, owner approval first; ownback/Ryzentosh#1):** agent-set firmware BootNext to the internal candidate, removing the F8 step. Needs `RequestBootVarRouting=false` on the USB config and bridge task 0001 (`efibootmgr -v`).
 - **E3:** `ResizeAppleGpuBars`: justify with evidence (ocvalidate says it's unstable with sleep/wake) or remove. Coordinated with dGPU M1.5 (sleep).
 - **E4:** retire AMFIPass and VermilionTrust from the known-good. Depends on G-AMFI and G-Switchover.
+- **E-SB:** Apple Secure Boot via `SecureBootModel`/ApECID (RB-0003d), one change.
 - **E5:** remove every remaining legacy kext as its Ryzentosh replacement passes (RyzentoshSSE, VermilionBoot/Audio, MtkWireless*, …) and keep the kext table current.
 
 ## M0: Foundation (setup) — done except the items above
 Control plane, safety tooling, USB known-good (boot test pending), inventory, ADRs 0001–0006, Ryzentosh-EFI as a dotfiles repo, Linux bridge.
 
 ## M1: Ryzentosh-dGPU display parity (clean-room)
-Display without acceleration. It's tested through one-shot candidate boots (G-EFI) and isn't the daily system before G-Switchover.
+Display without acceleration. It's tested through candidate boots (G-EFI) and isn't the daily system before G-Switchover.
 - **M1.0 Research + architecture.** RB-0004a question 6 (does 25G241 boot to a desktop with a framebuffer-only GPU, and what breaks) and a dGPU ADR for the display driver model (IOGraphics framebuffer class, how modes, VRR and HDR are exposed to WindowServer the way Apple's AMD framebuffers do it). Linux ground truth from bridge task 0001 (EDID, DCN pipe state, link training) and 0003 (firmware inventory).
 - **M1.1 Bring-up in the kext.** PSP 13 / SMU 13 / DMCUB firmware loading from the user's own system (verified by checksum, never redistributed), GMC init, interrupts. **No user-space step, no LaunchDaemon.** Exit: cold boot and reboot reach a lit framebuffer with phxboot disabled in the candidate.
 - **M1.2 Modes.** EDID/DisplayID parsing, 2560×1440@240 and every mode the monitor advertises, DP link training on DCN 3.2. Exit: the Displays pane lists the same modes a Mac lists for this monitor.
 - **M1.3 HDR/EDR, VRR, HDMI, hot-plug, multi-monitor.**
 - **M1.4 Installer/recovery framebuffer** from the EFI kext alone.
 - **M1.5 Display sleep, system sleep/wake ×3, GPU reset** (with E3).
-- **Exit:** a one-shot candidate without phxboot boots, sleeps and wakes three times, and shows all EDID modes. `ResizeAppleGpuBars` is justified or removed (E3).
+- **Exit:** a candidate without phxboot boots, sleeps and wakes three times, and shows all EDID modes. `ResizeAppleGpuBars` is justified or removed (E3).
 
 ## M2: dGPU acceleration
 IOAccelerator families, command submission (GFX/compute/SDMA rings, MES), GPU VM, fences, the kernel half of whatever G-AMFI picks. WindowServer compositing on the GPU. **Exit:** WindowServer composites on the GPU in a candidate boot, 30 min of normal use without faults.
@@ -38,17 +39,17 @@ IOAccelerator families, command submission (GFX/compute/SDMA rings, MES), GPU VM
 - **G-Switchover** is expected here. Then the phxboot LaunchDaemon is removed and E4/E5 start.
 
 ## M4: Media and DRM
-VideoToolbox decode/encode on VCN 4. FairPlay: RB-0004d (what disables it here) and RB-0003b (T2 dependence) set the requirements; the delivery path must keep AMFI intact (G-AMFI). This milestone never bypasses DRM: it meets the conditions a real Mac meets.
+VideoToolbox decode/encode on VCN 4. T2 media service for real on VCN 4 (RB-0003g). FairPlay: RB-0004d (what disables it here) and RB-0003b/f (T2 dependence) set the requirements; the delivery path must keep AMFI intact (G-AMFI). This milestone never bypasses DRM: it meets the conditions a real Mac meets.
 
 ## M5 (parallel after M1): CPU, Wireless, Platform
-- **SMBIOS (ADR-0003):** RB-0003a/b now (read-only, Ryzentosh-EFI), RB-0003c after them; any model change is one EFI PR.
+- **SMBIOS and T2 services (ADR-0003, policy accepted 2026-11-27: provide each T2 service for real, never forge Apple-provisioned keys):** RB-0003a/b now (Ryzentosh-EFI), then RB-0003c (model), RB-0003d (Secure Boot, EFI), RB-0003e/f/h (presence reporting, Secure Enclave features, audio/storage; PLATFORM). Any model change is one EFI PR.
 - **CPU:** RyzenHV evaluation → Hypervisor.framework parity (Parallels, UTM/QEMU-HVF, Docker, Xcode VM tooling as far as a real Intel Mac supports them), CPU PM and sensors.
-- **WIRELESS:** RZ616 Wi-Fi + Bluetooth (`0489:e0e2`). Its first ADR settles the license (AirportMtkWlan is GPL-3.0; the repo is GPL-2.0-only today).
+- **WIRELESS:** RZ616 Wi-Fi + Bluetooth (`0489:e0e2`). License: recommended relicense to GPL-3.0 (AirportMtkWlan base), **waiting for the owner**. Ryzentosh-WIRELESS#1: retire `amtk_awdl_offchan=0`.
 - **AIR:** AWDL → AirDrop → Handoff/Universal Clipboard → Continuity Camera/Sidecar.
 - **PLATFORM:** USB audio (`0b05:1a5c`), I225-V, NVMe power, sensors, sleep.
 
 ## M6: iGPU
-RB-0005a (multi-GPU presentation, RE only) and RB-0005b (board outputs vs 240 Hz) may start once M1 is done. Then the owner enables the iGPU in the BIOS when the iGPU Lead asks → Raphael gfx1036 feasibility → ADR-0005 option A first, option B as the target.
+**Target on hold:** the owner is reconsidering it after the parity answer (real desktop Macs drive the display from the dGPU; some iMacs keep the iGPU headless for media). ADR-0005 now also lists option D (iMac style). RB-0005a (multi-GPU presentation, RE only) and RB-0005b (board outputs vs 240 Hz) may start once M1 is done. Then the owner enables the iGPU in the BIOS when the iGPU Lead asks → Raphael gfx1036 feasibility → the option the owner picks.
 
 ## M7: Ryzentosh-POST
 Installer/updater/rollback app for user-space components. Recovery and installer get a correct framebuffer from the EFI kexts alone (M1.4). Owner step before it starts: accept the `xcode` plugin's `xcrun agent` install.

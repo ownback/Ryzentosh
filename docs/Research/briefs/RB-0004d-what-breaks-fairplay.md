@@ -1,6 +1,6 @@
 # RB-0004d: What exactly disables FairPlay on this machine
 
-ADR: ADR-0004 (and ADR-0003 question 2). Repo: Ryzentosh-dGPU. **Blocked** until ADR-0006 is implemented (it needs several one-shot boots with different configs, each run by the Orchestrator).
+ADR: ADR-0004 (and ADR-0003 question 2). Repo: Ryzentosh-dGPU. It needs several test boots with different configs. Under ADR-0006 (B-manual) each one is an owner-assisted F8 boot, so the matrix is kept to the fewest boots that separate the variables, and is run in one batch.
 
 ## Why
 "AMFI relaxation breaks FairPlay" comes from nullarc's documentation and the research snapshot. Nobody has measured it here, and the answer shapes ADR-0004: if FairPlay keys off something narrower (a specific boot-arg, a SIP bit, an unsigned image in a protected process, missing T2), the design space changes.
@@ -11,7 +11,7 @@ ADR: ADR-0004 (and ADR-0003 question 2). Repo: Ryzentosh-dGPU. **Blocked** until
 3. Where does the check live (FairPlay daemons/frameworks, AMFI, the kernel), at the level of behaviour, without describing anything that would help bypass DRM. **This brief maps requirements; it never bypasses or weakens DRM.**
 
 ## Method
-A test matrix of boot configs, one variable per boot, run by the Orchestrator through the ADR-0006 one-shot mechanism. Playback tests scripted by the test-engineer. Observation via `log show` (sanitized).
+A test matrix of boot configs, one variable per boot, staged by the Orchestrator and booted by the owner with F8 (ADR-0006 B-manual). Playback tests scripted by the test-engineer. Observation via `log show` (sanitized).
 
 ## Output
 `Ryzentosh-dGPU/docs/LLMs/re/RB-0004d-fairplay-requirements.md`: the matrix with results, plus the list of conditions a shipped Ryzentosh build has to satisfy for FairPlay.
