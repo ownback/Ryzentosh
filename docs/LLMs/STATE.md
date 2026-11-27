@@ -24,7 +24,7 @@ Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
   - EFI#1+#2 RB-0003a/b, opus-5-5/high, branch `research/1-smbios-t2`.
 - Control-plane issue ownback/Ryzentosh#1: E2 is now the *optional* agent-set BootNext step (owner approval before any work).
 - **Owner decisions recorded 2026-11-27** (relayed by the setup helper; `docs/LLMs/DECISIONS.md`): all code may be studied (study-only clones with `.RYZENTOSH-STUDY-ONLY`, never pasted; NootRX/NootedRed still never read); **ADR-0006 accepted as B-manual** (USB first, candidate by F8); **ADR-0003 reworked** (each T2 service for real, no forged Apple-provisioned keys; new briefs RB-0003d–h → EFI#5, PLATFORM#1–3, dGPU#5); ADR-0004 bar accepted (stable = AMFI fully on); ADR-0005 on hold (owner reconsidering; option D iMac-style added). Leads informed.
-- E1 boot-args decided with the EFI Lead: drop only `debug=0x100`; keep `phxdebug=1` (VermilionBoot debug selectors used by phxboot → G-Switchover/E4), `amtk_awdl_offchan=0` (→ Ryzentosh-WIRELESS#1), `pci=0x8000000`, `ipc_control_port_options=0` (→ E4).
+- E1 review decisions (EFI Lead, reviewer fable-5-2, license-auditor sonnet-5-5): **no boot-arg dropped**; `debug=0x100` stays (a panic halts on screen = evidence) until EFI#6 proves panic-log persistence despite `DisableVariableWrite=true`. AMD_Vanilla kernel patches (no license) are never committed: `kernel-patches.json` recipe + `tools/efi-stage` injection from `repositories/AMD_Vanilla` @eaf52ef2 (dry-run reproduces the live Kernel/Patch exactly). Vermilion board-config exception (SPDX MIT ACPI/UTBMap) recorded, owner may veto. efi-stage now refuses placeholder identity (8707257). Also keep `phxdebug=1` (VermilionBoot debug selectors used by phxboot → G-Switchover/E4), `amtk_awdl_offchan=0` (→ Ryzentosh-WIRELESS#1), `pci=0x8000000`, `ipc_control_port_options=0` (→ E4).
 
 ## Next (Orchestrator)
 1. Answer Lead messages. When E1's test request arrives: review the PR, take the lock, stage to internal `EFI/OC`, ping "candidate staged, please boot internal". Prerequisite: the owner's first USB-first boot report shows `booted_from: usb` with no flags (that is also the first boot test of the USB known-good; set `known_good.boot_tested: true` then).
@@ -47,6 +47,6 @@ Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
 - **Boot Omarchy** (F8 → internal Limine, LUKS) and run bridge tasks **0001 and 0003** (both read-only). 0002 waits for a later decision.
 - **Download KDK 25G241** (the dGPU Lead needs it for RB-0004a's kernel half).
 - Low priority: accept the `xcode` plugin (M7).
-- Answers pending: the iGPU target (ADR-0005) and the Ryzentosh-WIRELESS relicense to GPL-3.0.
+- Answers pending: the iGPU target (ADR-0005), the Ryzentosh-WIRELESS relicense to GPL-3.0, veto or keep the Vermilion board-config exception, and (optional) may I ask AMD-OSX for a license via an issue from the owner's account.
 
 Model/effort this session: claude-opus-5-5 / high.
