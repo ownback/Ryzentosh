@@ -71,11 +71,11 @@ threads:
     repo: ownback/Ryzentosh-WIRELESS
     issue: https://github.com/ownback/Ryzentosh-WIRELESS/issues/3
     branch: research/3-wireless-architecture
-    pr: null
+    pr: https://github.com/ownback/Ryzentosh-WIRELESS/pull/4  # merged d386004
     model: claude-opus-5-5
     effort: high
     status: active
-    note: "Launched 2026-11-27 ~22:20. Research + ADR only."
+    note: "RB-W1 + ADR-0001 (option C, accepted) merged d386004. Filing W2–W11, then idle until W2 is launched."
 
   - id: mcp:launch:3a9b674beb5c772f53a7e9e5b52d1a7f79c91462f535f1927b87470d5e80562d
     title: "PLATFORM #1+#2: T2 presence + Secure Enclave features (RB-0003e/f)"
