@@ -6,7 +6,7 @@ known_good:
   source: byte-identical copy of internal EFI/OC as booted 2026-11-26 + OpenCore-1.0.8-RELEASE BOOTx64.efi
   opencore: 1.0.8 (OpenCore.efi sha256 9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4)
   manifest: EFI/KNOWN-GOOD.sha256
-  boot_tested: false   # becomes true when the first USB-first boot report shows booted_from: usb, no flags
+  boot_tested: true  # 2026-11-27 20:14, first USB-first boot (logs-local/boot-20261127-201549): booted_from usb, no panics/crashes, same 15 kexts, 1440p@240
   role_note: DEFAULT BOOT (ADR-0006 B-manual, 2026-11-27). The owner switches the BIOS to USB-first. Until confirmed, the firmware still boots internal first.
 candidate:   # booted only by the owner with F8 → internal, when pinged
   device: internal ESP disk0s1 "NO NAME" (2.1 GB FAT32, shared with Omarchy/Limine)
