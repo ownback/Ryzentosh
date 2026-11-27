@@ -32,7 +32,7 @@ upstreams:
   - {name: mt7925-macos, url: https://github.com/thanhnndev/mt7925-macos, license: "BSD-3-Clause-Clear (portions MediaTek, from mt76)", reuse: copy, ai_use: allowed, license_checked: true, local: mt7925-macos}
   - {name: RTL8814Native, url: https://github.com/DrogaBox/RTL8814Native, license: "Realtek vendor headers (GPL-2.0 driver lineage); no top-level grant", reuse: study-only, ai_use: allowed, license_checked: true, local: RTL8814Native, marker: .RYZENTOSH-STUDY-ONLY}
   - {name: owly, url: https://github.com/t4t5/owly, license: MIT, reuse: copy, ai_use: allowed, license_checked: true, local: owly}
-  - {name: owl, url: https://github.com/seemoo-lab/owl, license: GPL-3.0, reuse: study-only, ai_use: allowed, license_checked: true, local: owl, marker: .RYZENTOSH-STUDY-ONLY, note: archived}
+  - {name: owl, url: https://github.com/seemoo-lab/owl, license: "GPL-3.0-or-later (34 project files) + vendored files under their own licenses (rxi log.c MIT, hashmap, siphash24, crc32, circular_buffer: check each)", reuse: "copy into GPL-3.0 repos per file (keep SPDX + PROVENANCE); vendored files only under their own terms", ai_use: allowed, license_checked: true, local: owl, marker: .RYZENTOSH-COPY-PER-FILE, note: "archived upstream. Re-checked 2026-11-27 (WIRELESS#3 Lead + Orchestrator): study-only marker was stale"}
   # --- boot / platform
   - {name: OpenCorePkg, url: https://github.com/acidanthera/OpenCorePkg, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: OpenCorePkg}
   - {name: Lilu, url: https://github.com/acidanthera/Lilu, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: Lilu}
