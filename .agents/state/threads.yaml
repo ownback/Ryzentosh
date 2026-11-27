@@ -57,9 +57,9 @@ threads:
     repo: ownback/Ryzentosh-EFI
     issue: [https://github.com/ownback/Ryzentosh-EFI/issues/1, https://github.com/ownback/Ryzentosh-EFI/issues/2]
     branch: research/1-smbios-t2
-    pr: https://github.com/ownback/Ryzentosh-EFI/pull/8
+    pr: https://github.com/ownback/Ryzentosh-EFI/pull/8   # squash-merged db9dea5, issues #1/#2 closed
     model: claude-opus-5-5
     effort: high
-    status: waiting-review
+    status: settled
     note: "Second review of the revised text requested; Orchestrator squash-merges after, then settle. RB-0003c and PLATFORM RB-0003e/f get new threads."
     started: 2026-11-27
