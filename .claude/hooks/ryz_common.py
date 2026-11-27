@@ -36,6 +36,11 @@ def role_for(cwd):
     try:
         rel = p.relative_to(ROOT)
     except ValueError:
+        # Worktrees live outside ROOT (T3: ~/Projects/worktrees/<project>/<branch>). Identify them by remote.
+        url = git(["remote", "get-url", "origin"], str(p)).strip()
+        m = re.search(r"ownback/(Ryzentosh-[A-Za-z]+)", url)
+        if m:
+            return "project-lead", m.group(1)
         return "outside", None
     parts = rel.parts
     if not parts:

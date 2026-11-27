@@ -15,7 +15,7 @@ Read from the machine on 2026-11-27 (`tools/inventory.py`) unless marked "owner"
 | RAM | Corsair Vengeance DDR5-6000 CL30, 2×24 GiB | 48 GiB |
 | SSD | Corsair MP700 Pro 1 TB, Phison E26, PCIe 5.0 | `1987:5026`. Partitions: ESP (shared with Linux), Omarchy LUKS/btrfs 890 GB, APFS 107 GB |
 | USB/SATA | Promontory 21 (`1022:43f7` xHCI, `1022:43f6` SATA, ASMedia subsys) + CPU xHCI `1022:15b6/15b7/15b8` | |
-| Monitor | LG UltraGear OLED 27", 2560×1440 @ 240 Hz, HDR, Adaptive-Sync | EDID PNP `GSM`, product `5c7c`, name "LG ULTRAGEAR+". Model: owner says 27GR95QE-B, Vermilion docs said 27GS95QE-B (**unresolved**) |
+| Monitor | LG UltraGear OLED 27", 2560×1440 @ 240 Hz, HDR, Adaptive-Sync | EDID PNP `GSM`, product `5c7c`, name "LG ULTRAGEAR+". Model: **27GR95QE-B** (owner, no speakers). EDID manufacture date 2024-W03, before the 27GS95QE launch. Vermilion docs said 27GS95QE-B, which looks wrong |
 | Input | Hama CK-200 keyboard `1c4f:0151`, gaming mouse `1bcf:08b8` | |
 | PSU / case / cooling | RM1000x SHIFT · XTIA X-Proto L V2 (open air) · ID-Cooling IS-67 XT · TG contact frame + M4 backplate · XFX Mercury Magnetic Air · XTIA×HAO memory jacket · ASUS M.2 cooler (owner) | thermals only |
 | GPU riser | Linkup PCIe 5.0 (owner) | check link speed/width and AER |

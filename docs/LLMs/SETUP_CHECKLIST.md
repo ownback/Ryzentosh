@@ -4,10 +4,10 @@ Source: `docs/LLMs/history/SETUP_PROMPT.md` §0 + §14.
 
 - [x] 0. USB known-good seeded; legacy evidence archived; cleanup; vermilion-xtx archived
 - [x] 1. Workspace tree + root `.gitignore`
-- [x] 2. Hardware inventory (`tools/inventory.py`). Remaining: ACPI dump (`.private/`), OpenCore log parsing, EDID model resolution (GSM `5c7c` "LG ULTRAGEAR+": 27GR95QE vs 27GS95QE), NVMe APST
+- [x] 2. Hardware inventory (`tools/inventory.py`). Remaining: ACPI dump (`.private/`), OpenCore log parsing, NVMe APST
 - [x] 4a. `/ryzentosh` skill + references
 - [x] 5a. Subagents, hooks, settings
-- [ ] 3. GitHub: `ownback/Ryzentosh` repo, labels, templates, CI; then child repos with skeletons, LICENSE, BRIEF/STATE; T3 projects for each
+- [x] 3. GitHub: `ownback/Ryzentosh` + 8 project repos (public, skeleton from `tools/new-project.py`), labels, templates, CI, Discussions; T3 projects with the `link-shared` worktree script (ids in projects.yaml)
 - [ ] 4b. Fresh-thread test: new session in root + in one project, `/ryzentosh` picks the right role
 - [ ] 5b. MCPs/plugins: code-graph (pick one), XcodeBuildMCP, Apple docs MCP, GitHub MCP decision, Ghidra (REA backend); record in ADR-0002
 - [ ] 5c. `tools/bootstrap.sh` + `ports.txt` (MacPorts)
