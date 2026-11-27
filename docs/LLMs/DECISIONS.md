@@ -26,7 +26,11 @@ Collected by the Set-Up Agent Helper on 2026-11-26/27, plus the owner answers it
 | macOS | Pinned to 26.7.1 (25G241). Updates off until approved. |
 | Ultracode | Off by default. |
 | Monitor | LG 27GR95QE-B (no speakers). |
+| AMD kernel patches (2026-11-27, Orchestrator under the unlicensed-code policy) | AMD-OSX/AMD_Vanilla publishes no license, so its `Kernel/Patch` entries are **never committed**. Ryzentosh-EFI holds a recipe (`kernel-patches.json`: pinned commit, sha256, the core-count edits) and `tools/efi-stage` injects them from a local clone at staging. Ryzentosh-CPU reduces or reimplements them later. |
+| Vermilion board-config files (2026-11-27, Orchestrator reading; **owner may veto**) | The "nothing carried forward" rule in the dGPU row covers GPU code. Board-config files from Vermilion's `efi/` that carry a per-file SPDX MIT header (ACPI SSDT `.dsl`/`.aml`, `UTBMap.kext`) may be imported into Ryzentosh-EFI with their notices in NOTICE.md/PROVENANCE.md. |
 
 ## Pending owner answers
 - iGPU target (ADR-0005): keep "iGPU desktop + dGPU on demand", or adopt a real-Mac desktop pattern (dGPU drives the display, iGPU headless for media)?
+- Optional: may the Orchestrator open an issue on AMD-OSX/AMD_Vanilla (as the owner's account) asking for a license?
+- Veto or keep the Vermilion board-config exception above.
 - Ryzentosh-WIRELESS license: relicense the still-empty repo from GPL-2.0-only to GPL-3.0 (recommended, because the AirportMtkWlan base is GPL-3.0)?

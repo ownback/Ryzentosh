@@ -4,6 +4,8 @@
 #   Read and learn, then reimplement. Code from repos that aren't reuse=copy is never pasted into ours (cite repo+commit+path for facts).
 #   Exception: ai_use=prohibited (NootRX/NootedRed) is never cloned, indexed or read by agents.
 upstreams:
+  # --- boot / EFI
+  - {name: AMD_Vanilla, url: https://github.com/AMD-OSX/AMD_Vanilla, license: none (no LICENSE, GitHub license null; verified 2026-11-27), reuse: local-use-only, ai_use: allowed, license_checked: true, local: AMD_Vanilla, pinned: eaf52ef292abf4ebec899df6d48626569ba50cc6, marker: .RYZENTOSH-LOCAL-USE-ONLY, note: "Kernel/Patch for AMD CPUs. Never committed: tools/efi-stage injects it at staging from Ryzentosh-EFI's kernel-patches.json recipe (sha256 of patches.plist pinned). Long term: Ryzentosh-CPU reduces/reimplements (its scope)."}
   # --- graphics
   - {name: RedNavi, url: https://github.com/Helemen7/RedNavi, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: RedNavi, note: "RDNA3 Navi32, DCN 3.2 + PSP/DMCUB bring-up"}
   - {name: Cobalt64, url: https://github.com/Almosst-DEV/Cobalt64, license: MIT, reuse: copy, ai_use: allowed, license_checked: true, local: Cobalt64, note: "metal2vulkan inside is LGPL-3.0+; check per file"}
@@ -11,7 +13,7 @@ upstreams:
   - {name: tinygrad, url: https://github.com/tinygrad/tinygrad, license: MIT, reuse: copy, ai_use: allowed, license_checked: true, local: tinygrad, note: "AM driver: Navi 31 PSP/GMC/MEC init"}
   - {name: mesa, url: https://gitlab.freedesktop.org/mesa/mesa, license: MIT (most), reuse: copy, ai_use: allowed, license_checked: true, local: mesa, note: "depth-1 clone; RADV/ACO"}
   - {name: linux-amdgpu, url: https://github.com/torvalds/linux, license: "GPL-2.0 (logic) / MIT (amd register headers)", reuse: "headers copy; logic study-only in non-GPL repos", ai_use: allowed, license_checked: true, local: linux-amdgpu, note: "sparse: drivers/gpu/drm/amd, include/(uapi/)drm, mt76, drivers/bluetooth"}
-  - {name: vermilion-xtx, url: https://github.com/ownback/vermilion-xtx, license: "MIT + PolyForm-NC parts", reuse: study-only, ai_use: allowed, license_checked: true, local: "vermilion-xtx -> ~/Projects/vermilion", note: "archived; hardware facts only"}
+  - {name: vermilion-xtx, url: https://github.com/ownback/vermilion-xtx, license: "MIT + PolyForm-NC parts", reuse: study-only, ai_use: allowed, license_checked: true, local: "vermilion-xtx -> ~/Projects/vermilion", note: "archived; hardware facts only. Exception (2026-11-27): board-config files from efi/ with per-file SPDX MIT (ACPI SSDT .dsl/.aml, UTBMap.kext) may be copied into Ryzentosh-EFI with their notices"}
   - {name: nullarc, url: https://github.com/luuumi-dev/nullarc, license: "mixed; phxaccel/nmplugin/nvmtl-patches PolyForm-NC 1.0.0", reuse: study-only, ai_use: allowed, license_checked: true, local: nullarc, marker: .RYZENTOSH-STUDY-ONLY}
   - {name: nvidia-macos-driver, url: https://github.com/nullmoth/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: allowed, license_checked: true, local: nvidia-macos-driver, marker: .RYZENTOSH-STUDY-ONLY}
   - {name: nvidia-macos-driver-thanhnndev, url: https://github.com/thanhnndev/nvidia-macos-driver, license: PolyForm-Noncommercial-1.0.0, reuse: study-only, ai_use: allowed, license_checked: true, local: nvidia-macos-driver-thanhnndev, marker: .RYZENTOSH-STUDY-ONLY}
