@@ -183,7 +183,8 @@ def diff_summary(a, b):
 def record(entry):
     log = ROOT / ".agents/state/efi-history.jsonl"
     with open(log, "a") as f:
-        f.write(json.dumps(entry) + "\n")
+        # never record the home path (privacy rule): write it as ~
+        f.write(json.dumps(entry).replace(str(Path.home()), "~") + "\n")
 
 
 ap = argparse.ArgumentParser()
