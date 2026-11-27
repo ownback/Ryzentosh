@@ -16,4 +16,4 @@ Source: `docs/LLMs/history/SETUP_PROMPT.md` §0 + §14.
 - [x] 8. ADR-0001 (workspace) and 0002 (tooling) accepted. 0003 (T2/SMBIOS), 0004 (user-space driver delivery without AMFI relaxation) and 0005 (iGPU/dGPU coexistence) are seeded as **proposed**, and their research briefs go to the Orchestrator. 0006 (boot test) is proposed and awaits the owner
 - [ ] 9. ROADMAP refined
 - [x] 10. Linux bridge: `tools/bridge/` (README + 0001 read-only ground truth incl. efibootmgr, 0002 disk-resize plan) synced to the ESP with `tools/bridge-sync`
-- [ ] 11. Final report to the owner and start the Root Orchestrator thread
+- [x] 11. Final report to the owner; Root Orchestrator thread launched 2026-11-27 (opus-5-5/high). Item 9 is handed to it
