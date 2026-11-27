@@ -22,7 +22,7 @@ macOS **26.7.1 (25G241)** (pinned) · OpenCore **1.0.8** · SMBIOS MacPro7,1. St
 | Bluetooth | yes | 🟡 AirPods connect and play; the iPhone can't be connected from either side | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | AirDrop | yes | 🟡 discovery both ways, **no transfer** | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | Handoff | yes | ✅ Safari tab iPhone → Mac Dock | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
-| Universal Clipboard | yes | ✅ both ways | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
+| Universal Clipboard | yes | ✅ both ways; MtkWireless 1.1.3: 10/10 Mac→iPhone, 10/10 iPhone→Mac (owner T3, 2026-11-27) | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | AirPlay to Mac (receive) | yes | ✅ music, video, iPhone screen mirroring | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | AirPlay of DRM video (Apple TV app mirroring) | yes | ⛔ "device not supported" (FairPlay, see the FairPlay row) | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
 | Continuity Camera | yes | 🔴 wired only; iPhone recognized, no image; wireless fails. Hypothesis: no hardware HEVC decode (VideoToolbox on VCN 4, M4) | ⚪ | owner test 2026-11-27, MtkWirelessWifi 1.1.1 (EFI PR #10 step 0) |
