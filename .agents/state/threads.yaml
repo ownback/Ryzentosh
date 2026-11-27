@@ -111,7 +111,7 @@ threads:
     branch: docs/layout-2026-11-27
     model: claude-haiku-5-5
     effort: medium
-    status: active
+    status: settled
     note: "Docs-only PR (owner request 2026-11-27)."
 
   - id: mcp:launch:13f202a7a65bd8d3e2672138dbbb1d2acf63ec968fca7519eb92764a7bde91db
@@ -122,5 +122,5 @@ threads:
     branch: docs/layout-2026-11-27
     model: claude-haiku-5-5
     effort: medium
-    status: active
+    status: settled
     note: "Docs-only PR (owner request 2026-11-27)."
