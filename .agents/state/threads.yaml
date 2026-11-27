@@ -102,3 +102,25 @@ threads:
     effort: high
     status: active
     note: "Launched 2026-11-27 ~22:20. No byte change to what boots."
+
+  - id: mcp:launch:95cbefdea39886b69d13f1d27cca8a50887fe0ecee0be0afe2c1983c71db2aa0
+    title: "CPU: docs update for the new project layout"
+    role: worker
+    profile: docs-or-triage
+    repo: ownback/Ryzentosh-CPU
+    branch: docs/layout-2026-11-27
+    model: claude-haiku-5-5
+    effort: medium
+    status: active
+    note: "Docs-only PR (owner request 2026-11-27)."
+
+  - id: mcp:launch:13f202a7a65bd8d3e2672138dbbb1d2acf63ec968fca7519eb92764a7bde91db
+    title: "POST: docs update for the new project layout"
+    role: worker
+    profile: docs-or-triage
+    repo: ownback/Ryzentosh-POST
+    branch: docs/layout-2026-11-27
+    model: claude-haiku-5-5
+    effort: medium
+    status: active
+    note: "Docs-only PR (owner request 2026-11-27)."
