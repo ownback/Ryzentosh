@@ -1,11 +1,22 @@
 # Live T3 threads working on Ryzentosh. The Root Orchestrator owns this file.
 # status: running | waiting-test | blocked | done | settled
 threads:
+  - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
+    title: Ryzentosh Root Orchestrator
+    role: root-orchestrator
+    repo: ownback/Ryzentosh
+    model: claude-opus-5-5
+    effort: high
+    status: running
+    started: 2026-11-27
+    note: Took over from the Set-Up Agent Helper. Owns this file, the EFI lock, STATE/ROADMAP and the matrix.
+
   - id: ce3a7d54-2e84-4f22-bce4-cdc696faec3a
     title: Set-Up Agent Helper and Inter-Agent Comms
     role: setup-helper
     repo: ownback/Ryzentosh
     model: claude-opus-5-5
     effort: high
-    status: running
-    note: Builds the control plane. Not an orchestrator. Settled when setup completes.
+    status: settled
+    settled: 2026-11-27
+    note: Built the control plane. Handed checklist item 9 (ROADMAP) to the Root Orchestrator.

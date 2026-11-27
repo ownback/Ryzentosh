@@ -1,9 +1,9 @@
 # STATE (control plane)
 
-Updated: 2026-11-27 13:40 by the Set-Up Agent Helper (claude-opus-5-5 / high).
+Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
 
 ## Phase
-**Setup complete. Handing off to the Root Orchestrator.** The control plane and 8 project repos exist (GitHub + T3 projects; ids are in `.agents/registry/projects.yaml`). Owner decisions are in `docs/LLMs/DECISIONS.md`. The helper's checklist (`docs/LLMs/SETUP_CHECKLIST.md`) is done except 9 (refine the ROADMAP), which is the Orchestrator's job now.
+**M0 → M1: Root Orchestrator in charge** (thread `mcp:launch:a7693a13…`, since 2026-11-27). Setup is complete and the Set-Up Agent Helper is settled. Current goal: ADR-0004/0003/0005 research briefs, refined ROADMAP, first EFI PR (waits on ADR-0006 approval).
 
 ## Done
 - USB known-good seeded at `/Volumes/BIOS` (`EFI/KNOWN-GOOD.*`). **It hasn't been boot-tested yet.** The firmware boots internal first, and the USB is reached with F8.

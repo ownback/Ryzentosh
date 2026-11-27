@@ -1,0 +1,17 @@
+# RB-0004d: What exactly disables FairPlay on this machine
+
+ADR: ADR-0004 (and ADR-0003 question 2). Repo: Ryzentosh-dGPU. **Blocked** until ADR-0006 is implemented (it needs several one-shot boots with different configs, each run by the Orchestrator).
+
+## Why
+"AMFI relaxation breaks FairPlay" comes from nullarc's documentation and the research snapshot. Nobody has measured it here, and the answer shapes ADR-0004: if FairPlay keys off something narrower (a specific boot-arg, a SIP bit, an unsigned image in a protected process, missing T2), the design space changes.
+
+## Questions
+1. Which FairPlay-protected playback works today and which fails: Apple Music (FairPlay audio, no GPU decode needed), Apple TV app SD/HD/4K, Safari + Apple TV+ web, Safari + Netflix. Record the exact error or behaviour.
+2. Which condition flips each result: `amfi=0x80` / AMFIPass present, VermilionTrust present, the SIP value (`0x0A03` today), `-v`/`debug=` boot-args, the presence of a non-Apple bundle in the playback process, T2 absence (SMBIOS), GPU decode path present or absent.
+3. Where does the check live (FairPlay daemons/frameworks, AMFI, the kernel), at the level of behaviour, without describing anything that would help bypass DRM. **This brief maps requirements; it never bypasses or weakens DRM.**
+
+## Method
+A test matrix of boot configs, one variable per boot, run by the Orchestrator through the ADR-0006 one-shot mechanism. Playback tests scripted by the test-engineer. Observation via `log show` (sanitized).
+
+## Output
+`Ryzentosh-dGPU/docs/LLMs/re/RB-0004d-fairplay-requirements.md`: the matrix with results, plus the list of conditions a shipped Ryzentosh build has to satisfy for FairPlay.

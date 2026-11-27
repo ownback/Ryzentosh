@@ -1,0 +1,19 @@
+# Research briefs
+
+A research brief turns one open question from a proposed ADR into a scoped job for a Project Lead thread. The Root Orchestrator writes and files them. The Lead runs them (reverse-engineer, web-researcher and architect subagents) and writes its findings into its own repo under `docs/LLMs/re/`. The Orchestrator then links or summarises the result here and re-decides the ADR.
+
+Each brief states: the ADR question it answers, what is known, the questions, the method and allowed sources, the evidence format, what it must not do, and when it's done.
+
+| Brief | ADR | Repo / issue | Status | Depends on |
+|---|---|---|---|---|
+| [RB-0004a](RB-0004a-metal-driver-loading-chain.md): Metal driver loading chain and library validation on 25G241 | 0004 | Ryzentosh-dGPU | **first** | KDK 25G241 for the kernel half |
+| [RB-0004b](RB-0004b-paravirt-graphics-on-bare-metal.md): ParavirtualizedGraphics guest stack on bare metal (option C) | 0004 | Ryzentosh-dGPU | queued after 0004a | 0004a's process/bundle inventory |
+| [RB-0004c](RB-0004c-x6000-bundle-asic-assumptions.md): ASIC assumptions in Apple's AMD X6000 bundles (option B) | 0004 | Ryzentosh-dGPU | queued after 0004a | KDK |
+| [RB-0004d](RB-0004d-what-breaks-fairplay.md): What exactly disables FairPlay on this machine | 0004 (+0003) | Ryzentosh-dGPU | blocked: ADR-0006 one-shot | ADR-0006 implemented |
+| [RB-0003a](RB-0003a-board-id-branching.md): Where 25G241 branches on model/board-id | 0003 | Ryzentosh-EFI | ready | none |
+| [RB-0003b](RB-0003b-t2-dependent-features.md): T2-dependent features and how they're absent | 0003 | Ryzentosh-EFI | ready | none |
+| [RB-0003c](RB-0003c-smbios-model-choice.md): SMBIOS model choice | 0003 | Ryzentosh-EFI | after 0003a+b | 0003a, 0003b |
+| [RB-0005a](RB-0005a-multi-gpu-presentation.md): Multi-GPU presentation and GPU selection on 25G241 | 0005 | Ryzentosh-iGPU | queued (after M1) | none (RE only) |
+| [RB-0005b](RB-0005b-board-display-outputs.md): B650E-I display outputs vs 1440p@240 | 0005 | Ryzentosh-iGPU | queued (after M1) | none |
+
+Issue numbers are filled in when the issues are filed.
