@@ -110,7 +110,7 @@ def insert_kernel_patches(cfg_path, recipe_path):
         cfg = plistlib.load(f)
     own = cfg.setdefault("Kernel", {}).setdefault("Patch", [])
     if recipe_path is None:
-        print("kernel patches: no recipe; Kernel/Patch left as committed (%d entries)" % len(own))
+        print("kernel patches: --no-kernel-patches given; Kernel/Patch left as committed (%d entries)" % len(own))
         return
     recipe = json.loads(Path(recipe_path).read_text())
     src = recipe["source"]
@@ -122,10 +122,20 @@ def insert_kernel_patches(cfg_path, recipe_path):
     if hashlib.sha256(r.stdout).hexdigest() != src["sha256"]:
         die("%s at %s doesn't match the recipe's sha256. Refusing." % (src["path"], src["commit"][:12]))
     upstream = plistlib.loads(r.stdout)["Kernel"]["Patch"]
-    for e in recipe.get("edits", []):
-        val = bytearray(upstream[e["index"]][e["key"]])
-        val[e["byte"]] = e["value"]
-        upstream[e["index"]][e["key"]] = bytes(val)
+    for n, e in enumerate(recipe.get("edits", [])):
+        i, key, pos, value = e.get("index"), e.get("key"), e.get("byte"), e.get("value")
+        if not (isinstance(i, int) and 0 <= i < len(upstream)):
+            die("recipe edit %d: index %r out of range (0..%d)" % (n, i, len(upstream) - 1))
+        field = upstream[i].get(key)
+        if not isinstance(field, bytes):
+            die("recipe edit %d: patch %d has no data field %r" % (n, i, key))
+        if not (isinstance(pos, int) and 0 <= pos < len(field)):
+            die("recipe edit %d: byte %r out of range for %s (%d bytes)" % (n, pos, key, len(field)))
+        if not (isinstance(value, int) and 0 <= value <= 255):
+            die("recipe edit %d: value %r is not a byte" % (n, value))
+        val = bytearray(field)
+        val[pos] = value
+        upstream[i][key] = bytes(val)
     up_keys = {(p.get("Identifier"), p.get("Find"), p.get("Base"), p.get("Comment")) for p in upstream}
     dup = [p.get("Comment", "?") for p in own if (p.get("Identifier"), p.get("Find"), p.get("Base"), p.get("Comment")) in up_keys]
     if dup:
@@ -136,12 +146,14 @@ def insert_kernel_patches(cfg_path, recipe_path):
     print("kernel patches: %d from %s@%s (%d edits) + %d own" % (len(upstream), src["url"], src["commit"][:12], len(recipe.get("edits", [])), len(own)))
 
 
-def compare_patches_with_live(staged_cfg, live_cfg):
+def compare_patches_with_live(staged_cfg, live_cfg, strict, accept):
     if not live_cfg.exists():
         return
     a = plistlib.load(open(staged_cfg, "rb")).get("Kernel", {}).get("Patch", [])
     b = plistlib.load(open(live_cfg, "rb")).get("Kernel", {}).get("Patch", [])
     print("Kernel/Patch vs live: %s" % ("identical" if a == b else "DIFFERENT (%d staged, %d live)" % (len(a), len(b))))
+    if a != b and strict and not accept:
+        die("Kernel/Patch differs from the live config; if intended, pass --accept-patch-change \"<reason>\" (recorded)")
 
 
 def validate(oc, strict, accept):
@@ -179,7 +191,9 @@ ap.add_argument("candidate", nargs="?")
 ap.add_argument("--apply", action="store_true")
 ap.add_argument("--rollback", action="store_true")
 ap.add_argument("--accept-issues", default="", help="reason for staging despite ocvalidate issues (recorded)")
-ap.add_argument("--kernel-patches", default=None, help="kernel-patches.json recipe (default: <candidate>/../../kernel-patches.json if present)")
+ap.add_argument("--kernel-patches", default=None, help="kernel-patches.json recipe (default: <candidate>/../../kernel-patches.json; must exist)")
+ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-out: stage Kernel/Patch exactly as committed")
+ap.add_argument("--accept-patch-change", default="", help="reason for staging a Kernel/Patch that differs from the live config (recorded)")
 a = ap.parse_args()
 
 if a.apply:
@@ -212,13 +226,20 @@ work = ROOT / ("temp/efi-dryrun" if not a.apply else "staging") / ("%s-%d" % (TS
 (work).mkdir(parents=True, exist_ok=True)
 staged = work / "OC"
 shutil.copytree(cand, staged, ignore=shutil.ignore_patterns("._*", ".DS_Store"))
-recipe = a.kernel_patches or (cand.parent.parent / "kernel-patches.json")
-insert_kernel_patches(staged / "config.plist", recipe if Path(recipe).exists() else None)
+if a.no_kernel_patches:
+    if a.kernel_patches:
+        die("--kernel-patches and --no-kernel-patches are mutually exclusive")
+    recipe = None
+else:
+    recipe = Path(a.kernel_patches) if a.kernel_patches else cand.parent.parent / "kernel-patches.json"
+    if not recipe.exists():
+        die("kernel-patch recipe %s not found. AMD needs the injected patches to boot; pass --kernel-patches PATH, or --no-kernel-patches to opt out explicitly" % recipe)
+insert_kernel_patches(staged / "config.plist", recipe)
 insert_identity(staged / "config.plist")
 validate(staged, a.apply, a.accept_issues)
 
 current = ESP_MOUNT / "EFI/OC"
-compare_patches_with_live(staged / "config.plist", current / "config.plist")
+compare_patches_with_live(staged / "config.plist", current / "config.plist", a.apply, a.accept_patch_change)
 print("diff vs live %s:" % current)
 hashes = diff_summary(current, staged) if current.exists() else sha_tree(staged)
 
@@ -237,5 +258,5 @@ if sha_tree(current) != hashes:
     die("post-copy hash mismatch on the ESP! EFI/OC.prev still holds the previous tree.")
 subprocess.run(["sync"])
 shutil.rmtree(work)
-record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if Path(recipe).exists() else None, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text())})
+record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text())})
 print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: ping the owner to boot internal (F8)." % backup)
