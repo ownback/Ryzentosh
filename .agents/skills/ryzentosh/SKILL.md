@@ -41,7 +41,7 @@ Then post a 5-line summary: role, current goal, what's in flight, blockers, your
 ## 3. Rules every agent follows
 
 1. **Parity rule.** If a real Mac can't do it, Ryzentosh doesn't. If a real Mac can, Ryzentosh must, in full. A macOS bug is a macOS bug, a driver bug is a driver bug, a config bug is a config bug. Classify only with evidence.
-2. **No workarounds in shipped code.** Post-login scripts, replayed display modes, timing sleeps, polling daemons, WindowServer pokes and boot-arg crutches are defects. A research workaround must sit behind a named feature flag with an issue tracking its removal. The live `phxboot` LaunchDaemon from Vermilion is exactly this kind of defect. It stays only until a Ryzentosh-dGPU kext replaces it.
+2. **No workarounds in shipped code.** Post-login scripts, replayed display modes, timing sleeps, polling daemons, WindowServer pokes and boot-arg crutches are defects. A research workaround must sit behind a named feature flag with an issue tracking its removal. The live `phxboot` LaunchDaemon from Vermilion is exactly this kind of defect. It stays only until RyzentoshGPU.kext (Ryzentosh-GPU) replaces it.
 3. **The bar is Apple's own driver teams.** Read [references/apple-driver-quality.md](references/apple-driver-quality.md) before writing or reviewing kernel or driver code. Never claim Apple approval or involvement.
 4. **Parity is measured, not asserted.** "Done" means a test documents real-Mac behaviour.
 5. **Hardware is locked.** Never propose swapping parts.

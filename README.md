@@ -8,19 +8,25 @@ The code is written entirely by AI agents, coordinated through this repository. 
 
 ## Repositories
 
-| Repo | What |
-|---|---|
-| [Ryzentosh](https://github.com/ownback/Ryzentosh) | This control plane: roadmap, policies, compatibility matrix, agent system |
-| Ryzentosh-EFI | Hand-maintained OpenCore EFI for the reference machine (identity placeholders only) |
-| Ryzentosh-dGPU | RX 7900 XTX (Navi 31) graphics stack: display, acceleration, Metal, GL, Vulkan, media |
-| Ryzentosh-iGPU | Raphael integrated GPU (feasibility first) |
-| Ryzentosh-CPU | Hypervisor.framework on AMD-V, CPU power management, topology, sensors |
-| Ryzentosh-WIRELESS | MediaTek RZ616 / MT7922 Wi-Fi and Bluetooth |
-| Ryzentosh-AIR | AWDL, AirDrop, Handoff, Continuity |
-| Ryzentosh-PLATFORM | Audio, USB, Ethernet, NVMe, sensors, ACPI |
-| Ryzentosh-POST | Post-install app: installer, updater, diagnostics, rollback |
+One repository ships one component, named after it (owner decision, 2026-11-27).
 
-Repos are created as their work starts. See [the roadmap](docs/LLMs/ROADMAP.md) and [status](docs/Humans/STATUS.md).
+| Repo | Ships | What |
+|---|---|---|
+| [Ryzentosh](https://github.com/ownback/Ryzentosh) | — | This control plane: roadmap, policies, compatibility matrix, agent system |
+| [Ryzentosh-EFI](https://github.com/ownback/Ryzentosh-EFI) | `EFI/OC` | Hand-maintained OpenCore EFI for the reference machine (identity placeholders only) |
+| [Ryzentosh-ACPI](https://github.com/ownback/Ryzentosh-ACPI) | `SSDT-*.aml` | ACPI tables for the B650E-I, one SSDT per purpose |
+| [Ryzentosh-GPU](https://github.com/ownback/Ryzentosh-GPU) | `RyzentoshGPU.kext` | One clean-room driver for the RX 7900 XTX (Navi 31) and the Raphael iGPU: display, acceleration, Metal, GL, Vulkan, media, HDMI/DP audio |
+| [Ryzentosh-CPU](https://github.com/ownback/Ryzentosh-CPU) | `RyzentoshCPU.kext` | Hypervisor.framework on AMD-V, CPU power management, topology, sensors |
+| [Ryzentosh-WIRELESS](https://github.com/ownback/Ryzentosh-WIRELESS) | `RyzentoshWireless.kext` | MediaTek RZ616 / MT7922 Wi-Fi and Bluetooth, plus AWDL: AirDrop, Handoff, Universal Clipboard, Continuity |
+| [Ryzentosh-PLATFORM](https://github.com/ownback/Ryzentosh-PLATFORM) | `RyzentoshPlatform.kext` | NVMe power, USB port map, sensors, platform services |
+| [Ryzentosh-POST](https://github.com/ownback/Ryzentosh-POST) | `.pkg` | Post-install app: installer, updater, diagnostics, rollback; installs the user-space GPU drivers |
+
+Archived on 2026-11-27: `Ryzentosh-dGPU` (renamed to Ryzentosh-GPU), `Ryzentosh-iGPU` (merged into Ryzentosh-GPU) and
+`Ryzentosh-AIR` (merged into Ryzentosh-WIRELESS).
+
+The target `EFI/OC` once the project is done (four Ryzentosh kexts plus Lilu and VirtualSMC, SIP fully on, Apple Secure
+Boot Medium, no boot-args) is in [docs/Architecture/EFI-END-STATE.md](docs/Architecture/EFI-END-STATE.md). See also
+[the roadmap](docs/LLMs/ROADMAP.md), [the decisions](docs/LLMs/DECISIONS.md) and [status](docs/Humans/STATUS.md).
 
 ## Reference machine
 
@@ -33,4 +39,4 @@ Hardware reports from other RX 7900 XTX owners are welcome. See [CONTRIBUTING.md
 
 ## License
 
-Control-plane content is BSD-3-Clause. Each component repo states its own license (some wireless components are GPL-2.0).
+Control-plane content is BSD-3-Clause. Each component repo states its own license: Ryzentosh-WIRELESS is GPL-3.0-only, Ryzentosh-ACPI and Ryzentosh-CPU are MIT, the others are BSD-3-Clause.
