@@ -29,6 +29,15 @@ Threads and PRs: `.agents/state/threads.yaml`. Briefs and their issues: `docs/Re
 - Bridge: tasks 0001–0004 are on the ESP (0002 needs the owner's yes; 0004 part B changes the refresh rate briefly and needs a yes).
 - ownback/Ryzentosh#1: optional agent-set BootNext (owner approval first). Not scheduled.
 
+## Reboot window (planned 2026-11-27)
+Purpose: one owner session covers the BIOS change (USB first), the Omarchy bridge tasks (0001, 0003, 0004 part A) and the first boot test of the USB known-good. Leads were told to checkpoint (commit, push, update STATE, end their turn). The owner is pinged "Reboot window open" once all Leads are idle.
+**After macOS is back (Orchestrator resume steps):**
+1. `ls -td logs-local/boot-*` and read the newest `report.json`: it must show `booted_from: usb` and empty `flags`. If so, set `known_good.boot_tested: true` (+ date) in `.agents/state/efi-state.yaml`. If not, stop and diagnose before staging anything.
+2. `tools/bridge-sync` → `logs-local/bridge/`. Read each `DONE`. Hand EDID/DCN/firmware facts to dGPU#1, the 0004 power numbers to ADR-0005, and `efibootmgr.txt` to ownback/Ryzentosh#1.
+3. Check that the KDK 25G241 is installed (`ls /Library/Developer/KDKs`) and tell dGPU#1.
+4. Resume the Leads (`t3_thread_send`): dGPU#1 continues RB-0004a; EFI#1+#2 PR #8 merge (if ready).
+5. Stage E1 (see the E1 bullet above) and ping "candidate staged, please boot internal".
+
 ## Next (Orchestrator)
 1. When the owner's USB-first boot report is in: set `known_good.boot_tested: true` if it's clean, then stage E1 (above).
 2. When PR EFI#8 is reviewed: squash-merge, settle that thread, launch RB-0003c (EFI#3, efi-config opus/high) and a PLATFORM thread (platform profile, sonnet-5-5/high) for RB-0003e/f + PLATFORM#4. RB-0003d waits for E4.
