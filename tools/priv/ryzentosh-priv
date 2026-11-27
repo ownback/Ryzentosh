@@ -1,0 +1,50 @@
+#!/bin/sh
+# ryzentosh-priv: the only root actions Ryzentosh agents may run without a password.
+# Installed root-owned at /usr/local/libexec/ryzentosh-priv by tools/priv/install.sh (owner-approved 2026-11-27).
+# Fixed subcommands, no free-form paths. EFI partitions are addressed by UUID only.
+#
+#   ryzentosh-priv mount internal|usb      mount an EFI partition (internal ESP or known-good USB)
+#   ryzentosh-priv unmount internal|usb
+#   ryzentosh-priv status                  show boot variables (BootCurrent/BootNext/BootOrder) and mounts
+#   ryzentosh-priv oneshot-internal        bless the internal OpenCore as a one-time next boot (needs ADR-0006)
+#   ryzentosh-priv reboot                  restart now
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+INTERNAL_PART_UUID=63F7967D-8567-4B43-A507-CEB98095FF48
+USB_VOL_UUID=09529A66-EA62-3722-B753-6172ED2D3E2F
+G=8BE4DF61-93CA-11D2-AA0D-00E098032B8C
+LOG=/var/log/ryzentosh-priv.log
+log() { printf '%s uid=%s %s\n' "$(date -u +%FT%TZ)" "${SUDO_UID:-?}" "$*" >> "$LOG"; }
+
+uuid_for() {
+  case "$1" in
+    internal) echo "$INTERNAL_PART_UUID" ;;
+    usb) echo "$USB_VOL_UUID" ;;
+    *) echo "ryzentosh-priv: target must be internal or usb" >&2; exit 64 ;;
+  esac
+}
+
+cmd="${1:-}"; arg="${2:-}"
+[ $# -le 2 ] || { echo "ryzentosh-priv: too many arguments" >&2; exit 64; }
+case "$cmd" in
+  mount)
+    u=$(uuid_for "$arg"); log "mount $arg"
+    diskutil info "$u" | grep -q 'EFI\|MS-DOS' || { echo "ryzentosh-priv: $u is not a FAT/EFI partition" >&2; exit 65; }
+    diskutil mount "$u" ;;
+  unmount)
+    u=$(uuid_for "$arg"); log "unmount $arg"; diskutil unmount "$u" ;;
+  status)
+    for v in BootCurrent BootNext BootOrder; do printf '%s: ' "$v"; nvram "$G:$v" 2>/dev/null | cut -f2 || echo "(not set)"; done
+    mount | grep -E 'msdos' || true ;;
+  oneshot-internal)
+    [ -z "$arg" ] || { echo "ryzentosh-priv: oneshot-internal takes no arguments" >&2; exit 64; }
+    mp=$(diskutil info "$INTERNAL_PART_UUID" | awk -F': *' '/Mount Point/{print $2}')
+    [ -n "$mp" ] && [ -f "$mp/EFI/OC/OpenCore.efi" ] || { echo "ryzentosh-priv: mount the internal ESP first" >&2; exit 66; }
+    log "oneshot-internal $mp"
+    bless --mount "$mp" --file "$mp/EFI/OC/OpenCore.efi" --setBoot --nextonly ;;
+  reboot)
+    [ -z "$arg" ] || { echo "ryzentosh-priv: reboot takes no arguments" >&2; exit 64; }
+    log "reboot"; shutdown -r now ;;
+  *)
+    sed -n '2,13p' "$0"; exit 64 ;;
+esac

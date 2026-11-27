@@ -1,0 +1,13 @@
+#!/bin/sh
+# Copy bridge task texts to the shared ESP and pull results back to logs-local/bridge/ (macOS side).
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ESP="/Volumes/NO NAME"
+[ -d "$ESP/EFI" ] || sudo -n /usr/local/libexec/ryzentosh-priv mount internal >/dev/null
+B="$ESP/RYZENTOSH-BRIDGE"
+mkdir -p "$B/inbox" "$B/outbox"
+cp "$ROOT/tools/bridge/README.md" "$B/README.md"
+cp "$ROOT"/tools/bridge/inbox/*.md "$B/inbox/"
+mkdir -p "$ROOT/logs-local/bridge"
+rsync -a "$B/outbox/" "$ROOT/logs-local/bridge/" 2>/dev/null || true
+echo "bridge synced: $(ls "$B/inbox" | wc -l | tr -d ' ') tasks; done: $(ls "$B"/outbox/*/DONE 2>/dev/null | wc -l | tr -d ' ')"

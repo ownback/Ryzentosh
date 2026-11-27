@@ -6,7 +6,8 @@ known_good:
   source: byte-identical copy of internal EFI/OC as booted 2026-11-26 + OpenCore-1.0.8-RELEASE BOOTx64.efi
   opencore: 1.0.8 (OpenCore.efi sha256 9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4)
   manifest: EFI/KNOWN-GOOD.sha256
-  boot_tested: false   # first task: a one-shot boot from USB to prove it boots
+  boot_tested: false   # needs an owner F8 boot (the firmware boots internal first)
+  role_note: offline backup / F8 rescue. The firmware boot order is internal first (owner, 2026-11-27)
 candidate:
   device: internal ESP disk0s1 "NO NAME" (2.1 GB FAT32, shared with Omarchy/Limine)
   partition_uuid: 63F7967D-8567-4B43-A507-CEB98095FF48
@@ -15,7 +16,9 @@ candidate:
   never_touch: [EFI/BOOT, EFI/limine, EFI/Linux, EFI/arch, limine.conf, loader, 666a6cbfa3c24f47a6865da2e07f2d64]
   notes:
     - EFI/BOOT/BOOTX64.EFI is Limine (sha256 8a7214bf..., same as EFI/limine/limine_x64.efi).
-    - How firmware starts OpenCore (a Boot#### entry to \EFI\OC\OpenCore.efi?) is UNVERIFIED. Check before writing tools/efi-oneshot.
+    - The firmware boots internal first. Today's 12:52 boot used the internal OpenCore. Which Boot#### entry it was is UNVERIFIED (bridge task 0001: efibootmgr -v).
+    - RequestBootVarRouting=true blocks macOS from setting the firmware BootNext (ADR-0006).
+    - Mounting needs root: sudo -n /usr/local/libexec/ryzentosh-priv mount internal|usb
 current_boot:
   opencore_version: REL-108-2026-09-27
   smbios_model: MacPro7,1

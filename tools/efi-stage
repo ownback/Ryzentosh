@@ -34,6 +34,8 @@ def die(msg):
 
 
 def verify_esp():
+    if not ESP_MOUNT.exists():
+        subprocess.run(["sudo", "-n", "/usr/local/libexec/ryzentosh-priv", "mount", "internal"], check=False)
     info = subprocess.run(["diskutil", "info", str(ESP_MOUNT)], capture_output=True, text=True).stdout
     if ESP_PARTUUID not in info:
         die("%s is not the internal ESP (partition UUID %s not found). Refusing." % (ESP_MOUNT, ESP_PARTUUID))
