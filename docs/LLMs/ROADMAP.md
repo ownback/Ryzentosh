@@ -14,7 +14,8 @@ Refined 2026-11-27 by the Root Orchestrator (setup checklist item 9). Each miles
 - **E2 (optional, owner approval first; ownback/Ryzentosh#1):** agent-set firmware BootNext to the internal candidate, removing the F8 step. Needs `RequestBootVarRouting=false` on the USB config and bridge task 0001 (`efibootmgr -v`).
 - **E3:** `ResizeAppleGpuBars`: justify with evidence (ocvalidate says it's unstable with sleep/wake) or remove. Coordinated with dGPU M1.5 (sleep).
 - **E4:** retire AMFIPass and VermilionTrust from the known-good. Depends on G-AMFI and G-Switchover.
-- **E-SB:** Apple Secure Boot via `SecureBootModel`/ApECID (RB-0003d), one change.
+- **E-SB:** Apple Secure Boot at Medium (`SecureBootModel` j160, no ApECID; RB-0003d). It's blocked until E4 (AMFIPass/VermilionTrust, custom SIP and unsigned AuxKC kexts gone). Full Security/ApECID is an owner decision, asked then.
+- **E-AGDP (test queue, after E1):** RB-0003a's two test boots: (0) an OpenCore DEBUG log that reaches the kernel patcher (does patch 25, AGDP board-id→board-ix, apply at all?), (1) a candidate with only patch 25 disabled. Abort criteria: AppleIntelMCEReporter loads, or a panic. **Restoring `board-id` on IOPlatformExpertDevice may re-arm AppleIntelMCEInterruptController (panic risk on AMD).**
 - **E5:** remove every remaining legacy kext as its Ryzentosh replacement passes (RyzentoshSSE, VermilionBoot/Audio, MtkWireless*, …) and keep the kext table current.
 
 ## M0: Foundation (setup) — done except the items above
