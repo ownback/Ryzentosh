@@ -1,6 +1,6 @@
 # 0004: RX 7900 XTX idle power at the desktop (Part A READ-ONLY; Part B CHANGES the display mode temporarily)
 
-Why: ADR-0005 (iGPU/dGPU) is decided on power numbers. The owner's goal is power saving. Linux amdgpu on this exact machine is the reference for what the hardware can do at idle.
+Why: ADR-0005 (iGPU/dGPU) is decided on power numbers. The owner's goal is power saving. The owner has already seen **30–50 W** at desktop idle at 1440p@240. This task records it properly (logged samples plus the memory-clock state) so the ADR can cite it. Linux amdgpu on this exact machine is the reference for what the hardware can do at idle.
 
 Find the card first: `for d in /sys/class/drm/card*/device; do [ "$(cat $d/device)" = "0x744c" ] && echo $d; done` → call it `$D`. The hwmon dir is `$D/hwmon/hwmon*`. Write everything to `outbox/0004-dgpu-idle-power/`.
 

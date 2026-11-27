@@ -1,6 +1,6 @@
 # ADR-0005: iGPU and dGPU coexistence
 
-Status: **proposed, waiting for the owner** (seed by the Set-Up Agent Helper, 2026-11-27). Don't finalize it until the owner answers the parity question below. This starts after the dGPU milestone (M5 in the roadmap). Enabling the iGPU in the BIOS is an owner step.
+Status: **proposed, leaning to B (owner, 2026-11-27), accept after bridge verification.** Seeded by the Set-Up Agent Helper, 2026-11-27. The owner's numbers point to option B with A as the fallback (see "Owner data"). It's accepted once bridge task 0004 confirms the idle power and RB-0005b confirms that an iGPU output reaches 1440p@240. This starts after the dGPU milestone (M5 in the roadmap). Enabling the iGPU in the BIOS is an owner step.
 
 ## Facts
 - The iGPU is the Raphael integrated GPU (gfx1036, RDNA2, 2 CUs, DCN 3.1.5). **It's disabled in the BIOS today**, so `1002:164e` isn't on the bus.
@@ -21,6 +21,13 @@ The owner's goal is **power saving**: they like the iGPU driving the desktop whi
 Proposed decision rule, for the owner to confirm with the numbers: choose B if headless dGPU idle saves a meaningful amount (order of 20 W or more), an iGPU output reaches 1440p@240 (or the owner accepts its limit), and the copy cost for games is small or avoidable by moving the cable. Otherwise ship A (one GPU per boot) and keep the dGPU driving the display.
 Enabling the iGPU in the BIOS is an owner step. The iGPU Lead asks for it when part C is next.
 
+## Owner data (measured by the owner in Linux, relayed 2026-11-27; to be verified)
+- RX 7900 XTX idle at 2560×1440@240 Hz: **30–50 W**.
+- With the iGPU enabled, the CPU package draws about the same 30–40 W.
+- The owner's estimate: the dGPU only on demand brings idle power to **about 40% of today's**. They value that for thermals and longevity.
+- The owner believes the board can drive 1440p@240 from the iGPU (untested) and considers the dGPU→iGPU frame-copy latency **negotiable**.
+- Verification: bridge task 0004 (logged samples, part A; refresh-rate sweep, part B; headless dGPU runtime power-down with the iGPU enabled, part C) and RB-0005b (board outputs). RB-0005c (frame-copy cost) is still measured, but per the owner it is no longer a deciding factor.
+
 ## Options
 | | Model | Parity anchor | Notes |
 |---|---|---|---|
@@ -29,5 +36,5 @@ Enabling the iGPU in the BIOS is an owner step. The iGPU Lead asks for it when p
 | D | iMac style: the dGPU drives every display, the iGPU stays **headless** for media (VCN on Raphael) or as a second `MTLDevice` | iMac19,x/20,x (headless iGPU) | The real-Mac desktop pattern. Needs an iGPU driver without a framebuffer, and RB-0005a's facts on how macOS uses a headless GPU |
 | C | Automatic switching (MBP style) | MacBookPro16,1 | Needs a mux this hardware doesn't have, so it's rejected under the parity rule |
 
-## Decision (proposed, on hold)
-Until the owner answers: target **B**, ship **A** first as the fallback, and keep **D** as the parity-preferred alternative. Prerequisites: a working dGPU stack (ADR-0004 path), an iGPU driver for gfx1036 in Ryzentosh-iGPU, RE of how macOS 25G241 handles multi-GPU presentation and eGPU preference, and dGPU runtime power-down. The owner enables the iGPU in the BIOS when the iGPU Lead asks, and that's recorded as a new hardware inventory run.
+## Decision (proposed, leaning B)
+Target **B** (iGPU owns the display, dGPU headless and on demand as a second `MTLDevice`, with runtime power-down when idle). Ship **A** (one GPU per boot) first as the fallback. Option D isn't pursued unless B fails verification. Accept once bridge 0004 and RB-0005b confirm the owner's numbers. Runtime power-down of the dGPU (BACO/BOCO, how macOS powers down an idle headless GPU: RB-0005a question 4) becomes a dGPU requirement under M1.5/M2. Prerequisites: a working dGPU stack (ADR-0004 path), an iGPU driver for gfx1036 in Ryzentosh-iGPU, RE of how macOS 25G241 handles multi-GPU presentation and eGPU preference, and dGPU runtime power-down. The owner enables the iGPU in the BIOS when the iGPU Lead asks, and that's recorded as a new hardware inventory run.

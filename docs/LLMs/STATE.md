@@ -6,14 +6,14 @@ Updated: 2026-11-27 by the Root Orchestrator (claude-opus-5-5 / high).
 **M0 → M1: Root Orchestrator in charge** (thread `mcp:launch:a7693a13…`, since 2026-11-27). Setup is complete and the Set-Up Agent Helper is settled. Current goal: RB-0004a and RB-0003a/b research, first EFI PR (E1, EFI#4), the owner's first USB-first boot.
 
 ## Done
-- USB known-good seeded at `/Volumes/BIOS` (`EFI/KNOWN-GOOD.*`). **It hasn't been boot-tested yet.** The firmware boots internal first, and the USB is reached with F8.
+- USB known-good seeded at `/Volumes/BIOS` (`EFI/KNOWN-GOOD.*`). **It hasn't been boot-tested yet.** ADR-0006 B-manual: the owner switches the BIOS to USB-first, and that first boot is the test.
 - Legacy Vermilion evidence archived to `backups-local/legacy-vermilion/` (MANIFEST + SHA256SUMS). vermilion-xtx archived, ryzentosh-sse deleted (owner).
 - `/ryzentosh` skill and references; models policy; registry; state; 11 subagents; hooks: path guard, secret guard, session banner, STATE write-back, reindex. Hook tests: 17/17 pass.
 - Tools: `inventory.py`, `efi-lock`, `efi-stage` (dry run by default), `boot-report` (+ LaunchAgent `org.ryzentosh.boot-report`, verified), `ping`, `link-shared.sh`, `new-project.py`, `bootstrap.sh`, `bridge-sync`. Root helper `/usr/local/libexec/ryzentosh-priv` (passwordless sudo for that script only, owner-approved).
 - Tooling (ADR-0002): codebase-memory-mcp, REA + Ghidra 12.2 / JDK 25, pr-review-toolkit, security-guidance, swift-lsp, MacPorts.
 - Upstreams: 18 license-verified shallow clones in `repositories/` (`.agents/registry/upstreams.yaml`). **NootRX/NootedRed forbid AI use**, so they're never read.
-- ADRs: 0001 and 0002 accepted. 0003 (SMBIOS/T2), 0004 (user-space driver delivery without AMFI relaxation), 0005 (iGPU/dGPU) and 0006 (boot test) proposed.
-- Linux bridge: `RYZENTOSH-BRIDGE/` on the internal ESP. Tasks 0001 (read-only ground truth incl. `efibootmgr -v`) and 0002 (disk-resize plan, needs the owner's yes) are waiting for an Omarchy boot.
+- ADRs: 0001, 0002, 0006 (B-manual) and 0003 (T2 policy; the model is still proposed) accepted. 0004 bar accepted, delivery path proposed. 0005 proposed, leaning B.
+- Linux bridge: `RYZENTOSH-BRIDGE/` on the internal ESP. Tasks 0001–0004 are waiting for an Omarchy boot.
 
 ## In flight (Root Orchestrator, 2026-11-27)
 Threads and PRs: `.agents/state/threads.yaml`. Briefs and their issues: `docs/Research/briefs/README.md`.
@@ -24,6 +24,8 @@ Threads and PRs: `.agents/state/threads.yaml`. Briefs and their issues: `docs/Re
 - **RB-0004a (dGPU#1)**, running (opus/max). It will report when the kernel half is blocked on the KDK.
 - **Owner decisions recorded 2026-11-27** (`docs/LLMs/DECISIONS.md`): study policy (NootRX/NootedRed excepted); ADR-0006 B-manual; ADR-0003 accepted (no Apple Pay, Touch ID or forged SEP/FairPlay identity); ADR-0004 bar (stable = AMFI fully on); Ryzentosh-WIRELESS relicensed to GPL-3.0-only (WIRELESS PR #2, squash-merged 0244058); ADR-0005 decided by measurement (power-saving motivation; bridge 0004, RB-0005b/c).
 - Tooling: `tools/efi-stage` refuses placeholder identity and a missing recipe, checks recipe edits, and with `--apply` refuses a Kernel/Patch that differs from live unless `--accept-patch-change` (8707257, cde59b1).
+- **ADR-0005 leaning B** (owner data 2026-11-27: dGPU idle 30–50 W at 1440p/240, B ≈ 40% of today's idle, copy latency negotiable). It's accepted after bridge 0004 + RB-0005b verify. dGPU runtime power-down becomes an M1.5/M2 requirement.
+- **Pacing (owner):** ≤2–3 Opus threads at max/xhigh at once, briefs at high, ping before the weekly limit runs out. Owner budget at 2026-11-27 ~14:30: session 58% (resets ~3.5 h), weekly 47%, weekly Fable 64% (reset ~4 d 21 h). Running now: dGPU#1 opus/max, EFI#4 and EFI#1+#2 opus/high (both nearly done). New threads: RB-0003c opus/high, PLATFORM sonnet/high.
 - Bridge: tasks 0001–0004 are on the ESP (0002 needs the owner's yes; 0004 part B changes the refresh rate briefly and needs a yes).
 - ownback/Ryzentosh#1: optional agent-set BootNext (owner approval first). Not scheduled.
 

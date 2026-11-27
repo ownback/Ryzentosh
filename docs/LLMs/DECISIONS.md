@@ -8,6 +8,9 @@ Collected by the Set-Up Agent Helper on 2026-11-26/27, plus the owner answers it
 | Parity | "If a real Mac can do it, Ryzentosh can, in full parity." No workarounds, no background scripts. |
 | DRM | FairPlay (Apple TV+, Netflix in Safari) is a goal. |
 | Games / APIs | Metal, Vulkan (MoltenVK allowed, RADV ICD preferred), OpenGL, OpenCL, WebGL, WebGPU should perform close to Linux/Windows. |
+| Daily system and debugging (2026-11-27) | Confirmed: the daily system stays on Vermilion until G-Switchover; the debug boot-args stay. The owner knows Tahoe is the last Intel macOS and that the Metal driver is a long project. |
+| FairPlay (2026-11-27) | Stays a goal ("may" isn't "is impossible"). Keep researching it under ADR-0004/0003, within the no-forged-identity rule. |
+| Usage pacing (2026-11-27) | At most **2–3 Opus threads at max/xhigh at once**. Research briefs run at **high** by default. Ping the owner **before** the weekly limit would run out, so they can decide on their one manual reset. |
 | iGPU | After the dGPU. Wish: iGPU drives the desktop, dGPU on demand. A manual switch is an acceptable fallback. **Under review (2026-11-27):** told that only mux-equipped MacBook Pros put the desktop on the iGPU and switch; desktop Intel Macs drive the display from the dGPU (some iMacs keep the iGPU headless for media). The owner may change the target. ADR-0005 waits for that answer. |
 | SMBIOS | May change (ADR-0003). |
 | T2 (ADR-0003, accepted 2026-11-27) | Owner confirmed the reworked ADR exactly. Explicitly **no Apple Pay, no Touch ID, no forged Secure Enclave or FairPlay identities** ("not a good idea"). Owner wants T2 parity. Policy: **implement each T2 service for real** (Apple Secure Boot via OpenCore `SecureBootModel`/ApECID, HEVC/H.264 encode on VCN 4, the audio and NVMe paths, and a presence report macOS accepts *where no cryptographic identity is involved*). **Never forge Apple-provisioned keys or attestation** (Secure Enclave identity, FairPlay key handling, Apple Pay, Touch ID pairing): that would be DRM/payment circumvention. |
@@ -31,6 +34,6 @@ Collected by the Set-Up Agent Helper on 2026-11-26/27, plus the owner answers it
 | Vermilion board-config files (2026-11-27, Orchestrator reading; **owner may veto**) | The "nothing carried forward" rule in the dGPU row covers GPU code. Board-config files from Vermilion's `efi/` that carry a per-file SPDX MIT header (ACPI SSDT `.dsl`/`.aml`, `UTBMap.kext`) may be imported into Ryzentosh-EFI with their notices in NOTICE.md/PROVENANCE.md. |
 
 ## Pending owner answers
-- iGPU target (ADR-0005): the owner's motivation is **power saving** (likes the iGPU driving the desktop when the dGPU isn't needed; unsure about option D). Decided by measurement: dGPU idle power at 1440p/240, board outputs vs 240 Hz, PCIe frame-copy cost (bridge task 0004, RB-0005b/c).
+- iGPU target (ADR-0005): **leaning B** (iGPU display + dGPU on demand, A as the fallback). The owner measured 30–50 W dGPU idle at 1440p/240 and estimates ~40% of today's idle power with B; frame-copy latency is negotiable. Accepted after bridge 0004 and RB-0005b verify the numbers and the 240 Hz output.
 - Optional: may the Orchestrator open an issue on AMD-OSX/AMD_Vanilla (as the owner's account) asking for a license?
 - Veto or keep the Vermilion board-config exception above.

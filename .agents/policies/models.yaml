@@ -44,6 +44,7 @@ subagents:
   release-manager:   { model: mid,       effort: medium }
 
 rules:
+  - "Pacing (owner, 2026-11-27): at most 2-3 Opus threads at max/xhigh at once; research briefs default to high; ping the owner before the weekly limit would run out (they have one manual reset)."
   - Escalate one effort step after a failed hardware test caused by a reasoning error.
   - Never use small for code that runs in the kernel.
   - "max is prone to overthinking (Anthropic docs): use it for design and root-cause work, not routine edits."
