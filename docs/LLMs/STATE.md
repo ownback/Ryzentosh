@@ -29,6 +29,9 @@ Threads and PRs: `.agents/state/threads.yaml`. Briefs and their issues: `docs/Re
 - Bridge: tasks 0001–0004 are on the ESP (0002 needs the owner's yes; 0004 part B changes the refresh rate briefly and needs a yes).
 - ownback/Ryzentosh#1: optional agent-set BootNext (owner approval first). Not scheduled.
 
+## Work plan (owner asked 2026-11-27 ~22:15; budget: session 70% left, weekly 40% for 4.5 d, Fable 60% + one refill kept in reserve)
+GPU stays the main track (critical path; nothing else can replace Vermilion/AMFIPass), the smaller projects run in parallel on cheaper settings. Running: GPU Lead (opus/high, finishing RB-0004a, then proposes M1.0 next steps for my OK), WIRELESS #3 (opus/high, architecture + base choice), PLATFORM #1+#2 (sonnet/high, RB-0003e/f for PLATFORM#4), ACPI #1 (sonnet/high, import SSDTs). EFI Lead idle (E-WiFi2 test). Deferred: RB-0003c (SMBIOS model), CPU/HV (max-effort, after the GPU's M1.0), POST. Owner rule: Linux reboots unlimited; awake=ping, AFK=ping+wait, asleep=wait.
+
 ## Project layout change (owner, 2026-11-27 ~22:05)
 Ryzentosh-dGPU → **Ryzentosh-GPU** (GitHub rename, local folder moved, worktree repaired, T3 project renamed; PR #6 kept). Ryzentosh-iGPU archived (issues → GPU #7-#9) and Ryzentosh-AIR archived (merged into WIRELESS); both T3 projects archived. **Ryzentosh-ACPI** created (MIT, public, T3 project mcp:8929991c…). Target EFI tree: `docs/Architecture/EFI-END-STATE.md`. TODO: tell the GPU Lead on its next resume (repo renamed; it now owns the iGPU briefs RB-0005a-c); EFI Lead later moves `acpi/` + SSDTs to Ryzentosh-ACPI (one EFI PR, after E-WiFi2 is settled).
 

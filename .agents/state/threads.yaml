@@ -23,7 +23,7 @@ threads:
     note: "Built the control plane. Handed checklist item 9 (ROADMAP) to the Root Orchestrator."
 
   - id: mcp:launch:3063b91a04bfb2a2a26fbbb941e39032ab7b2e32f5fe1b85e3d27a8ad6127571
-    title: "dGPU #1: RB-0004a Metal driver loading chain (25G241)"
+    title: "dGPU #1: RB-0004a Metal driver loading chain (25G241)"  # repo now Ryzentosh-GPU; effort lowered max→high 2026-11-27 (pacing)
     role: project-lead
     profile: dgpu-architecture
     repo: ownback/Ryzentosh-GPU
@@ -63,3 +63,42 @@ threads:
     status: settled
     note: "Second review of the revised text requested; Orchestrator squash-merges after, then settle. RB-0003c and PLATFORM RB-0003e/f get new threads."
     started: 2026-11-27
+
+  - id: mcp:launch:3b104fca40fde795aa27da516a9b82d595215678f20be2f67c48a894e8b0041b
+    title: "WIRELESS #3: RyzentoshWireless.kext architecture and base choice"
+    role: project-lead
+    profile: wireless
+    repo: ownback/Ryzentosh-WIRELESS
+    issue: https://github.com/ownback/Ryzentosh-WIRELESS/issues/3
+    branch: research/3-wireless-architecture
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: active
+    note: "Launched 2026-11-27 ~22:20. Research + ADR only."
+
+  - id: mcp:launch:3a9b674beb5c772f53a7e9e5b52d1a7f79c91462f535f1927b87470d5e80562d
+    title: "PLATFORM #1+#2: T2 presence + Secure Enclave features (RB-0003e/f)"
+    role: project-lead
+    profile: platform
+    repo: ownback/Ryzentosh-PLATFORM
+    issue: "https://github.com/ownback/Ryzentosh-PLATFORM/issues/1, /issues/2"
+    branch: research/1-2-t2-presence-sep
+    pr: null
+    model: claude-sonnet-5-5
+    effort: high
+    status: active
+    note: "Launched 2026-11-27 ~22:20. Evidence for PLATFORM#4 (retire RyzentoshSSE)."
+
+  - id: mcp:launch:0ab743311b0c02babe06a4d9747eeb0edc41944693dee2e94d8cfec2d649aa90
+    title: "ACPI #1: import the two live SSDTs"
+    role: project-lead
+    profile: platform
+    repo: ownback/Ryzentosh-ACPI
+    issue: https://github.com/ownback/Ryzentosh-ACPI/issues/1
+    branch: feat/1-import-live-ssdts
+    pr: null
+    model: claude-sonnet-5-5
+    effort: high
+    status: active
+    note: "Launched 2026-11-27 ~22:20. No byte change to what boots."
