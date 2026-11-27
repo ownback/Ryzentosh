@@ -19,18 +19,22 @@ Run `pwd` and `git -C . remote get-url origin 2>/dev/null`.
 | `~/Projects/Ryzentosh/Ryzentosh-<X>` or one of its worktrees | **Project Lead** for `<X>` | [references/roles.md#project-lead](references/roles.md) |
 | You were started by Agent/`delegate_task` with a brief | **Worker** | Only your brief, plus §3 here. Don't rehydrate the whole project. |
 
-Another thread may still be running as the "Set-Up Agent Helper". It is not an orchestrator, and its decisions are already written into the files.
+The skill lives in `~/Projects/Ryzentosh/.agents/skills/ryzentosh/` (canonical). `.claude/skills/ryzentosh` and each project's `.agents/skills/ryzentosh` are symlinks to it.
+
+**Set-Up Agent Helper:** while `docs/LLMs/SETUP_CHECKLIST.md` has open items, a thread titled "Set-Up Agent Helper…" may still be running. It is not an orchestrator. The Orchestrator takes over the unchecked items when the helper hands off (its last action is a message to the Orchestrator plus a STATE update). Coordinate with it through `t3_thread_send` if both run at once.
+
+**Orchestrator first start:** add yourself to `.agents/state/threads.yaml` (role `root-orchestrator`, thread id, model, effort) and set the STATE phase line. A later Orchestrator thread replaces that entry.
 
 ## 2. Rehydrate (Orchestrator and Lead)
 
 Read in this order. Treat it as ground truth over anything you remember:
 
-1. `~/Projects/Ryzentosh/docs/LLMs/STATE.md`: global state, in-flight work, blockers.
+1. `~/Projects/Ryzentosh/docs/LLMs/STATE.md`: global state, in-flight work, blockers. Then `docs/LLMs/DECISIONS.md` (the owner's standing decisions; don't re-ask them).
 2. `~/Projects/Ryzentosh/docs/LLMs/ROADMAP.md`.
 3. `~/Projects/Ryzentosh/.agents/state/*.yaml`: `machine-state`, `efi-state`, `threads`. Check `.agents/state/locks/` for held locks.
 4. `~/Projects/Ryzentosh/.agents/registry/projects.yaml`.
-5. **Lead only:** your repo's `docs/LLMs/BRIEF.md`, `STATE.md`, `ARCHITECTURE.md`, `INTERFACES.md`, `TESTPLAN.md`, the last 20 lines of `CHANGELOG.md`, and the newest ADRs in `docs/LLMs/decisions/`.
-6. Open GitHub work: `gh issue list` and `gh pr list` for your repo (the Orchestrator does this for all registered repos).
+5. **Lead only:** your repo's `docs/LLMs/BRIEF.md`, `STATE.md`, `ARCHITECTURE.md`, `INTERFACES.md`, `TESTPLAN.md`, the last 20 lines of `CHANGELOG.md`, and the newest ADRs in your `docs/LLMs/decisions/`. Cross-project ADRs live in `~/Projects/Ryzentosh/.agents/decisions/`, and your parity rows in `~/Projects/Ryzentosh/docs/Hardware/COMPATIBILITY_MATRIX.md`.
+6. Open GitHub work: `gh issue list` and `gh pr list` for your repo (the Orchestrator does this for all registered repos). Empty output means none; say "none" explicitly. If `gh auth status` fails, that's a blocker.
 
 Then post a 5-line summary: role, current goal, what's in flight, blockers, your next step.
 
@@ -54,7 +58,8 @@ Then post a 5-line summary: role, current goal, what's in flight, blockers, your
 Before you stop, and whenever your context passes ~60% or you're about to compact:
 
 - Update your `docs/LLMs/STATE.md`: what changed (with commit or PR links), what's in flight, the next step, blockers, and the model/effort used.
-- Leads also update `~/Projects/Ryzentosh/.agents/state/threads.yaml` (your thread's status), or ask the Orchestrator to.
+- Leads don't edit the control plane. Send your status line to the Orchestrator thread (`t3_thread_send`; its id is in `~/Projects/Ryzentosh/.agents/state/threads.yaml`), and it updates `threads.yaml`.
+- **Read-only briefs** (tests, reviews, "change nothing"): skip the write-back. The brief wins, and the Stop hook only fires on real changes.
 - A Stop hook reminds you when STATE.md is older than your changes. Don't work around it.
 
 ## 5. References

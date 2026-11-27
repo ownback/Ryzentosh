@@ -8,7 +8,7 @@ Source: `docs/LLMs/history/SETUP_PROMPT.md` §0 + §14.
 - [x] 4a. `/ryzentosh` skill + references
 - [x] 5a. Subagents, hooks, settings
 - [x] 3. GitHub: `ownback/Ryzentosh` + 8 project repos (public, skeleton from `tools/new-project.py`), labels, templates, CI, Discussions; T3 projects with the `link-shared` worktree script (ids in projects.yaml)
-- [ ] 4b. Fresh-thread test: new session in root + in one project, `/ryzentosh` picks the right role
+- [x] 4b. Fresh-thread test (2026-11-27, Sonnet 5.5): the root thread detected Root Orchestrator and the dGPU thread detected Project Lead; their 8 feedback items fixed in the skill, the Stop hook and DECISIONS.md
 - [ ] 5b. MCPs/plugins: code-graph (pick one), XcodeBuildMCP, Apple docs MCP, GitHub MCP decision, Ghidra (REA backend); record in ADR-0002
 - [ ] 5c. `tools/bootstrap.sh` + `ports.txt` (MacPorts)
 - [ ] 6. Boot-test infra: `tools/efi-oneshot` (verify BootNext/Boot#### with OpenCore), boot-reporter LaunchAgent, then the **first USB boot test**

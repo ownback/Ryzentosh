@@ -1,9 +1,9 @@
 # STATE (control plane)
 
-Updated: 2026-11-27 by the Set-Up Agent Helper (claude-opus-5-5 / high).
+Updated: 2026-11-27 13:10 by the Set-Up Agent Helper (claude-opus-5-5 / high).
 
 ## Phase
-**Setup in progress.** The control plane exists. The Root Orchestrator has not been started yet. Child repos are not created yet.
+**Setup in progress.** The control plane and 8 project repos exist (GitHub + T3 projects). The Root Orchestrator has not been started yet. Owner decisions: `docs/LLMs/DECISIONS.md`.
 
 ## Done
 - Known-good EFI seeded on the USB (`/Volumes/BIOS`, see `.agents/state/efi-state.yaml`). **Not yet boot-tested.**

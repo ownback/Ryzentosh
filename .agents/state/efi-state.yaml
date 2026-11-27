@@ -24,6 +24,7 @@ current_boot:
   kexts: [AMFIPass, AppleMCEReporterDisabler, BlueToolFixup, Lilu, MtkWirelessBT, MtkWirelessWifi, NVMeFix, RestrictEvents, RyzentoshSSE, SMCProcessorAMD, USBToolBox, UTBMap, VermilionAudio, VermilionBoot, VermilionTrust, VirtualSMC]
   ssdts: [SSDT-CPUR-B650EI, SSDT-EC-USBX-B650EI]
   drivers: [HfsPlus, OpenRuntime]
+  leftover_boot_args: [phxdebug=1, amtk_awdl_offchan=0, debug=0x100]   # remove in the first EFI PR; keep -v keepsyms=1 while developing
   live_workarounds:
     - /Library/LaunchDaemons/local.phxboot.plist runs ~/gpu/phxboot-navi31.sh at boot (GPU power-up by script). Remove together with its replacement.
 lock: null   # see .agents/state/locks/efi.lock

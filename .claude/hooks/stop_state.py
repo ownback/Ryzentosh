@@ -28,7 +28,13 @@ for f in changed:
         newest = max(newest, (Path(top) / f).stat().st_mtime)
     except OSError:
         pass
-if last_commit.isdigit():
+# Count a commit only if it was made during this session (session start = transcript file creation).
+session_start = 0.0
+tp = data.get("transcript_path")
+if tp and os.path.exists(tp):
+    st = os.stat(tp)
+    session_start = getattr(st, "st_birthtime", st.st_mtime)
+if last_commit.isdigit() and session_start and float(last_commit) >= session_start:
     newest = max(newest, float(last_commit))
 state_m = state.stat().st_mtime if state.exists() else 0.0
 if newest and newest - state_m > 600 and time.time() - newest < 6 * 3600:
