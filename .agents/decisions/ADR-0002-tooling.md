@@ -1,0 +1,23 @@
+# ADR-0002: Tooling (MCPs, plugins, packages)
+
+Status: accepted (2026-11-27). Check everything with `tools/bootstrap.sh --check`.
+
+## Decisions
+
+| Need | Choice | Where | Why / alternatives |
+|---|---|---|---|
+| Code understanding (token saver) | **codebase-memory-mcp 0.12.1** (DeusData, MIT, single C binary, darwin-amd64 build, SHA-256 verified) | user MCP `codebase-memory` → `~/.local/opt/codebase-memory-mcp/`. Indexes in `~/.cache/codebase-memory-mcp`. Reindexed in the background after every `git commit` (PostToolUse hook `reindex.py`) | Respects .gitignore and is local-only (its "telemetry" strings are local process stats for its UI). Alternatives: colbymchenry/codegraph (anonymous telemetry on by default), sdsrss/code-graph-mcp. Big upstreams (Mesa, amdgpu) get indexed when cloned into `repositories/` |
+| Reverse engineering | **REA 6.10.1** (already installed) + **Ghidra 12.2** (SHA-256 matches the GitHub release digest) + **JDK 25** (Ghidra 12.2 needs ≥25) | REA MCP env `GHIDRA_INSTALL_DIR`, `JAVA_HOME` in `~/.claude.json`. `rea doctor`: ghidra available | Hopper/IDA not needed. REA's other providers stay unconfigured |
+| C/C++ intelligence | `clangd-lsp` plugin (user) + Xcode 26.5 clangd | already installed | |
+| Reviews | `pr-review-toolkit`, `security-guidance` (official plugins, user scope) + our `reviewer` subagent (Fable) | user | Complements, not replaces, the independent-model review |
+| Swift / Xcode (POST app) | `swift-lsp` (project scope, Ryzentosh-POST). The official `xcode` plugin needs the owner to accept its `xcrun agent` install command once | Ryzentosh-POST | Official `xcode` plugin preferred over third-party XcodeBuildMCP |
+| GitHub | `gh` CLI (authenticated) | | The GitHub MCP isn't needed |
+| Apple docs | web-researcher subagent on developer.apple.com + REA on the real binaries | | No dependable Apple-docs MCP; the binaries are ground truth |
+| Packages | **MacPorts** (`tools/ports.txt`, groups: base, mesa) | `/opt/local` | Homebrew's installer refuses Intel Macs (Tier 3 since 2026-09) |
+| Kernel Debug Kit | **KDK 25G241**, downloaded by the owner from developer.apple.com | `/Library/Developer/KDKs` | Not yet installed. Dortania's KdkSupportPkg mirror exists but isn't Apple-sourced |
+| OpenCore validation | `ocvalidate` 1.0.8 | `tools/bin/` (gitignored) | |
+| Owner pings | T3 `PushNotification`; `tools/ping` as a fallback | | owner decision |
+
+## Not chosen
+- Ultracode by default (see models.yaml).
+- XcodeBuildMCP, GitHub MCP, Context7: redundant for now. Revisit per project if a Lead needs them.

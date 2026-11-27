@@ -28,7 +28,8 @@ owner ── T3 push (PushNotification) ◀── Root Orchestrator (thread, cwd
 - `session_start.py`: role banner + STATE excerpt.
 - `guard_paths.py` (PreToolUse Bash/Write/Edit): never-touch Linux files on the shared ESP. EFI/OC*, the USB and /Library/{Extensions,LaunchDaemons,LaunchAgents} need the lock + root cwd. /System is blocked. Destructive disk/NVRAM/SIP commands need owner approval (`RYZENTOSH_OWNER_APPROVED=1`).
 - `guard_secrets.py` (PreToolUse Bash): `git commit` / `git push` / `gh repo|release create` are scanned for private patterns, SMBIOS values, MACs, home paths, keys and tokens.
-- `stop_state.py` (Stop): a one-time block if STATE.md is older than the work.
+- `stop_state.py` (Stop): a one-time block if STATE.md is older than this session's work.
+- `reindex.py` (PostToolUse Bash): background code-graph reindex after `git commit`.
 - Tests: `tests/hooks/test_guards.py`.
 
 Project repos get the same hooks through `.claude/settings.json`, which points at `$HOME/Projects/Ryzentosh/.claude/hooks`, plus symlinks made by `tools/link-shared.sh`.
@@ -37,4 +38,4 @@ Project repos get the same hooks through `.claude/settings.json`, which points a
 `tools/inventory.py` · `tools/efi-lock` · `tools/efi-stage` (dry run by default; `--apply`; `--rollback --apply`) · `tools/ping` (fallback) · `tools/link-shared.sh` · `tools/bin/ocvalidate` (local, from OpenCore 1.0.8, gitignored).
 
 ## Tooling (MCP / plugins)
-Connected today: REA (reverse engineering), T3 Code orchestration, Claude Docs, SolidCraft (unrelated CAD). Code-graph MCP: to be decided in ADR-0002.
+See ADR-0002. codebase-memory (code graph, auto-reindexed on commit), REA + Ghidra 12.2 (reverse engineering), T3 Code (orchestration). Plugins: clangd-lsp, pr-review-toolkit, security-guidance, and swift-lsp (POST).

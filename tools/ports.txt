@@ -1,0 +1,25 @@
+# MacPorts packages for Ryzentosh development (Intel macOS; Homebrew refuses Intel Macs as of 2026).
+# Format: <port> [# reason]. "group: <name>" lines start an optional group for `tools/bootstrap.sh --with <name>`.
+# base (always)
+acpica          # iasl: compile and decompile SSDTs
+ripgrep         # fast code search for agents
+jq              # JSON in shell tools
+shellcheck      # lint tool scripts
+cmake
+pkgconfig
+bison
+flex
+git-lfs
+
+group: mesa
+py313-mako
+py313-yaml
+py313-packaging
+glslang
+spirv-tools
+libelf
+zstd
+expat
+
+group: rust
+# rustup is installed per-user (~/.rustup); nothing from MacPorts needed

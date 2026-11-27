@@ -9,8 +9,8 @@ Source: `docs/LLMs/history/SETUP_PROMPT.md` §0 + §14.
 - [x] 5a. Subagents, hooks, settings
 - [x] 3. GitHub: `ownback/Ryzentosh` + 8 project repos (public, skeleton from `tools/new-project.py`), labels, templates, CI, Discussions; T3 projects with the `link-shared` worktree script (ids in projects.yaml)
 - [x] 4b. Fresh-thread test (2026-11-27, Sonnet 5.5): the root thread detected Root Orchestrator and the dGPU thread detected Project Lead; their 8 feedback items fixed in the skill, the Stop hook and DECISIONS.md
-- [ ] 5b. MCPs/plugins: code-graph (pick one), XcodeBuildMCP, Apple docs MCP, GitHub MCP decision, Ghidra (REA backend); record in ADR-0002
-- [ ] 5c. `tools/bootstrap.sh` + `ports.txt` (MacPorts)
+- [x] 5b. MCPs/plugins: codebase-memory-mcp + reindex hook, Ghidra 12.2/JDK 25 for REA, pr-review-toolkit, security-guidance, swift-lsp (POST). ADR-0002. Owner: accept the xcode plugin; download KDK 25G241
+- [x] 5c. `tools/bootstrap.sh` (health check + installer) + `tools/ports.txt`. Base ports installed
 - [ ] 6. Boot-test infra: `tools/efi-oneshot` (verify BootNext/Boot#### with OpenCore), boot-reporter LaunchAgent, then the **first USB boot test**
 - [ ] 7. `repositories/` license-cleared clones (shallow/sparse); `docs/Research/PROJECT_RESEARCH.md` with UNVERIFIED entries resolved
 - [ ] 8. ADR-0001 (workspace), 0002 (tooling), 0003 (T2/SMBIOS), 0004 (user-space driver delivery without AMFI relaxation), 0005 (iGPU/dGPU coexistence)
