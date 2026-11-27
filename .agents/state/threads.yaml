@@ -1,4 +1,5 @@
-# Live T3 threads working on Ryzentosh. The Root Orchestrator owns this file.
+# Live T3 threads working on Ryzentosh. The Root Orchestrator owns this file and controls thread behaviour (owner grant 2026-11-27, DECISIONS.md "Thread control").
+# Record any deviation from models.yaml (model, effort, compaction/context settings, runtime mode) in the entry's note, with the reason.
 # status: running | waiting-test | blocked | done | settled
 threads:
   - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
@@ -9,7 +10,7 @@ threads:
     effort: high
     status: running
     started: 2026-11-27
-    note: Took over from the Set-Up Agent Helper. Owns this file, the EFI lock, STATE/ROADMAP and the matrix.
+    note: "Took over from the Set-Up Agent Helper. Owns this file, the EFI lock, STATE/ROADMAP and the matrix."
 
   - id: ce3a7d54-2e84-4f22-bce4-cdc696faec3a
     title: Set-Up Agent Helper and Inter-Agent Comms
@@ -19,7 +20,7 @@ threads:
     effort: high
     status: settled
     settled: 2026-11-27
-    note: Built the control plane. Handed checklist item 9 (ROADMAP) to the Root Orchestrator.
+    note: "Built the control plane. Handed checklist item 9 (ROADMAP) to the Root Orchestrator."
 
   - id: mcp:launch:3063b91a04bfb2a2a26fbbb941e39032ab7b2e32f5fe1b85e3d27a8ad6127571
     title: "dGPU #1: RB-0004a Metal driver loading chain (25G241)"
@@ -33,7 +34,7 @@ threads:
     effort: max
     status: running
     started: 2026-11-27
-    note: Kernel half blocked on KDK 25G241 (owner download), asked for only when the Lead reports it.
+    note: "Kernel half blocked on KDK 25G241 (owner download), asked for only when the Lead reports it."
 
   - id: mcp:launch:837ba004603ae5a422611888b6b7aa9b08d6663c9937783db2971fe5b2f0b208
     title: "EFI #4: E1 import live EFI as dotfiles"
@@ -47,7 +48,7 @@ threads:
     effort: high
     status: waiting-test
     started: 2026-11-27
-    note: Test request received (head 9f5f681, CI green, reviewer APPROVE on squash; now 452ff89, docs-only: empty OC/Resources documented, patch-25 'effect unverified' note; staged tree unchanged). Dry run clean, staged config byte-identical to live. Staging waits for the owner's first USB-first boot.
+    note: "Test request received (head 9f5f681, CI green, reviewer APPROVE on squash; now 452ff89, docs-only: empty OC/Resources documented, patch-25 'effect unverified' note; staged tree unchanged). Dry run clean, staged config byte-identical to live. Staging waits for the owner's first USB-first boot."
 
   - id: mcp:launch:0def995ae9d31649fb5f00e2bd14e22e5f641da57263bb8ed1309196b2317db0
     title: "EFI #1+#2: RB-0003a/b board-id branching and T2 features"
@@ -60,5 +61,5 @@ threads:
     model: claude-opus-5-5
     effort: high
     status: waiting-review
-    note: Second review of the revised text requested; Orchestrator squash-merges after, then settle. RB-0003c and PLATFORM RB-0003e/f get new threads.
+    note: "Second review of the revised text requested; Orchestrator squash-merges after, then settle. RB-0003c and PLATFORM RB-0003e/f get new threads."
     started: 2026-11-27
