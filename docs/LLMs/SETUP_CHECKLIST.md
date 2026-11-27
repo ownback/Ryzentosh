@@ -12,7 +12,7 @@ Source: `docs/LLMs/history/SETUP_PROMPT.md` §0 + §14.
 - [x] 5b. MCPs/plugins: codebase-memory-mcp + reindex hook, Ghidra 12.2/JDK 25 for REA, pr-review-toolkit, security-guidance, swift-lsp (POST). ADR-0002. Owner: accept the xcode plugin; download KDK 25G241
 - [x] 5c. `tools/bootstrap.sh` (health check + installer) + `tools/ports.txt`. Base ports installed
 - [~] 6. Boot-test infra: root helper `ryzentosh-priv` installed (sudoers, owner-approved); efi-stage mounts through it. Found: the firmware boots internal first and RequestBootVarRouting blocks BootNext, so ADR-0006 (proposed: EFI/OC-TEST + BootNext) waits for owner approval and bridge task 0001. Boot reporter: TODO after ADR-0006
-- [ ] 7. `repositories/` license-cleared clones (shallow/sparse); `docs/Research/PROJECT_RESEARCH.md` with UNVERIFIED entries resolved
+- [x] 7. `repositories/`: 18 license-cleared shallow clones (~1.4 GB). All licenses verified in upstreams.yaml and PROJECT_RESEARCH.md (AirportMtkWlan is GPL-3.0; NootRX/NootedRed forbid AI use)
 - [ ] 8. ADR-0001 (workspace), 0002 (tooling), 0003 (T2/SMBIOS), 0004 (user-space driver delivery without AMFI relaxation), 0005 (iGPU/dGPU coexistence)
 - [ ] 9. ROADMAP refined
 - [x] 10. Linux bridge: `tools/bridge/` (README + 0001 read-only ground truth incl. efibootmgr, 0002 disk-resize plan) synced to the ESP with `tools/bridge-sync`
