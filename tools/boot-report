@@ -1,0 +1,174 @@
+#!/usr/bin/python3
+"""Boot reporter: control-plane test infra, never shipped in a product. Runs once per login (LaunchAgent
+org.ryzentosh.boot-report) or by hand. It writes logs-local/boot-<ts>/report.json plus raw files, so every boot
+(especially a candidate test boot) leaves evidence on disk. There is no serial console or second machine.
+
+  tools/boot-report              # collect and write the report, ping if something regressed
+  tools/boot-report --print      # also print the JSON summary
+Read-only except for logs-local/ and temp/. Mounting the ESPs goes through the owner-approved root helper.
+"""
+import datetime, glob, json, os, plistlib, re, shutil, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PRIV = ["sudo", "-n", "/usr/local/libexec/ryzentosh-priv"]
+OCG = "4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102"
+EFIG = "8BE4DF61-93CA-11D2-AA0D-00E098032B8C"
+ESPS = {"internal": "63F7967D-8567-4B43-A507-CEB98095FF48", "usb": "09529A66-EA62-3722-B753-6172ED2D3E2F"}
+RYZ_PREFIXES = ("org.ryzentosh.", "com.ryzentosh.")
+
+
+def sh(cmd, timeout=120):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.stdout
+    except Exception as e:  # evidence collection must never abort the report
+        return "ERROR: %s" % e
+
+
+def nvram(var):
+    out = sh(["nvram", var]).strip()
+    return out.split("\t", 1)[1] if "\t" in out else None
+
+
+def boottime():
+    m = re.search(r"sec = (\d+)", sh(["sysctl", "-n", "kern.boottime"]))
+    return datetime.datetime.fromtimestamp(int(m.group(1))) if m else None
+
+
+def utc(t):
+    """Local naive datetime -> UTC naive (OpenCore names its logs in UTC)."""
+    return datetime.datetime.utcfromtimestamp(t.timestamp()) if t else None
+
+
+def mountpoint(uuid):
+    m = re.search(r"Mount Point:\s+(.+)", sh(["diskutil", "info", uuid]))
+    return m.group(1).strip() if m else None
+
+
+def oc_logs(bt, outdir):
+    """Find the OpenCore log written for this boot on either ESP. That tells us which EFI booted."""
+    found = {}
+    for name, uuid in ESPS.items():
+        mp = mountpoint(uuid)
+        mounted_here = False
+        if not mp:
+            subprocess.run(PRIV + ["mount", name], capture_output=True)
+            mp = mountpoint(uuid); mounted_here = bool(mp)
+        if not mp:
+            found[name] = {"mounted": False}
+            continue
+        logs = sorted(glob.glob(os.path.join(mp, "opencore-*.txt")))
+        best = None
+        for p in logs:
+            m = re.search(r"opencore-(\d{4}-\d\d-\d\d-\d{6})\.txt", p)
+            if not m or not bt:
+                continue
+            t = datetime.datetime.strptime(m.group(1), "%Y-%m-%d-%H%M%S")
+            delta = (utc(bt) - t).total_seconds()
+            if -120 <= delta <= 900 and (best is None or t > best[0]):  # log written shortly before the kernel started
+                best = (t, p)
+        info = {"mounted": True, "log_count": len(logs)}
+        for d in ("OC", "OC-TEST", "OC.prev", "OC.bad"):
+            info["has_" + d] = os.path.isdir(os.path.join(mp, "EFI", d))
+        if best:
+            shutil.copy2(best[1], outdir / ("opencore-%s.txt" % name))
+            info["this_boot_log"] = os.path.basename(best[1])
+        found[name] = info
+        if mounted_here:
+            subprocess.run(PRIV + ["unmount", name], capture_output=True)
+    booted = [n for n, i in found.items() if i.get("this_boot_log")]
+    return found, (booted[0] if len(booted) == 1 else ("ambiguous" if booted else "unknown"))
+
+
+def panics_since(bt):
+    out = []
+    for p in glob.glob("/Library/Logs/DiagnosticReports/*.panic") + glob.glob("/Library/Logs/DiagnosticReports/panic-*"):
+        try:
+            if bt and datetime.datetime.fromtimestamp(os.path.getmtime(p)) >= bt - datetime.timedelta(hours=1):
+                out.append(p)
+        except OSError:
+            pass
+    return sorted(out)
+
+
+def crash_counts(bt):
+    """Crash reports since boot, per process (catches crash loops such as the poster extensions)."""
+    counts = {}
+    for d in ("/Library/Logs/DiagnosticReports", os.path.expanduser("~/Library/Logs/DiagnosticReports")):
+        for p in glob.glob(d + "/*.ips"):
+            try:
+                if bt and datetime.datetime.fromtimestamp(os.path.getmtime(p)) < bt:
+                    continue
+            except OSError:
+                continue
+            proc = re.sub(r"-\d{4}-\d\d-\d\d-\d{6}.*$", "", os.path.basename(p))
+            counts[proc] = counts.get(proc, 0) + 1
+    return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
+def main():
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = ROOT / "logs-local" / ("boot-" + ts)
+    out.mkdir(parents=True, exist_ok=True)
+    bt = boottime()
+
+    boot_args = nvram("boot-args") or ""
+    loaded = sh(["kmutil", "showloaded", "--list-only", "--variant-suffix", "release"])
+    (out / "kmutil-showloaded.txt").write_text(loaded)
+    third_party = sorted(m.group(1) + " " + m.group(2) for m in re.finditer(r"\s([A-Za-z0-9_.-]+\.[A-Za-z0-9_.-]+) \(([^)]*)\) [0-9A-F-]{36}", loaded)
+                         if not m.group(1).startswith("com.apple."))
+    (out / "log-last-boot.txt").write_text(sh(["log", "show", "--last", "boot", "--style", "compact", "--predicate",
+        'subsystem BEGINSWITH "org.ryzentosh" OR subsystem BEGINSWITH "com.ryzentosh" OR (process == "kernel" AND messageType == fault)'], timeout=300))
+    (out / "ioreg-gpu.txt").write_text(sh(["ioreg", "-l", "-w0", "-r", "-c", "IOPCIDevice", "-k", "IOName"]))
+    displays = sh(["system_profiler", "SPDisplaysDataType", "-json"])
+    (out / "displays.json").write_text(displays)
+    csr = sh(["csrutil", "status"]).strip()
+    esps, booted_from = oc_logs(bt, out)
+    panics = panics_since(bt)
+    for p in panics:
+        try: shutil.copy2(p, out)
+        except OSError: pass
+
+    report = {
+        "generated": ts,
+        "boot_time": bt.isoformat() if bt else None,
+        "macos": sh(["sw_vers", "-buildVersion"]).strip(),
+        "booted_from": booted_from,            # internal | usb | unknown | ambiguous
+        "esps": esps,
+        "opencore_version": nvram(OCG + ":opencore-version"),
+        "firmware_boot_order": nvram(EFIG + ":BootOrder"),
+        "firmware_boot_next": nvram(EFIG + ":BootNext"),
+        "boot_args": boot_args,
+        "csr": csr,
+        "amfi_relaxed": bool(re.search(r"\bamfi=|amfi_get_out_of_my_way|AMFIPass", boot_args + loaded)),  # ADR-0004
+        "third_party_kexts": third_party,
+        "panics_since_boot": [os.path.basename(p) for p in panics],
+        "crashes_since_boot": crash_counts(bt),
+        "displays": [{"name": d.get("_name"), "res": d.get("_spdisplays_resolution"), "online": d.get("spdisplays_online")}
+                     for g in (json.loads(displays).get("SPDisplaysDataType", []) if displays.startswith("{") else [])
+                     for d in g.get("spdisplays_ndrvs", [])],
+    }
+    # Compare with the previous report to flag regressions
+    prev = sorted(glob.glob(str(ROOT / "logs-local/boot-*/report.json")))
+    flags = []
+    if panics: flags.append("panic before this boot")
+    if any(v >= 5 for v in report["crashes_since_boot"].values()): flags.append("crash loop: " + ", ".join(k for k, v in report["crashes_since_boot"].items() if v >= 5))
+    if prev:
+        try:
+            old = json.loads(Path(prev[-1]).read_text())
+            if old.get("firmware_boot_order") != report["firmware_boot_order"]: flags.append("firmware BootOrder changed")
+            if old.get("booted_from") != report["booted_from"]: flags.append("booted from %s (was %s)" % (report["booted_from"], old.get("booted_from")))
+        except Exception:
+            pass
+    report["flags"] = flags
+    (out / "report.json").write_text(json.dumps(report, indent=2))
+    if flags and (ROOT / "tools/ping").exists():
+        subprocess.run([str(ROOT / "tools/ping"), "Boot report: " + "; ".join(flags)], capture_output=True)
+    print(str(out / "report.json"))
+    if "--print" in sys.argv:
+        print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
