@@ -26,7 +26,7 @@ threads:
     title: "dGPU #1: RB-0004a Metal driver loading chain (25G241)"
     role: project-lead
     profile: dgpu-architecture
-    repo: ownback/Ryzentosh-dGPU
+    repo: ownback/Ryzentosh-GPU
     issue: https://github.com/ownback/Ryzentosh-dGPU/issues/1
     branch: research/1-metal-loading-chain
     pr: https://github.com/ownback/Ryzentosh-dGPU/pull/6   # draft, head faaa679: user-space half of Q1-Q7

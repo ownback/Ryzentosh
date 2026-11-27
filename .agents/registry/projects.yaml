@@ -24,28 +24,26 @@ projects:
     release: Tagged EFI tree after each promoted change, plus human steps for adding your own SMBIOS identity.
     depends_on: [all kext projects via their releases]
 
-  Ryzentosh-dGPU:
-    repo: ownback/Ryzentosh-dGPU
-    path: ~/Projects/Ryzentosh/Ryzentosh-dGPU
+  Ryzentosh-GPU:
+    note: renamed from Ryzentosh-dGPU 2026-11-27 (owner); Ryzentosh-iGPU merged in
+    repo: ownback/Ryzentosh-GPU
+    path: ~/Projects/Ryzentosh/Ryzentosh-GPU
     t3_project_id: mcp:e3775935-b384-46ed-96af-9c441f6ce76c
     status: created
     license: BSD-3-Clause   # clean-room. Mesa parts stay MIT inside their own component
     scope: >
-      Full RX 7900 XTX (Navi 31: GC 11.0.0, DCN 3.2, VCN 4, PSP 13, SMU 13) stack. Bring-up, memory/VM,
-      queues, display (EDID-driven modes, 240 Hz, VRR, HDR, multi-monitor, HDMI, hot-plug), IOAccelerator,
-      Metal, OpenGL, OpenCL, Vulkan (RADV ICD), VideoToolbox, DP/HDMI audio, power, sleep, GPU reset, sensors.
-    release: Boot kext(s) for EFI/OC/Kexts + user-space bundle installed by Ryzentosh-POST.
-    depends_on: [Ryzentosh-EFI]
+      One clean-room AMD GPU driver, RyzentoshGPU.kext, for the RX 7900 XTX (Navi 31: GC 11.0.0, DCN 3.2, VCN 4,
+      PSP 13, SMU 13) and the Raphael iGPU (gfx1036, DCN 3.1.5). Bring-up, memory/VM, queues, display (EDID-driven
+      modes, 240 Hz, VRR, HDR, multi-monitor, HDMI, hot-plug), IOAccelerator, Metal, OpenGL, OpenCL, Vulkan (RADV ICD),
+      VideoToolbox, DP/HDMI audio, power (incl. idle dGPU power-down), sleep, GPU reset, sensors, iGPU display with
+      dGPU offload (ADR-0005).
+    release: RyzentoshGPU.kext for EFI/OC/Kexts + user-space bundles installed by Ryzentosh-POST.
+    depends_on: [Ryzentosh-EFI, Ryzentosh-ACPI]
 
   Ryzentosh-iGPU:
     repo: ownback/Ryzentosh-iGPU
-    path: ~/Projects/Ryzentosh/Ryzentosh-iGPU
-    t3_project_id: mcp:5c31ad17-d22e-4757-b78d-95e71885b68f
-    status: created
-    license: BSD-3-Clause
-    scope: Raphael iGPU (gfx1036, 2 CU) feasibility, then a driver. iGPU desktop with dGPU offload, or a clean switch (ADR-0005). The iGPU is currently disabled in BIOS.
-    release: Kext(s) + bundle.
-    depends_on: [Ryzentosh-dGPU]
+    status: archived   # 2026-11-27 (owner): merged into Ryzentosh-GPU; issues #1-#3 moved to Ryzentosh-GPU #7-#9
+    merged_into: Ryzentosh-GPU
 
   Ryzentosh-CPU:
     repo: ownback/Ryzentosh-CPU
@@ -63,19 +61,27 @@ projects:
     t3_project_id: mcp:d8afccf6-d34d-4ab8-83fe-5d9960d9fb04
     status: created
     license: GPL-3.0-only   # relicensed 2026-11-27 (owner); AirportMtkWlan base has GPL-3.0-only files
-    scope: MediaTek RZ616 (14c3:0616, subsys 105b:e0cd) Wi-Fi (base AirportMtkWlan) + Bluetooth (USB 0489:e0e2, Foxconn).
-    release: Kext(s).
+    scope: "RyzentoshWireless.kext: MediaTek RZ616 (14c3:0616, subsys 105b:e0cd) Wi-Fi + Bluetooth (USB 0489:e0e2, Foxconn) + AWDL/AirDrop/Handoff/Universal Clipboard/Sidecar/Continuity (Ryzentosh-AIR merged in 2026-11-27). One GPL-3.0-only kext: MtkWirelessWifi (GPL-2.0-only) is study-only, never copied. The bluetoothd patch (BlueToolFixup-style, Lilu) is folded in as a documented essential workaround."
+    release: RyzentoshWireless.kext (one kext).
     depends_on: [Ryzentosh-EFI]
 
   Ryzentosh-AIR:
     repo: ownback/Ryzentosh-AIR
-    path: ~/Projects/Ryzentosh/Ryzentosh-AIR
-    t3_project_id: mcp:9557f23a-f5fc-4ede-bce2-470c8f555357
+    status: archived   # 2026-11-27 (owner): merged into Ryzentosh-WIRELESS (AWDL lives in the Wi-Fi driver); was empty
+    merged_into: Ryzentosh-WIRELESS
+
+  Ryzentosh-ACPI:
+    note: created 2026-11-27 (owner)
+    repo: ownback/Ryzentosh-ACPI
+    path: ~/Projects/Ryzentosh/Ryzentosh-ACPI
+    t3_project_id: mcp:8929991c-5b53-475e-a2f2-5ebe67b1c561
     status: created
-    license: GPL-2.0-only
-    scope: AWDL, AirDrop, Handoff, Universal Clipboard, Sidecar, Continuity Camera, Auto Unlock.
-    release: Kext(s)/daemons.
-    depends_on: [Ryzentosh-WIRELESS]
+    license: MIT   # the existing SSDTs (from Vermilion efi/acpi) are MIT
+    scope: >
+      ACPI tables for the ASUS ROG STRIX B650E-I, one SSDT per purpose (CPU objects, EC + USBX, sleep/wake sources,
+      GPU power-down, Mac devices such as SBUS), with .dsl sources, iasl builds and per-table justification.
+    release: SSDT-*.aml files that Ryzentosh-EFI pulls into EFI/OC/ACPI.
+    depends_on: [Ryzentosh-EFI]
 
   Ryzentosh-PLATFORM:
     repo: ownback/Ryzentosh-PLATFORM
@@ -95,4 +101,4 @@ projects:
     license: BSD-3-Clause
     scope: SwiftUI post-installer, updater, uninstaller, diagnostics, rollback.
     release: .pkg in a .dmg.
-    depends_on: [Ryzentosh-dGPU]
+    depends_on: [Ryzentosh-GPU]
