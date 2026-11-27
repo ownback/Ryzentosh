@@ -46,9 +46,9 @@ threads:
     pr: https://github.com/ownback/Ryzentosh-EFI/pull/7
     model: claude-opus-5-5
     effort: high
-    status: waiting-test
+    status: active
     started: 2026-11-27
-    note: "Test request received (head 9f5f681, CI green, reviewer APPROVE on squash; now 452ff89, docs-only: empty OC/Resources documented, patch-25 'effect unverified' note; staged tree unchanged). Dry run clean, staged config byte-identical to live. Staging waits for the owner's first USB-first boot."
+    note: "E1 merged 351b169 (PR #7 squash, accepted by hash, no test boot). Now on E-WiFi: AirportMtkWlan v2.3.3-awdl-beta1 replacing MtkWirelessWifi."
 
   - id: mcp:launch:0def995ae9d31649fb5f00e2bd14e22e5f641da57263bb8ed1309196b2317db0
     title: "EFI #1+#2: RB-0003a/b board-id branching and T2 features"
