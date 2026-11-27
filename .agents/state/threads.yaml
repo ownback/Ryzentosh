@@ -29,7 +29,7 @@ threads:
     repo: ownback/Ryzentosh-dGPU
     issue: https://github.com/ownback/Ryzentosh-dGPU/issues/1
     branch: research/1-metal-loading-chain
-    pr: null
+    pr: https://github.com/ownback/Ryzentosh-dGPU/pull/6   # draft, head faaa679: user-space half of Q1-Q7
     model: claude-opus-5-5
     effort: max
     status: running
