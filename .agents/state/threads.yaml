@@ -20,3 +20,44 @@ threads:
     status: settled
     settled: 2026-11-27
     note: Built the control plane. Handed checklist item 9 (ROADMAP) to the Root Orchestrator.
+
+  - id: mcp:launch:3063b91a04bfb2a2a26fbbb941e39032ab7b2e32f5fe1b85e3d27a8ad6127571
+    title: "dGPU #1: RB-0004a Metal driver loading chain (25G241)"
+    role: project-lead
+    profile: dgpu-architecture
+    repo: ownback/Ryzentosh-dGPU
+    issue: https://github.com/ownback/Ryzentosh-dGPU/issues/1
+    branch: research/1-metal-loading-chain
+    pr: null
+    model: claude-opus-5-5
+    effort: max
+    status: running
+    started: 2026-11-27
+    note: Kernel half blocked on KDK 25G241 (owner download), asked for only when the Lead reports it.
+
+  - id: mcp:launch:837ba004603ae5a422611888b6b7aa9b08d6663c9937783db2971fe5b2f0b208
+    title: "EFI #4: E1 import live EFI as dotfiles"
+    role: project-lead
+    profile: efi-config
+    repo: ownback/Ryzentosh-EFI
+    issue: https://github.com/ownback/Ryzentosh-EFI/issues/4
+    branch: feat/4-import-live-efi
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: running
+    started: 2026-11-27
+    note: The RequestBootVarRouting commit waits for ADR-0006 approval. Staging waits for the USB F8 boot test.
+
+  - id: mcp:launch:0def995ae9d31649fb5f00e2bd14e22e5f641da57263bb8ed1309196b2317db0
+    title: "EFI #1+#2: RB-0003a/b board-id branching and T2 features"
+    role: project-lead
+    profile: efi-config
+    repo: ownback/Ryzentosh-EFI
+    issue: [https://github.com/ownback/Ryzentosh-EFI/issues/1, https://github.com/ownback/Ryzentosh-EFI/issues/2]
+    branch: research/1-smbios-t2
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: running
+    started: 2026-11-27

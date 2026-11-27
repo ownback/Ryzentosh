@@ -6,14 +6,13 @@ Each brief states: the ADR question it answers, what is known, the questions, th
 
 | Brief | ADR | Repo / issue | Status | Depends on |
 |---|---|---|---|---|
-| [RB-0004a](RB-0004a-metal-driver-loading-chain.md): Metal driver loading chain and library validation on 25G241 | 0004 | Ryzentosh-dGPU | **first** | KDK 25G241 for the kernel half |
-| [RB-0004b](RB-0004b-paravirt-graphics-on-bare-metal.md): ParavirtualizedGraphics guest stack on bare metal (option C) | 0004 | Ryzentosh-dGPU | queued after 0004a | 0004a's process/bundle inventory |
-| [RB-0004c](RB-0004c-x6000-bundle-asic-assumptions.md): ASIC assumptions in Apple's AMD X6000 bundles (option B) | 0004 | Ryzentosh-dGPU | queued after 0004a | KDK |
-| [RB-0004d](RB-0004d-what-breaks-fairplay.md): What exactly disables FairPlay on this machine | 0004 (+0003) | Ryzentosh-dGPU | blocked: ADR-0006 one-shot | ADR-0006 implemented |
-| [RB-0003a](RB-0003a-board-id-branching.md): Where 25G241 branches on model/board-id | 0003 | Ryzentosh-EFI | ready | none |
-| [RB-0003b](RB-0003b-t2-dependent-features.md): T2-dependent features and how they're absent | 0003 | Ryzentosh-EFI | ready | none |
-| [RB-0003c](RB-0003c-smbios-model-choice.md): SMBIOS model choice | 0003 | Ryzentosh-EFI | after 0003a+b | 0003a, 0003b |
-| [RB-0005a](RB-0005a-multi-gpu-presentation.md): Multi-GPU presentation and GPU selection on 25G241 | 0005 | Ryzentosh-iGPU | queued (after M1) | none (RE only) |
-| [RB-0005b](RB-0005b-board-display-outputs.md): B650E-I display outputs vs 1440p@240 | 0005 | Ryzentosh-iGPU | queued (after M1) | none |
+| [RB-0004a](RB-0004a-metal-driver-loading-chain.md): Metal driver loading chain and library validation on 25G241 | 0004 | [dGPU#1](https://github.com/ownback/Ryzentosh-dGPU/issues/1) | **running** | KDK 25G241 for the kernel half |
+| [RB-0004b](RB-0004b-paravirt-graphics-on-bare-metal.md): ParavirtualizedGraphics guest stack on bare metal (option C) | 0004 | [dGPU#2](https://github.com/ownback/Ryzentosh-dGPU/issues/2) | queued after 0004a | 0004a's process/bundle inventory |
+| [RB-0004c](RB-0004c-x6000-bundle-asic-assumptions.md): ASIC assumptions in Apple's AMD X6000 bundles (option B) | 0004 | [dGPU#3](https://github.com/ownback/Ryzentosh-dGPU/issues/3) | queued after 0004a | KDK |
+| [RB-0004d](RB-0004d-what-breaks-fairplay.md): What exactly disables FairPlay on this machine | 0004 (+0003) | [dGPU#4](https://github.com/ownback/Ryzentosh-dGPU/issues/4) | blocked: ADR-0006 one-shot | ADR-0006 implemented |
+| [RB-0003a](RB-0003a-board-id-branching.md): Where 25G241 branches on model/board-id | 0003 | [EFI#1](https://github.com/ownback/Ryzentosh-EFI/issues/1) | **running** | none |
+| [RB-0003b](RB-0003b-t2-dependent-features.md): T2-dependent features and how they're absent | 0003 | [EFI#2](https://github.com/ownback/Ryzentosh-EFI/issues/2) | **running** | none |
+| [RB-0003c](RB-0003c-smbios-model-choice.md): SMBIOS model choice | 0003 | [EFI#3](https://github.com/ownback/Ryzentosh-EFI/issues/3) | after 0003a+b | 0003a, 0003b |
+| [RB-0005a](RB-0005a-multi-gpu-presentation.md): Multi-GPU presentation and GPU selection on 25G241 | 0005 | [iGPU#1](https://github.com/ownback/Ryzentosh-iGPU/issues/1) | queued (after M1) | none (RE only) |
+| [RB-0005b](RB-0005b-board-display-outputs.md): B650E-I display outputs vs 1440p@240 | 0005 | [iGPU#2](https://github.com/ownback/Ryzentosh-iGPU/issues/2) | queued (after M1) | none |
 
-Issue numbers are filled in when the issues are filed.
