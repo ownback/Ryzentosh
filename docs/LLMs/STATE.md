@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**18:23 owner said "shutdown" for the C′ boot; all Leads saved and stopped (WIRELESS bbfea8e, RB-W2 §15 draft).** After the boot: check 1.1.3 kexts + no amtk arg, Wi-Fi band/channel (it was on 2.4 GHz ch 1 after the router went back to Auto), then the tests from WIRELESS's list (bt_pcie_srs absent before any AirPods call; AirDrop 100 MB each way; §12 counters; pairing from the iPhone with time; speed after 30 min). C′ needs 5 GHz ch 52.
+
 **18:18 C′ STAGED on internal (PR Ryzentosh-EFI #18, lock held for #18); B7 tree kept as EFI/OC.bad.** Owner delegated the choice ("I need everything working"). Sequence: known-good restored from OC.prev (9b97bf4a) and then C′ staged over it, so OC.prev = known-good. Verified after the write: 39/39 other files match, identity unchanged, Linux hash unchanged, one boot-arg removed. Owner: full power-off, PSU off ~30 s, F8 → internal; router must be back on Auto/52 (C′ reviewed only there) before testing.
 
 **18:20 EFI judgement:** the two bluetoothd restarts ARE an abort (PR #20 comment); B7 not adopted, no AirPods calls until rollback; W7's condition (B7's BT fails) is met. Hypothesis: bt_pcie_srs=1 makes bluetoothd send ENA_WBS; 1.1.3 says "WBS / mSBC disabled by defaults write". 1.1.3 had one different restart on 11-27 (reason 654). Package trees re-hashed after the reboot: see below. WIRELESS corrected T1-on-36 as uninformative; next test is C′ (or W7), owner chooses.
