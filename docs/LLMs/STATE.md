@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**16:46 B7 STAGED on internal EFI/OC (owner present, go-ahead "let's try out your work"). EFI lock HELD by Root Orchestrator for Ryzentosh-EFI PR #20.** Verified after the write: config 5f255fc3…, 37/37 other files match, identity unchanged, Linux files unchanged (aggregate hash same), USB still 9b97bf4a…, vermilion/flags empty. Previous tree: EFI/OC.prev (9b97bf4a…) + backups-local/efi/20261201-164434. Owner boots: full power-off, PSU off ~30 s, stick + backup disks out, F8 → internal. After the boot: read the boot report, check loaded kexts, run abort criteria from PR #20. Rollback: F8 → USB, then `tools/efi-stage --rollback --apply`, then release the lock. Leads idle (EFI, WIRELESS, GPU).
+
 Control-plane issue: ownback/Ryzentosh#2. Owner budget at 08:00: session 97%, weekly 31% (reset in ~28 h, may be used up today), Fable 56% + one refill. Three Leads running, all report by t3_thread_send to this thread:
 - **WIRELESS** (opus/high): re-evaluate AirportMtkWlan v2.3.5-awdl-beta1 + open PRs #42/#44. Candidate verdict ~12:00. The owner thinks we may return to it; an ADR-0001 change is the owner's call.
 - **EFI** (opus/high): E-WiFi3 package due 15:30. I stage under the lock by ~16:30 after all reviews; the owner tests at 17:00.
