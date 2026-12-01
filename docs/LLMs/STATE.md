@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## Today (2026-12-01, read this first)
+**Night 12-01/02: GPU #33 MERGED (#29, FRL tests and hardening; head 36fc64d).** CI on main's 1bea4e7 was red only for lack of a runner (attempt 2 green). Lead on #32; live VFCT this boot has only the dGPU entry (iGPU off the PCI bus). Pass/fail re-run of ground_truth_vbios on the .private dump allowed after #32's code is final.
+
 **23:57 owner AFK ("Continue working on the GPU driver", "Maybe fix the known issues"): new GPU Lead launched**, thread mcp:launch:58fa22646ee1a78eead74e38cfc7acb127721ad2f107f8d6e0b123dcdb102067 (opus/xhigh, worktree from origin/main 1bea4e7): CI on main (run 46657071279 failed, cause unchecked), then #29, #32, #30, #31; host code/tests/read-only RE only, no ADR Decision 1, no kext. It replaces the paused GPU Lead thread 6b2d56b2…; I merge its PRs. WIRELESS TX ring/DMA still waits for "go on"/"wait" (the owner answered about GPU only).
 
 **22:58 two Wi-Fi stalls on C′ (AP ch 100):** DPS/DNS-failure symptoms 22:30:40–22:38:03 and 22:55:01–22:56:58 (edges approximate). During the second: link "active", ch 100/867, router ARP entry present, 30/30 router pings and 10/10 internet pings lost, so not the internet line; Mac side vs router side not separated. Recovered without action by 22:57:13 (ping 1.6 ms, GitHub 200); bluetoothd 163 unchanged. Same kind of symptom as on 1.1.3 with the arg (08:19, 13:14), so not shown to be C′'s fault. Evidence: logs-local/netfix-20261201/stall-225635. Not yet given to the WIRELESS Lead (paused).
