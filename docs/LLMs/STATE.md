@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**19:27 W2 PR #18 at 162ef07 (delta review approve-with-conditions; one more small pass on af2499e..162ef07 required before I merge); OpenCore link test on KC copies passed 441/441 slots (kmutil not proven, negative control weak). W3 draft PR #19 (b6fcaa7) stacked on W2, Fable review next. First-boot checklist: make symbols + OpenCore log, Family UUIDs, kern.uuid set before probe.**
+
 **W2 (WIRELESS #5) draft PR Ryzentosh-WIRELESS #18 (head 7e8418b):** 25G241 headers, guard, skeleton kext that matches nothing; first Fable review "changes requested" (two serious findings, fixed, not re-reviewed). Full link to be done by the Lead on copies of the KCs in temp/ (guard_paths hook unchanged); delta re-review approved; ADR-0001 amendment (kernel UUID guard key) accepted as proposed; W3 (#6) host parts started as draft.
 
 **19:0x WIRELESS root cause (RB-W2 §16, 7deadec):** RxFillFail is NOT buffer refill (counts RX descriptor rejects, mostly not addressed to us; my buffer theory was wrong). Slow AirDrop: macOS stays in AWDL Low Power, 2 windows of 66 ms/s on ch 44 at 20 MHz; ping spikes: ROC grant latency ~139 ms, AP told asleep 202–236 ms per window; decay: the iPhone was removed for missing action frames. **Small patch can't reach the real-Mac bar; patch steps dropped. Own driver: W2 (#5) started (headers/guard/host tests, no kext load).** Interim choice for the owner: C′ (AirDrop ~0.5 MB/s, ping spikes) or 1.1.3 with the arg (clean Wi-Fi, no AirDrop); C′ stays unless they say otherwise.
