@@ -7,6 +7,9 @@ Control-plane issue: ownback/Ryzentosh#2. Owner budget at 08:00: session 97%, we
 - **WIRELESS** (opus/high): re-evaluate AirportMtkWlan v2.3.5-awdl-beta1 + open PRs #42/#44. Candidate verdict ~12:00. The owner thinks we may return to it; an ADR-0001 change is the owner's call.
 - **EFI** (opus/high): E-WiFi3 package due 15:30. I stage under the lock by ~16:30 after all reviews; the owner tests at 17:00.
 - **GPU** (opus/xhigh): bridge 0005 RB, display-driver ADR, EDID parser with host tests.
+Progress (Leads' reports, not re-checked by me):
+- EFI M1: v2.3.5 imports all resolve on 25G241; AWDL ABI slot 300 still to check. Two packages: (1) Wi-Fi only with today's MtkWirelessBT, (2) plus the BT chain. v2.3.5's BT patcher has the #44 crash loop, so package 2 is not stageable without a WIRELESS-built fix. Nothing gets staged before the WIRELESS verdict; at most one package today. `amtk_awdl_offchan` drops with either package.
+- DFS (code reading): AWDL is disallowed while associated on ch 52–144. WIRELESS asked to confirm. T1 (AP on ch 36–48) is the real AirDrop test; tell the owner at 17:00.
 Facts: bridge 0005 is DONE (A, B, C + benchmarks, synced to logs-local/bridge/). **The last two boots (2026-11-29, 2026-12-01) report booted_from: internal**, so a USB fallback can't be assumed. Ask the owner whether that was F8 or the BIOS order; until then every boot instruction names the disk. Lead threads can finish without their report reaching me: check each Lead if a milestone time passes.
 
 ## Resume after the pause (2026-11-28, superseded by "Today")
