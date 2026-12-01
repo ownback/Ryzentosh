@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## Today (2026-12-01, read this first)
+**21:xx WIRELESS #22 MERGED (CI builds and tests now).** Lead paused; all Leads idle. Waiting for the owner: TX ring/DMA ("go on"/"wait"), iPhone pairing attempt with time, C′ or roll back.
+
 **20:4x WIRELESS #22 (tools/ci.sh + workflow):** Fable: diff approved, merge only after one hosted run is green; GitHub assigns no macOS runner so far. The Lead watches and pauses otherwise. Never use a self-hosted runner there (public repo, fork PRs). TX ring/DMA still waits for the owner ("go on"/"wait").
 
 **20:15 W3 bring-up MERGED (Ryzentosh-WIRELESS #21, 29df08f).** Lead does tools/ci.sh next, then pauses; TX ring/DMA (about the size of #19) waits for the owner's OK because of the weekly budget.
