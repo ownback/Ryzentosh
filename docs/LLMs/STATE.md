@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**19:4x W2 MERGED (Ryzentosh-WIRELESS #18, ec3dd95).** #19 (W3 rings/parsers: 4 GB DMA-mask blocker fixed, not re-reviewed) and #21 (bring-up sequence, simulated chip) are drafts; one Fable pass over 396d211 + #21 next. CI there has no build/test step (asked for tools/ci.sh). Own driver still isn't loadable.
+
 **19:27 W2 PR #18 at 162ef07 (delta review approve-with-conditions; one more small pass on af2499e..162ef07 required before I merge); OpenCore link test on KC copies passed 441/441 slots (kmutil not proven, negative control weak). W3 draft PR #19 (b6fcaa7) stacked on W2, Fable review next. First-boot checklist: make symbols + OpenCore log, Family UUIDs, kern.uuid set before probe.**
 
 **W2 (WIRELESS #5) draft PR Ryzentosh-WIRELESS #18 (head 7e8418b):** 25G241 headers, guard, skeleton kext that matches nothing; first Fable review "changes requested" (two serious findings, fixed, not re-reviewed). Full link to be done by the Lead on copies of the KCs in temp/ (guard_paths hook unchanged); delta re-review approved; ADR-0001 amendment (kernel UUID guard key) accepted as proposed; W3 (#6) host parts started as draft.
