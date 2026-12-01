@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## Today (2026-12-01, read this first)
+**22:58 two Wi-Fi stalls on C′ (AP ch 100):** DPS/DNS-failure symptoms 22:30:40–22:38:03 and 22:55:01–22:56:58 (edges approximate). During the second: link "active", ch 100/867, router ARP entry present, 30/30 router pings and 10/10 internet pings lost, so not the internet line; Mac side vs router side not separated. Recovered without action by 22:57:13 (ping 1.6 ms, GitHub 200); bluetoothd 163 unchanged. Same kind of symptom as on 1.1.3 with the arg (08:19, 13:14), so not shown to be C′'s fault. Evidence: logs-local/netfix-20261201/stall-225635. Not yet given to the WIRELESS Lead (paused).
+
 **21:xx WIRELESS #22 MERGED (CI builds and tests now).** Lead paused; all Leads idle. Waiting for the owner: TX ring/DMA ("go on"/"wait"), iPhone pairing attempt with time, C′ or roll back.
 
 **20:4x WIRELESS #22 (tools/ci.sh + workflow):** Fable: diff approved, merge only after one hosted run is green; GitHub assigns no macOS runner so far. The Lead watches and pauses otherwise. Never use a self-hosted runner there (public repo, fork PRs). TX ring/DMA still waits for the owner ("go on"/"wait").
