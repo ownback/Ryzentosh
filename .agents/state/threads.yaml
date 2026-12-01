@@ -124,3 +124,42 @@ threads:
     effort: medium
     status: settled
     note: "Docs-only PR (owner request 2026-11-27)."
+
+  - id: mcp:launch:52186421471dbff555780533ceb00b65ec966e6a336bb590fa8d4de5ce118978
+    title: "WIRELESS: AirportMtkWlan re-evaluation (v2.3.5 + open PRs)"
+    role: project-lead
+    profile: wireless
+    repo: ownback/Ryzentosh-WIRELESS
+    issue: https://github.com/ownback/Ryzentosh/issues/2
+    branch: research/airportmtk-reeval
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: active
+    note: "Launched 2026-12-01 ~08:10. Supersedes the idle WIRELESS #3 thread. Candidate verdict due ~12:00."
+
+  - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
+    title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
+    role: project-lead
+    profile: efi-config
+    repo: ownback/Ryzentosh-EFI
+    issue: https://github.com/ownback/Ryzentosh/issues/2
+    branch: feat/ewifi3-airportmtk
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: active
+    note: "Launched 2026-12-01 ~08:10. Supersedes the idle EFI #4 thread. Package due 15:30."
+
+  - id: mcp:launch:6b2d56b21835f2ba1ea62c1fae069775dbe6070789b6090990c1a42a8c15d70c
+    title: "GPU: bridge 0005 analysis and display-driver ADR (M1.0)"
+    role: project-lead
+    profile: dgpu-architecture
+    repo: ownback/Ryzentosh-GPU
+    issue: https://github.com/ownback/Ryzentosh/issues/2
+    branch: research/m1-display-adr
+    pr: null
+    model: claude-opus-5-5
+    effort: xhigh
+    status: active
+    note: "Launched 2026-12-01 ~08:10. Effort xhigh instead of max (deviation, budget). Supersedes the idle dGPU #1 thread."

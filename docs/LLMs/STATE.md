@@ -1,8 +1,15 @@
 # STATE (control plane)
 
-Updated: 2026-11-28 ~00:25 by the Root Orchestrator (claude-opus-5-5 / high). **PAUSED by the owner until the weekly reset (~4 d 11 h).**
+Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
-## Resume after the pause (read this first)
+## Today (2026-12-01, read this first)
+Control-plane issue: ownback/Ryzentosh#2. Owner budget at 08:00: session 97%, weekly 31% (reset in ~28 h, may be used up today), Fable 56% + one refill. Three Leads running, all report by t3_thread_send to this thread:
+- **WIRELESS** (opus/high): re-evaluate AirportMtkWlan v2.3.5-awdl-beta1 + open PRs #42/#44. Candidate verdict ~12:00. The owner thinks we may return to it; an ADR-0001 change is the owner's call.
+- **EFI** (opus/high): E-WiFi3 package due 15:30. I stage under the lock by ~16:30 after all reviews; the owner tests at 17:00.
+- **GPU** (opus/xhigh): bridge 0005 RB, display-driver ADR, EDID parser with host tests.
+Facts: bridge 0005 is DONE (A, B, C + benchmarks, synced to logs-local/bridge/). **The last two boots (2026-11-29, 2026-12-01) report booted_from: internal**, so a USB fallback can't be assumed. Ask the owner whether that was F8 or the BIOS order; until then every boot instruction names the disk. Lead threads can finish without their report reaching me: check each Lead if a milestone time passes.
+
+## Resume after the pause (2026-11-28, superseded by "Today")
 The owner paused the project at 2026-11-28 ~00:25 to save tokens for other projects. All Leads are idle and checkpointed, and the EFI lock is free. **Internal EFI/OC = USB EFI/OC** = Ryzentosh-EFI b2b2252 (MtkWireless 1.1.3), tag known-good-2026-11-28. Normal boots use the USB, and no candidate is staged.
 Decided just before the pause: **ADR-0004 = option A** (our own Metal drivers; AMFI relaxed as narrowly as possible; targeted exceptions are the aim; FairPlay stays a goal); MtkWireless 1.1.3 adopted (soak waived).
 When the owner is back:
