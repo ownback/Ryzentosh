@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**19:0x WIRELESS root cause (RB-W2 §16, 7deadec):** RxFillFail is NOT buffer refill (counts RX descriptor rejects, mostly not addressed to us; my buffer theory was wrong). Slow AirDrop: macOS stays in AWDL Low Power, 2 windows of 66 ms/s on ch 44 at 20 MHz; ping spikes: ROC grant latency ~139 ms, AP told asleep 202–236 ms per window; decay: the iPhone was removed for missing action frames. **Small patch can't reach the real-Mac bar; patch steps dropped. Own driver: W2 (#5) started (headers/guard/host tests, no kext load).** Interim choice for the owner: C′ (AirDrop ~0.5 MB/s, ping spikes) or 1.1.3 with the arg (clean Wi-Fi, no AirDrop); C′ stays unless they say otherwise.
+
 **18:50 OWNER DECISION: "If it's not like a real Mac's we just make our own driver."** ADR-0001 option C stays the target; W2–W11 come off hold once the WIRELESS Lead's diagnosis says a small patch on 1.1.3 can't reach the real-Mac bar (recorded in DECISIONS.md).
 
 **18:45 C′ running (1.1.3, offchan on, AP ch 100): AirDrop transfers but slow (0.72 MB/s, second file decays to 10–30 KB/s); speed and ping worse than 1.1.3 with the arg (87/36/268, ping 49 ms); RxFillFail grows fast (13,445 in 18 min).** Owner: no rollback, "I need it fixed". WIRELESS Lead tasked with root cause + local-only patch on 1.1.3 (GPL-2.0, never published here), Fable review, then EFI packages C″. B7 is in EFI/OC.bad. Lock held (PR #18). Continue from the Lead's report; owner is at the machine.
