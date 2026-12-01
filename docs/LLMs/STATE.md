@@ -1,8 +1,10 @@
 # STATE (control plane)
 
-Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
+Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## Today (2026-12-01, read this first)
+**20:4x WIRELESS #22 (tools/ci.sh + workflow):** Fable: diff approved, merge only after one hosted run is green; GitHub assigns no macOS runner so far. The Lead watches and pauses otherwise. Never use a self-hosted runner there (public repo, fork PRs). TX ring/DMA still waits for the owner ("go on"/"wait").
+
 **20:15 W3 bring-up MERGED (Ryzentosh-WIRELESS #21, 29df08f).** Lead does tools/ci.sh next, then pauses; TX ring/DMA (about the size of #19) waits for the owner's OK because of the weekly budget.
 
 **20:xx W3 part 1 MERGED (Ryzentosh-WIRELESS #19, dc5289c).** #21 (bring-up sequence) approved, rebase + two low findings pending; then tools/ci.sh. Lead asked to pause new large coding to save the weekly budget.
