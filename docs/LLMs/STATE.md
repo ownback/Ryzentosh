@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**18:45 C′ running (1.1.3, offchan on, AP ch 100): AirDrop transfers but slow (0.72 MB/s, second file decays to 10–30 KB/s); speed and ping worse than 1.1.3 with the arg (87/36/268, ping 49 ms); RxFillFail grows fast (13,445 in 18 min).** Owner: no rollback, "I need it fixed". WIRELESS Lead tasked with root cause + local-only patch on 1.1.3 (GPL-2.0, never published here), Fable review, then EFI packages C″. B7 is in EFI/OC.bad. Lock held (PR #18). Continue from the Lead's report; owner is at the machine.
+
 **18:23 owner said "shutdown" for the C′ boot; all Leads saved and stopped (WIRELESS bbfea8e, RB-W2 §15 draft).** After the boot: check 1.1.3 kexts + no amtk arg, Wi-Fi band/channel (it was on 2.4 GHz ch 1 after the router went back to Auto), then the tests from WIRELESS's list (bt_pcie_srs absent before any AirPods call; AirDrop 100 MB each way; §12 counters; pairing from the iPhone with time; speed after 30 min). C′ needs 5 GHz ch 52.
 
 **18:18 C′ STAGED on internal (PR Ryzentosh-EFI #18, lock held for #18); B7 tree kept as EFI/OC.bad.** Owner delegated the choice ("I need everything working"). Sequence: known-good restored from OC.prev (9b97bf4a) and then C′ staged over it, so OC.prev = known-good. Verified after the write: 39/39 other files match, identity unchanged, Linux hash unchanged, one boot-arg removed. Owner: full power-off, PSU off ~30 s, F8 → internal; router must be back on Auto/52 (C′ reviewed only there) before testing.
