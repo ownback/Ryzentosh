@@ -3,6 +3,8 @@
 Updated: 2026-12-01 ~08:15 by the Root Orchestrator (claude-opus-5-5 / high). **Resumed. Owner AFK until 17:00 CET; nothing can be asked before that, and something testable is due then.**
 
 ## Today (2026-12-01, read this first)
+**20:15 W3 bring-up MERGED (Ryzentosh-WIRELESS #21, 29df08f).** Lead does tools/ci.sh next, then pauses; TX ring/DMA (about the size of #19) waits for the owner's OK because of the weekly budget.
+
 **20:xx W3 part 1 MERGED (Ryzentosh-WIRELESS #19, dc5289c).** #21 (bring-up sequence) approved, rebase + two low findings pending; then tools/ci.sh. Lead asked to pause new large coding to save the weekly budget.
 
 **19:4x W2 MERGED (Ryzentosh-WIRELESS #18, ec3dd95).** #19 (W3 rings/parsers: 4 GB DMA-mask blocker fixed, not re-reviewed) and #21 (bring-up sequence, simulated chip) are drafts; one Fable pass over 396d211 + #21 next. CI there has no build/test step (asked for tools/ci.sh). Own driver still isn't loadable.
