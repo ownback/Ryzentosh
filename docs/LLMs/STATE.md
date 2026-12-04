@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**23:xx GPU #34 MERGED (#32, VBIOS parser rules + tests; rebased head 64dda0a, CI 47429820347 green; parser files byte-identical to the reviewed 85633a8).** Kext built from main now differs from the packaged rung-1 artifact (d9341188… vs 9a780c96…, parser changes only); rung 1A boots the packaged, reviewed artifact. #32's open items stay in the issue (no-VFCT fallback, iGPU address/sum/mapping, hardware checks).
+
 **22:5x PLATFORM #10 MERGED (reproducible build script, 7c3cdcd; tooling only, read by me, no Fable).** My rebuild from 7c3cdcd matches the Lead: RyzentoshPlatform.kext.zip 0a370fc7…, Info.plist 5fb24f41… (codeless). Use these for the USB-map EFI candidate.
 
 **22:4x PLATFORM #9 MERGED (USB map as codeless personalities in RyzentoshPlatform.kext, squash 5eae85d; reviewed e39e7c5).** Its EFI candidate (−USBToolBox −UTBMap +RyzentoshPlatform) is queued: rung 1A → test-install window → USB map → SSE removal (E-1), one at a time. Checks for it: SMBIOS model must equal the map's `models` (MacPro7,1); never both maps; after boot verify-live, USB 3 on chipset ports 1/5, sleep/wake ×3. #8 stays open until then. **GPU #34 is ready but conflicts with main after #36**; Lead rebasing (delta Fable only if the resolution changes code).
