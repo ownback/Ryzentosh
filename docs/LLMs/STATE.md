@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**22:5x PLATFORM #10 MERGED (reproducible build script, 7c3cdcd; tooling only, read by me, no Fable).** My rebuild from 7c3cdcd matches the Lead: RyzentoshPlatform.kext.zip 0a370fc7…, Info.plist 5fb24f41… (codeless). Use these for the USB-map EFI candidate.
+
 **22:4x PLATFORM #9 MERGED (USB map as codeless personalities in RyzentoshPlatform.kext, squash 5eae85d; reviewed e39e7c5).** Its EFI candidate (−USBToolBox −UTBMap +RyzentoshPlatform) is queued: rung 1A → test-install window → USB map → SSE removal (E-1), one at a time. Checks for it: SMBIOS model must equal the map's `models` (MacPro7,1); never both maps; after boot verify-live, USB 3 on chipset ports 1/5, sleep/wake ×3. #8 stays open until then. **GPU #34 is ready but conflicts with main after #36**; Lead rebasing (delta Fable only if the resolution changes code).
 
 **22:3x Mac was shut down normally at 17:13 (owner, cause 5, shutdown-stall report only) and booted again 22:25/22:27 on internal C′ (config 367f1c0e…, unchanged). Leads were cut off at 17:13 and are resuming by themselves. GPU #36 MERGED (rung 1 kext, squash 91cb670, reviewed code 30af8d2, CI green on 60595c0).** Rung-1A package ready: EFI PR #24 head a084e0e, manifest 0cc7df2d…, package temp/gpu-rung1A in the EFI worktree. Still waiting for the owner: USB stick attached (not attached at 22:28), test-install approval + window.
