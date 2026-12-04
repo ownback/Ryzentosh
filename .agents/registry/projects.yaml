@@ -89,8 +89,8 @@ projects:
     t3_project_id: mcp:03135335-640b-46df-a4ac-e812492853c6
     status: created
     license: BSD-3-Clause
-    scope: Audio (ALC4080 USB parity path), USB, Intel I225-V Ethernet, NVMe power (Phison E26), sensors, ACPI devices, sleep, and the SSE/T2 question if ADR-0003 needs code.
-    release: Kext(s).
+    scope: "One kext, RyzentoshPlatform.kext: USB port map as personalities (replaces USBToolBox + UTBMap; merged #9), NVMe (config-only built-in first; APST only after an A/B and an ADR), RestrictEvents' jobs (mostly via the SMBIOS model decision), non-CPU sensors, kext-side sleep/wake. USB audio and I225-V Ethernet are parity rows without kext work; ACPI is in Ryzentosh-ACPI; no SSE code."
+    release: RyzentoshPlatform.kext.
     depends_on: [Ryzentosh-EFI]
 
   Ryzentosh-POST:

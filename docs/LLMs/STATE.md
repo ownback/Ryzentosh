@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**23:xx PLATFORM #14 MERGED (NVMe research, 7c552d5). Platform Lead final report; stopped.** Apple never sets APST on x86; NVMeFix's APST isn't parity. SSD shows External only because `built-in` is missing → config-only DeviceProperties `built-in`=<00> at PciRoot(0x0)/Pci(0x1,0x2)/Pci(0x0,0x0) (EFI Lead to confirm). ASPM impossible (GPP1 advertises none; no -nvmefaspm). APST: A/B at idle (NVMeFix vs -nvmefoff, wall power + SSD temps) decides whether NVMeFix leaves. **EFI queue (one at a time): test-install window → USB map → SSE removal (E-1) → NVMe built-in → APST A/B.** projects.yaml PLATFORM scope updated.
+
 **23:xx GPU #44 MERGED (#43 display defaults: VRR floor from the EDID, HDMI HDR10 ≤120 Hz and FRL 6G x3; e43b0c2). GPU Lead 1 final report in:** #29/#31 closed; #30/#32 being closed with their leftovers split into specific hardware-rung issues (owner: closed = fixed). Owner items left: firmware source (Decision 4), when to run bridge 0006 (HDMI HDR@240 capture), read #19/ADR-0001. "PR labels" workflow startup_failure on every branch since 14:44 UTC (external, unchanged).
 
 **23:xx GPU #41 MERGED (#31 HDR metadata RE, docs; head 25fbb0f, lines = 88c6426; Fable ready on 52baf19 + 4 wording notes).** Nothing in 25G241 sends 'hdrm'; Apple's handler stores then returns Unsupported; CoreDisplay's only packet is Apple's EDR packet (#42 parity open). ADR-0001 Decision 3 wording + owner answers on research/m1-display-adr f4d63c9 (#19 draft). #43 (default policy) in review.
