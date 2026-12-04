@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**15:58 back in macOS (boot 15:57): bridge 0002 Step B DONE** (p2 now 2049–588000 MiB, btrfs 569.5 GiB ~82 % used; SMART/scrub clean; resume_offset unchanged; limine.conf untouched; Omarchy not yet rebooted after the resize, owner to confirm). **New APFS container created by me with owner approval: disk0s5 → disk6, 276.3 GB, empty volume Ryzentosh-Test.** Order on disk: s1 ESP, s2 Linux, s5 test APFS, s3 daily APFS. All three Leads resumed (GPU-1 restarts Fable on #34; rung-1; EFI finishes the test-install plan on option L). Nothing installed on Ryzentosh-Test until the owner approves the plan.
+
 **16:1x owner boots Omarchy to shrink Linux (bridge 0002 Step B, updated: re-check, backup, owner yes in chat, stop on any mismatch; synced to the ESP, nothing else synced; 0006 stays unscheduled).** Space goes to a separate APFS container for the test installation; the macOS partition step comes afterwards (owner-approved, see task 0002). Leads told to save: rung-1 saved (ownback/adr-0001-rung1-readonly-probe a66d974); GPU-1 (Fable on #34 running) and EFI pending.
 
 **16:0x owner: plan the test install (plan only), VRR floor 48 Hz, HDMI HDR@240 off** (DECISIONS). Test-install plan → EFI Lead; GPU Lead 1 records the answers in ADR-0001 (#19) and checks the code defaults.
