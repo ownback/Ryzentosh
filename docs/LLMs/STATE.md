@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**23:xx GPU Lead 2: test-install checklist PR #38 (docs, head 6afe025, conflicts after #34 → rebasing).** rgpu-observe.sh (read-only, output to /Users/Shared on disk6) for boots B1–B3/C/C′; rung 0b observations; Q1–Q7 baselines; 13 rung-2 prerequisites; proposed Q7 probe (later, own review). Agreed: route (i) candidate windows, kexts into the test aux KC only from inside it, boot reporter ESP step read-only/skipped there → fold into RB-TEST-INSTALL before the window. Rung 1A uses the packaged artifact 9a780c96… (60595c0), never main's build.
+
 **23:xx GPU #34 MERGED (#32, VBIOS parser rules + tests; rebased head 64dda0a, CI 47429820347 green; parser files byte-identical to the reviewed 85633a8).** Kext built from main now differs from the packaged rung-1 artifact (d9341188… vs 9a780c96…, parser changes only); rung 1A boots the packaged, reviewed artifact. #32's open items stay in the issue (no-VFCT fallback, iGPU address/sum/mapping, hardware checks).
 
 **22:5x PLATFORM #10 MERGED (reproducible build script, 7c3cdcd; tooling only, read by me, no Fable).** My rebuild from 7c3cdcd matches the Lead: RyzentoshPlatform.kext.zip 0a370fc7…, Info.plist 5fb24f41… (codeless). Use these for the USB-map EFI candidate.
