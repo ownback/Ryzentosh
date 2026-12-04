@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**23:xx GPU #44 MERGED (#43 display defaults: VRR floor from the EDID, HDMI HDR10 ≤120 Hz and FRL 6G x3; e43b0c2). GPU Lead 1 final report in:** #29/#31 closed; #30/#32 being closed with their leftovers split into specific hardware-rung issues (owner: closed = fixed). Owner items left: firmware source (Decision 4), when to run bridge 0006 (HDMI HDR@240 capture), read #19/ADR-0001. "PR labels" workflow startup_failure on every branch since 14:44 UTC (external, unchanged).
+
 **23:xx GPU #41 MERGED (#31 HDR metadata RE, docs; head 25fbb0f, lines = 88c6426; Fable ready on 52baf19 + 4 wording notes).** Nothing in 25G241 sends 'hdrm'; Apple's handler stores then returns Unsupported; CoreDisplay's only packet is Apple's EDR packet (#42 parity open). ADR-0001 Decision 3 wording + owner answers on research/m1-display-adr f4d63c9 (#19 draft). #43 (default policy) in review.
 
 **23:xx PLATFORM #12 MERGED (RestrictEvents research, 9ca19b8).** RestrictEvents 1.1.6 on defaults: J1 blocks the Mac Pro memory/expansion-slot notifications, J2 patches "MacPro7," in About/System Information, J3 rewrites the CPU name. J1/J2 exist only because SMBIOS = MacPro7,1 → the real replacement is the SMBIOS model decision (RB-0003c/ADR-0003); USB map `models` must change in step. **J3 needs an owner choice** (keep RestrictEvents revcpuname ≤20 chars / Intel name / "Unknown" / flagged patch). RestrictEvents added to upstreams.yaml. Platform Lead on NVMe research. GPU #41 (#31 HDR metadata RE) ready on 52baf19, stacked on #37; Decision-3 wording OK'd by me for #19's branch.
