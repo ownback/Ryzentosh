@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**16:1x owner boots Omarchy to shrink Linux (bridge 0002 Step B, updated: re-check, backup, owner yes in chat, stop on any mismatch; synced to the ESP, nothing else synced; 0006 stays unscheduled).** Space goes to a separate APFS container for the test installation; the macOS partition step comes afterwards (owner-approved, see task 0002). Leads told to save: rung-1 saved (ownback/adr-0001-rung1-readonly-probe a66d974); GPU-1 (Fable on #34 running) and EFI pending.
+
 **16:0x owner: plan the test install (plan only), VRR floor 48 Hz, HDMI HDR@240 off** (DECISIONS). Test-install plan → EFI Lead; GPU Lead 1 records the answers in ADR-0001 (#19) and checks the code defaults.
 
 **15:50 owner: internal EFI becomes BIOS boot #1, agent restarts allowed (DECISIONS); "Continue work on the GPU driver. I want things done by today."** Second GPU Lead launched for ADR-0001 rung 1 (read-only identification kext + phxboot daemon read-through + candidate description), thread mcp:launch:cdd4e45350d5600ef49c527347f43a1dc2ca53bb64c98b7f23edae49a79063d2 (opus/xhigh). First GPU Lead continues #32/#30/#31. Rung 1 boot needs my lock + possibly the owner's Decision 6 agreement.
