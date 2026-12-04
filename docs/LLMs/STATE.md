@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**16:0x owner: plan the test install (plan only), VRR floor 48 Hz, HDMI HDR@240 off** (DECISIONS). Test-install plan → EFI Lead; GPU Lead 1 records the answers in ADR-0001 (#19) and checks the code defaults.
+
 **15:50 owner: internal EFI becomes BIOS boot #1, agent restarts allowed (DECISIONS); "Continue work on the GPU driver. I want things done by today."** Second GPU Lead launched for ADR-0001 rung 1 (read-only identification kext + phxboot daemon read-through + candidate description), thread mcp:launch:cdd4e45350d5600ef49c527347f43a1dc2ca53bb64c98b7f23edae49a79063d2 (opus/xhigh). First GPU Lead continues #32/#30/#31. Rung 1 boot needs my lock + possibly the owner's Decision 6 agreement.
 
 **15:35 status:** Mac restarted 15:34 (SMC shutdown cause 5 = normal, no panic report; booted internal C′, config 367f1c0e…, OpenCore log 2026-12-04-143417, no USB attached). Wi-Fi up (C′ ping spikes to 418 ms). The GPU Lead hit the usage limit 12-01 23:36 and resumed today 15:34: PR #34 (#32, VBIOS) at 42d79b7, CI green, Fable review restarting. Nothing happened 12-02/12-03. Lock still held for EFI #18. Owner asks still open: WIRELESS go on/wait, iPhone Wi-Fi during the stalls, pairing attempt with time.
