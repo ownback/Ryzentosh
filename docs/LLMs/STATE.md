@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**22:3x Mac was shut down normally at 17:13 (owner, cause 5, shutdown-stall report only) and booted again 22:25/22:27 on internal C′ (config 367f1c0e…, unchanged). Leads were cut off at 17:13 and are resuming by themselves. GPU #36 MERGED (rung 1 kext, squash 91cb670, reviewed code 30af8d2, CI green on 60595c0).** Rung-1A package ready: EFI PR #24 head a084e0e, manifest 0cc7df2d…, package temp/gpu-rung1A in the EFI worktree. Still waiting for the owner: USB stick attached (not attached at 22:28), test-install approval + window.
+
 **17:xx GPU rung 1 READY: GPU PR #36 head 60595c0 (Fable ready for 30af8d2; only STATE after it), CI queued (no runner yet).** RB-0009: VermilionBoot does NOT need removing. **I chose variant A** (known-good stack + RyzentoshGPU.kext + -rgpuidentify), with no change to the installation, under the restart rules. Kext sha256 9a780c96…, Info.plist 0e80282c…. EFI Lead packages it on C′ (EFI PR pending). **Staging needs the USB stick attached** (it isn't: panic-loop rollback = F8 → USB). Pre-hook checks at staging. Order: rung 1A boot (owner present), rollback to C′, then the test-install window. GPU Lead 2 next: test-install checklist (Q1–Q7, rung 0b, rung 2 prereqs).
 
 **17:xx test-install plan READY FOR THE OWNER: EFI PR #22 head 455d8db** (Fable "ready for the owner" at cafd5c7; only two fail-safe wording fixes after it). Route 2 or 2b (pkgutil expand if rootVolumeOnly refuses the scratch target) is settled by me before O3. One EFI stage per window; C′ tree hash recorded at O3 and re-checked after rollback. Owner pinged for approval + window. EFI Lead stopped.
