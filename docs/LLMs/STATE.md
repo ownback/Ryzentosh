@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**17:xx GPU rung 1 READY: GPU PR #36 head 60595c0 (Fable ready for 30af8d2; only STATE after it), CI queued (no runner yet).** RB-0009: VermilionBoot does NOT need removing. **I chose variant A** (known-good stack + RyzentoshGPU.kext + -rgpuidentify), with no change to the installation, under the restart rules. Kext sha256 9a780c96…, Info.plist 0e80282c…. EFI Lead packages it on C′ (EFI PR pending). **Staging needs the USB stick attached** (it isn't: panic-loop rollback = F8 → USB). Pre-hook checks at staging. Order: rung 1A boot (owner present), rollback to C′, then the test-install window. GPU Lead 2 next: test-install checklist (Q1–Q7, rung 0b, rung 2 prereqs).
+
 **17:xx test-install plan READY FOR THE OWNER: EFI PR #22 head 455d8db** (Fable "ready for the owner" at cafd5c7; only two fail-safe wording fixes after it). Route 2 or 2b (pkgutil expand if rootVolumeOnly refuses the scratch target) is settled by me before O3. One EFI stage per window; C′ tree hash recorded at O3 and re-checked after rollback. Owner pinged for approval + window. EFI Lead stopped.
 
 **17:xx catalog check: InstallAssistant.pkg 25G241 EXISTS** (product 142-28081, 18.38 GB, SHA-1 digest + chunklist in the catalog; signature to be checked with pkgutil after download). Risk 1 cleared. AllowSetDefault proposal moved to EFI issue #23. PR #22 head ff2e8e6, Fable delta pass running (part 2 pending), then ping the owner.
