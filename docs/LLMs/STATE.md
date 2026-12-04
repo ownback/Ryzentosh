@@ -2,6 +2,9 @@
 
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
+## 2026-12-04
+**15:35 status:** Mac restarted 15:34 (SMC shutdown cause 5 = normal, no panic report; booted internal C′, config 367f1c0e…, OpenCore log 2026-12-04-143417, no USB attached). Wi-Fi up (C′ ping spikes to 418 ms). The GPU Lead hit the usage limit 12-01 23:36 and resumed today 15:34: PR #34 (#32, VBIOS) at 42d79b7, CI green, Fable review restarting. Nothing happened 12-02/12-03. Lock still held for EFI #18. Owner asks still open: WIRELESS go on/wait, iPhone Wi-Fi during the stalls, pairing attempt with time.
+
 ## Today (2026-12-01, read this first)
 **Night 12-01/02: GPU #33 MERGED (#29, FRL tests and hardening; head 36fc64d).** CI on main's 1bea4e7 was red only for lack of a runner (attempt 2 green). Lead on #32; live VFCT this boot has only the dGPU entry (iGPU off the PCI bus). Pass/fail re-run of ground_truth_vbios on the .private dump allowed after #32's code is final.
 
