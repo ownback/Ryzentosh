@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**17:xx test-install plan READY FOR THE OWNER: EFI PR #22 head 455d8db** (Fable "ready for the owner" at cafd5c7; only two fail-safe wording fixes after it). Route 2 or 2b (pkgutil expand if rootVolumeOnly refuses the scratch target) is settled by me before O3. One EFI stage per window; C′ tree hash recorded at O3 and re-checked after rollback. Owner pinged for approval + window. EFI Lead stopped.
+
 **17:xx catalog check: InstallAssistant.pkg 25G241 EXISTS** (product 142-28081, 18.38 GB, SHA-1 digest + chunklist in the catalog; signature to be checked with pkgutil after download). Risk 1 cleared. AllowSetDefault proposal moved to EFI issue #23. PR #22 head ff2e8e6, Fable delta pass running (part 2 pending), then ping the owner.
 
 **17:xx test-install plan: Ryzentosh-EFI PR #22 (draft, head 223cb1b).** Fable: not yet → ready after small fixes (cac4c3d); last fixes 8a77119 not re-reviewed, so a delta pass was asked for. Also asked: read-only catalog check that InstallAssistant 25G241 exists (no full installer in softwareupdate), and AllowSetDefault for daily/USB moved out of scope. My choices: Route 2 installer, hide the daily entry in the T-EFI picker, offline-account fallback, fstab noauto. Owner: approval + time window (1.5–3 h, F8 → USB at the start, picker choices at 1–3 restarts). The #18 lock gets released at O3 (C′ stays the daily base). Ping the owner when the delta pass and the catalog check are in.
