@@ -37,5 +37,6 @@ upstreams:
   - {name: OpenCorePkg, url: https://github.com/acidanthera/OpenCorePkg, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: OpenCorePkg}
   - {name: Lilu, url: https://github.com/acidanthera/Lilu, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: Lilu}
   - {name: VirtualSMC, url: https://github.com/acidanthera/VirtualSMC, license: BSD-3-Clause, reuse: copy, ai_use: allowed, license_checked: true, local: VirtualSMC}
+  - {name: RestrictEvents, url: https://github.com/acidanthera/RestrictEvents, license: BSD-3-Clause, reuse: study-only (behaviour), ai_use: allowed, license_checked: true, local: null, note: "live 1.1.6 (LICENSE.txt in the release). Studied by Ryzentosh-PLATFORM #11/#12 (RE-restrictevents-jobs.md): three active jobs on MacPro7,1 defaults; J1/J2 go away with a non-Mac-Pro SMBIOS model, J3 (CPU name) needs an owner choice. RyzentoshPlatform copies none of its patching."}
   # --- tools
   - {name: rea, url: https://github.com/morluto/rea, license: MIT, reuse: tool, ai_use: allowed, license_checked: false, note: "installed 6.10.1 at ~/.local/opt/rea"}

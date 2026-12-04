@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**23:xx PLATFORM #12 MERGED (RestrictEvents research, 9ca19b8).** RestrictEvents 1.1.6 on defaults: J1 blocks the Mac Pro memory/expansion-slot notifications, J2 patches "MacPro7," in About/System Information, J3 rewrites the CPU name. J1/J2 exist only because SMBIOS = MacPro7,1 → the real replacement is the SMBIOS model decision (RB-0003c/ADR-0003); USB map `models` must change in step. **J3 needs an owner choice** (keep RestrictEvents revcpuname ≤20 chars / Intel name / "Unknown" / flagged patch). RestrictEvents added to upstreams.yaml. Platform Lead on NVMe research. GPU #41 (#31 HDR metadata RE) ready on 52baf19, stacked on #37; Decision-3 wording OK'd by me for #19's branch.
+
 **23:xx GPU #37 MERGED (#30, mode IDs in user space; rebased head ab04d28, lines identical to reviewed dce73d7, CI green).** Decision: hashed, stable IODisplayModeIDs (CoreDisplay restores a saved mode by ID first). Open: T-0007 device check, twin dictionaries beyond ID/IOFlags, 25G241 IOGraphicsFamily kernel side. GPU Lead 1 on #31 (HDR metadata), Decision-3 wording proposal follows.
 
 **23:xx Rung 1A judged PASS (P1–P6) by GPU Lead 2; GPU #40 merged (result docs).** Base+1 = xnu's physical-address flag in v_baseAddr bit 0 (set by VermilionBoot's squatter or the booter [I]), not an offset bug; masking tracked in GPU #39. #32: getACPITableData("VFCT",0) from a boot-KC kext under OpenCore works; register mapping, iGPU items and no-VFCT fallback stay open. GPU Lead 2 stopped.
