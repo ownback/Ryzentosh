@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-04
+**23:xx GPU #37 MERGED (#30, mode IDs in user space; rebased head ab04d28, lines identical to reviewed dce73d7, CI green).** Decision: hashed, stable IODisplayModeIDs (CoreDisplay restores a saved mode by ID first). Open: T-0007 device check, twin dictionaries beyond ID/IOFlags, 25G241 IOGraphicsFamily kernel side. GPU Lead 1 on #31 (HDR metadata), Decision-3 wording proposal follows.
+
 **23:xx Rung 1A judged PASS (P1–P6) by GPU Lead 2; GPU #40 merged (result docs).** Base+1 = xnu's physical-address flag in v_baseAddr bit 0 (set by VermilionBoot's squatter or the booter [I]), not an offset bug; masking tracked in GPU #39. #32: getACPITableData("VFCT",0) from a boot-KC kext under OpenCore works; register mapping, iGPU items and no-VFCT fallback stay open. GPU Lead 2 stopped.
 
 **22:44 RUNG 1A BOOTED AND RAN (first Ryzentosh-GPU code on the card).** Boot 22:44:22 internal, cause 5, no panic; com.ryzentosh.gpu 0.1.0 loaded next to the full Vermilion stack; desktop 1440p@240, Metal 3; phxboot fails=0 last=full. ioreg `RyzentoshGPU Identify`: Status ok; PCI 3:0.0 1002:744c rev 0xc8, subsys 1eae:7901, class 0x030000, 5 BARs (0x10 1 GiB @0xC80000000); Console 2560×1440×32, rowbytes 10240, BAR 0x10, Offset 1 (Base = BAR+1: to be judged); VFCT ok (57856/57988); VBIOS checksum ok, IDs match, 4 paths (DP A/E/B, HDMI D), 21 GPIO, clocks 625000/100000/50000. No unified-log lines (expected). Evidence logs-local/rung1a/. **Rolled back to C′ at once (OC re-hash == 02d91cab…), no restart needed (next boot is C′). Lock released.** OC.bad now = rung-1A tree. GPU #38 merged (checklist). Sent to GPU Lead 2 for P1–P6.
