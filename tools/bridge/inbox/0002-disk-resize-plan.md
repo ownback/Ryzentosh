@@ -2,6 +2,12 @@
 
 Goal: about 250 GB more for macOS development by shrinking the Omarchy partition (`disk0s2`, LUKS2 → btrfs, about 890 GB) and leaving **unallocated space directly after partition 2**, where macOS then creates a separate APFS container "Ryzentosh-Dev".
 
+**Update 2026-12-04 (owner is in Omarchy for this):** Step A was done on 2026-11-27 (`outbox/0002-disk-resize/plan.txt`, keep it). The owner now wants Step B. The new space becomes a separate APFS container for a macOS **test installation** (GPU driver tests) and development. Order:
+1. **Re-check Step A today, read-only:** the same commands as below. Write `outbox/0002-disk-resize/recheck-20261204.txt`. If any number differs from plan.txt (used space, LUKS offset/size, partition starts/ends, swapfile resume_offset), recompute the sizes and show the owner the differences.
+2. Show the owner the exact Step B commands with today's numbers. Ask them to confirm that **personal files are backed up** and wait for an explicit "yes" in chat.
+3. Run Step B one command at a time, run each check, and **stop at the first warning or mismatch**. A mismatch in step 4 (resume_offset) means: stop, don't edit `/boot/limine.conf`, report.
+4. Write `outbox/0002-disk-resize/DONE` with the final `parted ... unit MiB print`, `cryptsetup status root`, `btrfs filesystem show /`, and whether Omarchy rebooted and mounted fine.
+
 **Step A: plan only (read-only).** Write `outbox/0002-disk-resize/plan.txt` with:
 - `btrfs filesystem usage /` and `df -h /`: is there enough free space? Need ≥ 250 GB free, plus 20% headroom.
 - `cryptsetup status root` (LUKS2 header and segment size), `lsblk`, `sudo parted /dev/nvme0n1 unit MiB print`.
