@@ -8,7 +8,7 @@ known_good:
   manifest: EFI/KNOWN-GOOD.sha256
   promoted: 2026-11-28 00:19 from internal = Ryzentosh-EFI b2b2252 (PR #13, MtkWireless 1.1.3); soak waived by the owner; previous tree in USB EFI/OC.prev + backups-local/usb-known-good/20261128-001910
   boot_tested: true  # 2026-11-27 20:14, first USB-first boot (logs-local/boot-20261127-201549): booted_from usb, no panics/crashes, same 15 kexts, 1440p@240
-  role_note: DEFAULT BOOT (ADR-0006 B-manual, 2026-11-27). The owner switches the BIOS to USB-first. Until confirmed, the firmware still boots internal first.
+  role_note: "DAILY BOOT (owner 2026-12-05): the owner boots the daily Macintosh HD from this USB with F8. Internal EFI/OC is BIOS boot #1 and is the work/candidate EFI. USB tree = Ryzentosh-EFI b2b2252; differs from C′ (PR #18 d802e4f) only by the amtk_awdl_offchan=0 boot-arg (Mac thread check 2026-12-05)."
 candidate:   # booted only by the owner with F8 → internal, when pinged
   device: internal ESP disk0s1 "NO NAME" (2.1 GB FAT32, shared with Omarchy/Limine)
   partition_uuid: 63F7967D-8567-4B43-A507-CEB98095FF48
