@@ -54,7 +54,9 @@ if pat_file.exists():
 REGEXES = {
     "SMBIOS key with value": r"<key>(SystemSerialNumber|MLB|SystemUUID|ROM|BoardSerialNumber)</key>\s*<(string|data)>(?!\s*(XXXX|PLACEHOLDER|<|0{6}))[^<]{4,}<",
     "MAC address": r"\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b",
-    "owner home path": re.escape(os.path.expanduser("~")) + r"\b",
+    # Any user home on either machine (Mac /Users/<u>, Linux /home/<u>) and Claude project dir names built from them.
+    "owner home path": re.escape(os.path.expanduser("~")) + r"\b|(?<![\w.])/(?:Users/(?!Shared\b)|home/)[a-z][\w.-]*"
+                       r"|-(?:Users|home)-[a-z][\w.]*-Projects",
     "private key": r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----",
     "GitHub token": r"\bgh[pousr]_[A-Za-z0-9]{30,}\b",
 }

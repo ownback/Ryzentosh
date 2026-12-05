@@ -12,11 +12,12 @@ This is a guard rail against mistakes, not a security boundary.
 import os
 import re
 import shlex
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from ryz_common import (ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE,  # noqa: E402
-                        block, lock_held_by_root, read_input)
+                        block, lock_held_by_root, read_input, role_for)
 
 data = read_input()
 tool = data.get("tool_name", "")
@@ -31,7 +32,8 @@ def esp_rel(path):
     return None, None
 
 
-def check_path(path, how):
+def check_path(path, how, lock_ok=None):
+    lock_ok = lock_ok or (lambda: lock_held_by_root(cwd))
     path = os.path.normpath(os.path.expanduser(path))
     base, rel = esp_rel(path)
     if base == ESP_INTERNAL:
@@ -43,18 +45,18 @@ def check_path(path, how):
             block("%s on '%s' is outside the writable ESP paths." % (how, path))
         if rel.startswith("RYZENTOSH-BRIDGE"):
             return
-        if not lock_held_by_root(cwd):
+        if not lock_ok():
             block("%s on '%s' needs the EFI lock held by the Root Orchestrator (tools/efi-lock acquire)." % (how, path))
         return
     if base == ESP_USB:
-        if not lock_held_by_root(cwd):
+        if not lock_ok():
             block("%s on the known-good USB '%s' needs the EFI lock (promotion only)." % (how, path))
         return
     if path.startswith("/System/") or path == "/System":
         block("%s on '%s': /System is sealed. Never write there." % (how, path))
     for p in ("/Library/Extensions", "/Library/LaunchDaemons", "/Library/LaunchAgents"):
         if path.startswith(p):
-            if not lock_held_by_root(cwd):
+            if not lock_ok():
                 block("%s on '%s' changes the live system; it needs the EFI lock held by the Root Orchestrator." % (how, path))
 
 
@@ -74,7 +76,9 @@ if "RYZENTOSH_OWNER_APPROVED=1" in cmd:
 DESTRUCTIVE = re.compile(
     r"\bdiskutil\s+(erase\w*|partitionDisk|zeroDisk|secureErase|reformat|apfs\s+(delete\w*|eraseVolume)|"
     r"splitPartition|mergePartitions|resizeVolume|addPartition)\b|\bnewfs_\w+|\bgpt\s+(add|remove|destroy|create)\b|"
-    r"\bdd\b[^|;]*\bof=/dev/|\bnvram\s+-c\b|\bfdisk\b.*-[ey]|\bcsrutil\s+(disable|enable|clear)\b")
+    r"\bdd\b[^|;]*\bof=/dev/|\bnvram\s+-c\b|\bfdisk\b.*-[ey]|\bcsrutil\s+(disable|enable|clear)\b|"
+    r"\bmkfs(\.\w+)?\b|\bwipefs\b|\bsfdisk\b|\bblkdiscard\b|\bsgdisk\b[^|;]*\s-[Zzodn]\b|"
+    r"\bparted\b[^|;]*\b(mklabel|mkpart|rm|resizepart)\b|\befibootmgr\b[^|;]*\s-[BbnoCc]\b")
 if DESTRUCTIVE.search(cmd):
     block("Destructive disk/NVRAM/SIP command needs explicit owner approval first "
           "(see efi-and-boot.md approval matrix). After the owner approves in chat, re-run with RYZENTOSH_OWNER_APPROVED=1.")
@@ -87,7 +91,35 @@ SOURCE_AND_TARGET = {"mv"}
 
 
 def segments(c):
-    return [x for x in re.split(r"&&|\|\||;|\||\n", c) if x.strip()]
+    """Split on unquoted &&, ||, ;, | and newlines (quotes kept, so `ssh host 'a && b'` stays one segment)."""
+    out, cur, q, i = [], [], None, 0
+    while i < len(c):
+        ch = c[i]
+        if q:
+            if ch == "\\" and q == '"' and i + 1 < len(c):
+                cur.append(c[i:i + 2])
+                i += 2
+                continue
+            if ch == q:
+                q = None
+            cur.append(ch)
+        elif ch == "\\" and i + 1 < len(c):
+            cur.append(c[i:i + 2])
+            i += 2
+            continue
+        elif ch in "'\"":
+            q = ch
+            cur.append(ch)
+        elif ch in ";|\n" or c.startswith("&&", i):
+            out.append("".join(cur))
+            cur = []
+            if c.startswith("&&", i) or c.startswith("||", i):
+                i += 1
+        else:
+            cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return [x for x in out if x.strip()]
 
 
 def targets_of(seg):
@@ -133,9 +165,55 @@ def targets_of(seg):
     return t
 
 
-for seg in segments(cmd):
-    for tgt in targets_of(seg):
-        tp = os.path.normpath(os.path.expanduser(tgt))
-        if PROT.match(tp):
-            check_path(tp, "Bash write")
+SSH_OPTS_WITH_VALUE = set("bcDEeFIiJLlmOopQRSWw")
+MAC_LOCK = "Projects/Ryzentosh/.agents/state/locks/efi.lock"
+
+
+def ssh_split(seg):
+    """Return (host, remote command) for an `ssh [opts] host cmd...` segment, else (None, None)."""
+    try:
+        toks = shlex.split(seg)
+    except ValueError:
+        return None, None
+    while toks and (re.match(r"^\w+=", toks[0]) or toks[0] in ("env", "command", "exec", "time", "timeout")
+                    or re.match(r"^\d+[smh]?$", toks[0])):
+        toks = toks[1:]
+    if not toks or os.path.basename(toks[0]) != "ssh":
+        return None, None
+    i = 1
+    while i < len(toks) and toks[i].startswith("-"):
+        i += 2 if (len(toks[i]) == 2 and toks[i][1] in SSH_OPTS_WITH_VALUE) else 1
+    if i >= len(toks) - 1:
+        return None, None
+    return toks[i], " ".join(toks[i + 1:])
+
+
+def remote_lock(host):
+    """The Root Orchestrator (here, by cwd) holds the EFI lock in the remote checkout (tools/efi-lock runs there)."""
+    def ok():
+        if role_for(cwd)[0] != "root-orchestrator":
+            return False
+        try:
+            r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "test -f " + MAC_LOCK],
+                               capture_output=True, timeout=20)
+            return r.returncode == 0
+        except Exception:
+            return False
+    return ok
+
+
+def check_command(c, lock_ok=None, depth=0):
+    # A remote command is one shell string; split it on ';', '&&', '|' like a local one.
+    for seg in segments(c):
+        host, rcmd = ssh_split(seg)
+        if host and depth < 2:
+            check_command(rcmd, remote_lock(host), depth + 1)
+            continue
+        for tgt in targets_of(seg):
+            tp = os.path.normpath(os.path.expanduser(tgt))
+            if PROT.match(tp):
+                check_path(tp, "Bash write" + (" (remote)" if lock_ok else ""), lock_ok)
+
+
+check_command(cmd)
 sys.exit(0)

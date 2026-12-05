@@ -33,7 +33,19 @@ session_start = 0.0
 tp = data.get("transcript_path")
 if tp and os.path.exists(tp):
     st = os.stat(tp)
-    session_start = getattr(st, "st_birthtime", st.st_mtime)
+    session_start = getattr(st, "st_birthtime", 0.0)  # macOS only
+    if not session_start:  # Linux: no birth time; use the transcript's first timestamp
+        try:
+            from datetime import datetime
+            with open(tp) as fh:
+                for _, line in zip(range(200), fh):
+                    ts = json.loads(line).get("timestamp")
+                    if ts:
+                        session_start = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+                        break
+        except Exception:
+            pass
+        session_start = session_start or st.st_mtime
 if last_commit.isdigit() and session_start and float(last_commit) >= session_start:
     newest = max(newest, float(last_commit))
 state_m = state.stat().st_mtime if state.exists() else 0.0
