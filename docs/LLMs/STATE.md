@@ -3,6 +3,8 @@
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-05
+**~14:xx owner away; test install when they are back.** Explained the RB-TEST-INSTALL process (startosinstall from the daily, owner picks entries at O5, Setup Assistant O6; no macrecovery). Proposed the Dell (Linux, SSH into the Mac) as an always-on control box; owner hasn't chosen. T3 phone link failed 13:26–13:28 because of Wi-Fi loss (relay fell back to HTTP/2, back at 13:28); Wi-Fi still 10–20 % loss to the gateway; Ethernet (en0) works but no cable: asked the owner to plug one in. Nothing running, lock free.
+
 **Status for the owner (Root Orchestrator, claude-opus-5-5, effort low).** Sent the working/not-working table + to-do list. Committed efi-history.jsonl (rung 1A stage + rollback). In flight: nothing (all Leads stopped, lock free, C′ live). Next: owner answers (test-install "approved" + window, firmware source, J3 CPU name, optional bridge 0006), then the EFI queue: test-install window → USB map → SSE removal (E-1) → NVMe built-in → APST A/B. Blockers: owner answers only.
 
 ## 2026-12-04
