@@ -2,6 +2,9 @@
 
 Updated: 2026-12-01 evening by the Root Orchestrator (claude-opus-5-5). Newest entries first under "Today".
 
+## 2026-12-05
+**Status for the owner (Root Orchestrator, claude-opus-5-5, effort low).** Sent the working/not-working table + to-do list. Committed efi-history.jsonl (rung 1A stage + rollback). In flight: nothing (all Leads stopped, lock free, C′ live). Next: owner answers (test-install "approved" + window, firmware source, J3 CPU name, optional bridge 0006), then the EFI queue: test-install window → USB map → SSE removal (E-1) → NVMe built-in → APST A/B. Blockers: owner answers only.
+
 ## 2026-12-04
 **00:xx (12-05) GPU issue cleanup done:** #30, #32, #43 closed. Leftovers: #45 DDC/HPD/transmitter (rung 4), #46 iGPU image, #47 no VFCT entry, #48 findVfctImage test gap, #49 256-record bound (all linked from #23); #50 mode-ID device checks (first framebuffer rung); #42 EDR packet, #51 rung-7 HDR packet. All Leads stopped. Waiting for the owner: test-install approval + window, firmware source, J3 CPU name, optional bridge 0006.
 
