@@ -3,6 +3,26 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**00:2x local (21:2xZ) GPU RUNG 1B BOOTED on the bench.**
+- **Passwords:** the owner gave the Ryzentosh/Dell/omarchy passwords and told me to store them; they're in ~/.config/ryzentosh on the Dell (700/600, outside the repos), sudo stdin only. This replaces the request_secret-each-time rule.
+- **Helper v2:**
+  - PR #5 (e839248) was installed, but macOS /bin/sh (bash 3.2) couldn't parse it (case inside `$(...)`), so every subcommand failed.
+  - Fixed in PR #6 (90e97fb), which also switched to `kmutil inspect -A` (`--aux-collection` doesn't exist).
+  - Tested on the bench under bash 3.2, then reinstalled (sha256 ccf7a16b…).
+  - fstab noauto now also covers the USB stick.
+  - **Lesson:** syntax-check root helpers with the target's /bin/sh before installing.
+- **Gates:**
+  - vermilion/ on the internal ESP: an empty flags/ dir and benchmark files, unchanged since Nov 25. It was already present during the daily's boots, so no new risk; not touched.
+  - Bench checkout provisioned: .private/smbios.json, tools/bin/ocvalidate, the AMD_Vanilla clone.
+  - Package hash-equal Dell ↔ bench; config fd27d725… equals the PR #26 head.
+- **Staged under the lock** (ownback/Ryzentosh-EFI#26, 733c800):
+  - live tree 763f63cb → 9512cfd0, equal to the EFI Lead's dry run; Kernel/Patch identical; ocvalidate E3 only.
+  - OC.prev = 763f63cb; backup in the bench's backups-local/efi/20261206-222344.
+- **Reboot:** ryzentosh-priv reboot at 21:23:57Z; ssh back at 21:25:11Z. bootargs end in `-rgpuidentify`, 0 panic reports. caffeinate holds the bench awake for 30 min.
+- **The GPU Lead is collecting P1–P6 (T-0012).**
+
+In flight: the rung 1B verdict, then rollback to d079c0c (exit: live 763f63cb) + reboot, then release the lock. Lock held on the bench clone (root-orchestrator, EFI#26).
+
 **23:4x USB stick in the bench [V]** ("BIOS", disk5s1). macOS auto-mounted it read-write; checked read-only (no `vermilion/` on it), then unmounted. A future fstab noauto for its UUID needs root (the next helper window). Helper v2: Fable's delta items fixed in 9901fe5 (newline names, verified put_back, whole-id match, Wi-Fi setting re-read, lock age); final check running. Waiting for the EFI Lead's "package ready" for rung 1B.
 
 **23:3x RUNG 1B BEING PACKAGED; helper v2 in review; dev Mac agents native.**
