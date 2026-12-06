@@ -3,6 +3,16 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:4xZ GPU Q4 CLOSED [V].**
+1. A saved aux KC can be copied back from inside the install. kernelmanagerd accepted 119bfd4b unchanged at the next boot: no rebuild, our kext gone. The only remnant is history noise ("Couldn't load bundle … from history").
+2. kernelmanagerd self-heals an aux KC with an unapproved kext: refuse, delete, rebuild from history (≈ +0.7 s of boot).
+3. The system KC (IONDRV) waits for aux activation, so the framebuffer is delayed when aux is slow (Decision 5).
+4. An aux install needs approval; 0x0A03 doesn't skip it; UI approval for an unsigned kext is open.
+
+- **Q7a:** via rung 1C (the next Identify code PR + one DeviceProperties entry, EFI candidate).
+- **Q7b:** parked; it needs an approved aux kext. That's an owner decision later (assisted approval attempt vs. Developer ID).
+- The bench went back to WIRELESS (read-only strings research). Every helper restart leaves a shutdown_stall report (a bench property).
+
 **21:4xZ Q4 correction: NOT approved [V].**
 - **At the 21:38:47Z boot** kernelmanagerd logged "Validate approval … RyzentoshGPU.kext in auxKC: not approved", "auxiliary kext collection did not load", then cleaned up and rebuilt the KC from history. The result, 14a249f0…, holds only the HighPoint kexts: same content as stock, not byte-equal to it.
 - **So the 22:33 click was not an approval that counts.** Whether an unsigned kext can be UI-approved is OPEN again. The earlier "approved by hand" entry is withdrawn.
