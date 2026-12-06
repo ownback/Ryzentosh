@@ -55,3 +55,9 @@ VideoToolbox decode/encode on VCN 4. T2 media service for real on VCN 4 (RB-0003
 
 ## M7: Ryzentosh-POST
 Installer/updater/rollback app for user-space components. Recovery and installer get a correct framebuffer from the EFI kexts alone (M1.4). Owner step before it starts: accept the `xcode` plugin's `xcrun agent` install.
+
+## Parked owner ideas (owner, 2026-12-06: "just remember it for now, small steps first")
+Not scheduled. Each needs its own research brief before any work.
+- **Metal 4 on our driver.** First question (RB-0010): does 25G241 gate Metal 4 to Apple silicon, or can an x86 Metal driver report a Metal 4 family? Only after M3a (Metal 3) works.
+- **macOS 27 support.** Follows Apple's release; Apple has said macOS 26 is the last Intel release, so macOS 27 on x86 would need booting an Apple-silicon-only OS on x86, which isn't possible natively. Re-check once macOS 27 ships.
+- **"Armintosh"** (owner's word; meaning to be confirmed with the owner). If it means running arm64 macOS on this machine: that isn't possible natively on an x86 CPU, only as full-system emulation, which is far too slow for daily use. Record the owner's intent before any research.
