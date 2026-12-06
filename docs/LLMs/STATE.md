@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:4xZ Q4 correction: NOT approved [V].**
+- **At the 21:38:47Z boot** kernelmanagerd logged "Validate approval … RyzentoshGPU.kext in auxKC: not approved", "auxiliary kext collection did not load", then cleaned up and rebuilt the KC from history. The result, 14a249f0…, holds only the HighPoint kexts: same content as stock, not byte-equal to it.
+- **So the 22:33 click was not an approval that counts.** Whether an unsigned kext can be UI-approved is OPEN again. The earlier "approved by hand" entry is withdrawn.
+- **Finding:** the system KC (with IONDRV) loads only after aux activation (6.1 s vs 5.4 s at rung 0b). The framebuffer opened at 4.7 s vs 3.1 s.
+- **Step 5:** restore-stock put 119bfd4b back (restricted flag kept; pre-restore state kept).
+- **Reboot 2:** boottime 21:41:33Z, no panic. The GPU Lead is running step 7: does kernelmanagerd accept the copied-back KC?
+
 **21:5xZ Q4 took a turn: the owner approved our kext at the bench.**
 - **What happened:** after rc 27 a "blocked" alert appeared on the auto-logged-in console. Someone at the bench (the owner) clicked through System Settings. The aux KC was rebuilt with com.ryzentosh.gpu (66f6c461), so **an unsigned kext CAN be approved through the normal UI** (one owner approval, as on a real Mac).
 - `kext remove` then asked for approval again (60 s timeout) → rc 250; the KC still has our kext.
