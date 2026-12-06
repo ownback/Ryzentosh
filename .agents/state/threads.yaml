@@ -2,16 +2,16 @@
 # Record any deviation from models.yaml (model, effort, compaction/context settings, runtime mode) in the entry's note, with the reason.
 # status: running | waiting-test | blocked | done | settled
 threads:
-  - id: mcp:launch:cb4ec455a9a2851f5025b06f53bdabb10fbc1a4586457d6357e004ef54e442e1
-    title: Ryzentosh Root Orchestrator (Dell)
+  - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
+    title: Ryzentosh Root Orchestrator
     role: root-orchestrator
     repo: ownback/Ryzentosh
     host: Dell (Linux); Mac-only steps over `ssh ryzentosh-mac`
     model: claude-opus-5-5
     effort: high
     status: running
-    started: 2026-12-05
-    note: "Took over from the Mac orchestrator thread (mcp:launch:a7693a13…, 2026-11-27 → 2026-12-05, stops after this report). Owns this file, the EFI lock, STATE/ROADMAP and the matrix."
+    started: 2026-11-27
+    note: "The original orchestrator thread, moved with T3 from the Mac to the Dell and resumed there 2026-12-06 (owner chose it; the interim Dell thread cb4ec455 is archived). Owns this file, the EFI lock, STATE/ROADMAP and the matrix."
 
   - id: ce3a7d54-2e84-4f22-bce4-cdc696faec3a
     title: Set-Up Agent Helper and Inter-Agent Comms
@@ -150,7 +150,7 @@ threads:
     model: claude-opus-5-5
     effort: high
     status: active
-    note: "Launched 2026-12-01 ~08:10. Supersedes the idle EFI #4 thread. Package due 15:30."
+    note: "Launched 2026-12-01 ~08:10. Supersedes the idle EFI #4 thread. 2026-12-06 19:40: test-install window (owner approved O1): updates RB-TEST-INSTALL (PR #22) for the permanent layout and builds the dev EFI candidate."
 
   - id: mcp:launch:6b2d56b21835f2ba1ea62c1fae069775dbe6070789b6090990c1a42a8c15d70c
     title: "GPU: bridge 0005 analysis and display-driver ADR (M1.0)"
