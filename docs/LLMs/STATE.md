@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:5xZ 1C-b package ready (EFI#28); soak stall recovered on its own; USB auto-mounted.**
+- **EFI#28** (draft, never merge): head 6cea74c; candidate sha_tree 7860c26a…, bench dry run staged 36b9bd07…, config 72b8f3ad = spec.
+  - The path was checked against the bench's IODeviceTree: GPP0@1,1 → SWUS 1002:1478 → SWDS 1002:1479 → VGA 1002:744C, single root UID 0.
+  - Fable "ready". Stage after the soak; rollback target 763f63cb.
+- **Soak:** the 22:49:30 stall (router unreachable) lasted about 3 min; at 22:52:45 the 2 MB download ran at 7.5 MB/s, so it recovered without a fix. The WIRELESS Lead analyses the capture.
+- **USB known-good EFI (/Volumes/BIOS, 09529A66) was mounted on the bench** despite fstab `rw,noauto`; presumably FSKit auto-mounts at login on 26 [I]. `ryzentosh-priv unmount usb` was refused by loginwindow (PID 202). Nothing writes there; unmount later. Open: a lasting fix (e.g. fstab `ro`, or a nobrowse/never-mount mechanism that works with FSKit).
+
 **22:5xZ Valid soak running and possibly hitting #4; helper v4 merged; 1C-b to EFI.**
 - **Soak soak-20261206T224447Z is valid:** the 22:47:24Z precondition passed (read-back static, private MAC, own lease .64). It samples until about 00:47Z, then `off`, then 10 min on the hardware MAC; it ends about 00:59Z.
   - **22:49:30 BAD sample**, and my read-only check at 22:50Z found: router 10.0.0.1 3/3 lost, 1.1.1.1 replying at 12–895 ms, a github.com DNS failure, Tailscale ssh fine.
