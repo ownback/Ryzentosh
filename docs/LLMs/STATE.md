@@ -3,6 +3,15 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:1xZ WIRELESS #4 cold-boot test started; GPU #54 merged.**
+- **Reboot:** announced to GPU, sent 22:11:54Z; boottime 22:12:46Z; ssh back 22:13:19Z.
+- **Before the reboot:** wifi-privmac static had been set at 22:08Z.
+- **`rotating` (22:01–22:07Z):** healthy, so both private modes work when set while Wi-Fi runs. The open hypothesis is a change during bring-up.
+- **Root read about 90 s after boot:** UserSetting static, EvaluationState/EvaluatedAt unset; en1 private on 10.0.0.64; the Dell reaches it. No fallback so far.
+- **Address note:** with the private address the bench gets its own DHCP lease (10.0.0.64; hardware address = .54). The `ryzentosh-dev` alias is pinned to .54 and fails with "No route to host" then. Use Tailscale 100.116.172.65 with the ryzentosh_mac key. Told WIRELESS to rule out "address moved" as part of the original #4 symptom.
+- **Next:** WIRELESS post-boot run (sampler, peer test, `off`), then a second root read, then the GPU bench build window for #55 at 0b2d987.
+- **Merged** Ryzentosh-GPU#54 (Q4 answered, Q7a/Q7b split; squash 2ba997c).
+
 **22:4xZ WIRELESS #4: macOS recorded the bug itself; helper v3.**
 - **CoreWiFi 25G241 (WIRELESS Lead, study-only):**
   - PrivateMACAddressModeUserSetting takes "off", "rotating" or "static".
