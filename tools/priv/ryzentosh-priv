@@ -17,8 +17,11 @@
 #   ryzentosh-priv kext install NAME TREEHASH   install a table kext from /Users/Shared/ryzentosh-kexts/stage
 #   ryzentosh-priv kext remove NAME        remove a table kext and rebuild the aux KC (idempotent)
 #   ryzentosh-priv kext restore-stock      put the saved stock aux KC state back (reboot separately)
-#   ryzentosh-priv wifi-privmac default|off   Private Wi-Fi address for the single known network:
-#                                          default = macOS default (user setting removed), off = hardware MAC
+#   ryzentosh-priv wifi-privmac off|static|rotating|default   Private Wi-Fi address for the single known network:
+#                                          off/static/rotating = System Settings Off/Fixed/Rotating (CoreWiFi strings),
+#                                          default = user setting removed. off/static/rotating also clear the stored
+#                                          evaluation (PrivateMACAddressEvaluationState/EvaluatedAt), so macOS doesn't
+#                                          keep a failed-evaluation fallback to the hardware address.
 #
 # TREEHASH = sha256 of the per-file list, computed in the bundle directory:
 #   find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1
@@ -255,7 +258,7 @@ wifi_cycle() {
 
 wifi_privmac() {
   mode="$1"
-  case "$mode" in default|off) ;; *) die 64 "wifi-privmac takes default or off";; esac
+  case "$mode" in off|static|rotating|default) ;; *) die 64 "wifi-privmac takes off, static, rotating or default";; esac
   [ -f "$KNOWN" ] || die 66 "no known-networks file"
   keys=$(plutil -convert xml1 -o - "$KNOWN" | sed -n 's/.*<key>\(wifi\.network\.ssid\.[^<]*\)<\/key>.*/\1/p')
   n=$(printf '%s\n' "$keys" | grep -c . || true)
@@ -273,14 +276,21 @@ wifi_privmac() {
   trap '' HUP INT TERM PIPE
   trap 'networksetup -setairportpower "$dev" on >/dev/null 2>&1 || true' EXIT
   /usr/libexec/PlistBuddy -c "Delete \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
-  if [ "$mode" = off ]; then /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string off" "$KNOWN"; fi
+  if [ "$mode" != default ]; then
+    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN"
+    for ek in PrivateMACAddressEvaluationState PrivateMACAddressEvaluatedAt; do
+      /usr/libexec/PlistBuddy -c "Delete \":$key:$ek\"" "$KNOWN" 2>/dev/null || true
+    done
+  fi
+  ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
   now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
-  log "wifi-privmac $mode dev=$dev setting=$now"
+  log "wifi-privmac $mode dev=$dev setting=$now evaluation=$ev"
   wifi_cycle
   if wifi_up; then
     now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
-    log "wifi-privmac $mode connected; setting after rejoin=$now"
-    echo "wifi-privmac $mode on $dev; setting after rejoin: $now; backup $bak"; return 0
+    ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+    log "wifi-privmac $mode connected; setting after rejoin=$now evaluation=$ev"
+    echo "wifi-privmac $mode on $dev; setting after rejoin: $now; evaluation state: $ev; backup $bak"; return 0
   fi
   log "wifi-privmac $mode: no connection after 60 s, restoring backup"
   cp -p "$bak" "$KNOWN"; wifi_cycle
@@ -321,11 +331,11 @@ case "$cmd" in
       install)       [ $# -eq 4 ] || { echo "usage: kext install NAME TREEHASH" >&2; exit 64; }; kext_install "$3" "$4" ;;
       remove)        [ $# -eq 3 ] || { echo "usage: kext remove NAME" >&2; exit 64; }; kext_remove "$3" ;;
       restore-stock) [ $# -eq 2 ] || exit 64; kext_restore_stock ;;
-      *) sed -n '2,24p' "$0"; exit 64 ;;
+      *) sed -n '2,27p' "$0"; exit 64 ;;
     esac ;;
   wifi-privmac)
-    [ $# -eq 2 ] || { echo "usage: wifi-privmac default|off" >&2; exit 64; }
+    [ $# -eq 2 ] || { echo "usage: wifi-privmac off|static|rotating|default" >&2; exit 64; }
     wifi_privmac "$arg" ;;
   *)
-    sed -n '2,24p' "$0"; exit 64 ;;
+    sed -n '2,27p' "$0"; exit 64 ;;
 esac
