@@ -3,6 +3,15 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:0x WI-FI FIXED ON THE DEV INSTALL; SSH IN; T3 NIGHTLY INSTALLED.**
+- **Root cause [V]:** MtkWirelessWifi 1.1.3 doesn't handle macOS "Private Wi-Fi address" (randomized MAC). With it on: about 13–47 KB/s, 10–40% loss, inbound ARP broken. With `PrivateMACAddressModeUserSetting = off` for the home SSID (in /Library/Preferences/com.apple.wifi.known-networks.plist on the dev install): 11.1 MB/s, 0% loss, direct LAN from the Dell works. This was a system setting change, not a driver change. The daily (10.0.0.61) shows the same inbound ARP failure, so it probably also uses a private address; not changed there (owner's iCloud install). Filed as a control-plane issue for the WIRELESS Lead.
+- **Remote access [V]:** the dev install is at 10.0.0.54 (it got a new lease after the MAC change). Dell `~/.ssh/config` host `ryzentosh-dev`, user ryzentosh, key login (the Dell key is in authorized_keys). The host key was first recorded for .64, so use `-o HostKeyAlias=10.0.0.64` until known_hosts is fixed. When ARP fails, a workaround is `nmcli device modify wlp2s0 +ipv4.routes "IP/32 10.0.0.1"` (route through the router, no sudo), and `avahi-browse -rpt _ssh._tcp` finds the Mac.
+- **T3 Code Nightly 0.1.15-nightly.20261206.5825 [V]:** DMG sha256 matched GitHub; installed to /Applications, `codesign --verify --deep --strict` OK, spctl "Notarized Developer ID", running on the console session. **The owner links the environments (Ryzentosh ↔ Dell).**
+- **Secrets:** the dev password file was shredded after use.
+- **Xcode:** removed from the daily earlier; install it on the dev install for driver builds.
+
+In flight: environment linking (owner). Next: O7 over SSH (fstab noauto for the daily volumes, delete the scratch volume, efi-state.yaml), then joint driver work on the dev install. EFI lock state on the Mac: held for PR #25 (verify). Blockers: none.
+
 **21:2x DEV MACOS ON THE DESKTOP; parked at the owner's request.**
 - **Result:** the dev install "Ryzentosh" (container 1D582BDF…) finished and reached the desktop via the dev EFI (autostart). Picture without acceleration (rung 0b). Local account "ryzentosh", no Apple ID.
 - **Wi-Fi problem in the dev install:** connected, but the web is very slow (owner).
