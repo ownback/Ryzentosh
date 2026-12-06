@@ -3,6 +3,18 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:2xZ GPU RUNG 1B PASSED (P1–P6); rolled back; auto-login on.**
+- **GPU Lead verdict (evidence in logs-local/rung1b/boot-20261206-212449Z on the GPU side):** all six checks passed.
+  - P2: our object is matched at boot before `.Display_boot`.
+  - P4: answers Ryzentosh-GPU#39. The console base is 0xC80000001 even without Vermilion, so bit 0 comes from the booter/kernel. The mask stays as planned.
+  - P5: VFCT and the four display paths equal RB-0008.
+  - **Finding:** no `os_log` line from an OpenCore-injected kext arrives, even on a clean system. The ioreg dictionary stays the evidence; IOLog is to be decided in the next code PR.
+- **Rollback [V]:** efi-stage --rollback --apply; live tree 763f63cb (d079c0c), OC.bad = 9512cfd0 (1B). Reboot 21:26:57Z, back after 50 s, bootargs without -rgpuidentify. EFI lock released.
+- **Auto-login (owner request) [V]:** FileVault off; autoLoginUser ryzentosh + /etc/kcpassword (root 600). After the reboot the console session, Finder and T3 came up without input.
+- **Ryzentosh-EFI#26** stays a draft test-only record (never merge).
+
+In flight: GPU docs PR (T-0012 etc.) with Fable; then the Q4 aux-KC restore test through ryzentosh-priv v2. WIRELESS step 2 (privmac live) can run now with `ryzentosh-priv wifi-privmac` + `dmesg`. Lock free. Blockers: none.
+
 **00:2x local (21:2xZ) GPU RUNG 1B BOOTED on the bench.**
 - **Passwords:** the owner gave the Ryzentosh/Dell/omarchy passwords and told me to store them; they're in ~/.config/ryzentosh on the Dell (700/600, outside the repos), sudo stdin only. This replaces the request_secret-each-time rule.
 - **Helper v2:**
