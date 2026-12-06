@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**20:5x INSTALL RUNNING; RUNG 0b PICTURE CONFIRMED (owner).**
+- **Installer phase:** after the GUI pick of "Ryzentosh" (the volume was renamed from Ryzentosh-Test at the owner's request), preparing finished at 20:50 and the Mac restarted at 20:51. The dev EFI auto-started "macOS Installer". **The owner sees a picture without acceleration in the installer**, so IONDRV/GOP gives a framebuffer with no Vermilion stack: ADR-0001 rung 0b holds [V, owner observation; the boot report comes later].
+- **Space freed on the daily for the GUI installer's boot-volume staging (needs about 20.3 GB; the owner said "get rid of Xcode, anything"):** Go build cache 1.3 GB, Xcode Preview simulators 1.6 GB, the Mac's clones of repositories/linux-amdgpu and mesa (identical copies on the Dell), an old dry-run tree, and /Applications/Xcode.app 4.4 GB. xcode-select now points to the CommandLineTools. The staging (~19 GB) is on the daily and is purged at the next daily boot.
+- **Black screen at idle** on the daily (C′, Vermilion) at 20:1x; recovered with a restart via F8 → USB.
+- **RB updated** on PR #22 (83cf6ed).
+
+In flight: the installer phases, then Setup Assistant (local account, no Apple ID). Next (O7): boot report from the new install, fstab noauto for the daily volumes, remove the scratch volume, efi-state + lock, Linux check via F8. Lock held. Blockers: none.
+
 **20:1x DEV EFI STAGED; installer GUI open for the owner's disk pick.**
 - **Installer package verified [V]:** Apple signature; the catalog Digest is the SHA-1 of the xar TOC (matches); all 1753 chunklist chunks match.
 - **Hiding files [V]:** both `.contentVisibility` files (`RZTEST:Disabled`, 15 B, xxd-checked) written to the daily Preboot (folder 0CE349F0…: the file at the folder root and in System/Library/CoreServices).
