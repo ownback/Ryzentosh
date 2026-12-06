@@ -79,7 +79,7 @@ klock() {
     rm -rf "$KLOCK"; mkdir "$KLOCK" || die 75 "cannot take the kext lock"
   fi
   echo $$ > "$KLOCK/pid"
-  trap 'rm -rf "$KLOCK"' EXIT
+  trap 'rm -rf "$KLOCK"; if [ -n "${CLEANUP:-}" ]; then rm -rf "$CLEANUP"; fi' EXIT
 }
 
 kext_status() {
@@ -94,16 +94,26 @@ kext_status() {
   for d in "$LIBEXT" "$STAGED" "$KEM"; do echo "--- $d"; ls -l "$d" 2>&1 || true; done
 }
 
-# save_state DIR: copy the aux KC (or an absent marker), KernelExtensionManagement, StagedExtensions and the table
-# bundles into DIR, with a manifest.
+# copy_or_die SRC DST: ditto that fails on a non-zero exit AND on any stderr output (ditto can print
+# "Operation not permitted" for SIP-restricted items and still exit 0).
+copy_or_die() {
+  err=$(ditto "$1" "$2" 2>&1 >/dev/null) || die 70 "copy failed: $1"
+  [ -z "$err" ] || die 70 "copy reported errors: $1"
+}
+
+# save_state DIR: copy the aux KC (or an absent marker) and the table bundles into DIR, with a manifest.
+# KernelExtensionManagement and StagedExtensions belong to kernelmanagerd and carry SIP's restricted flag and the
+# com.apple.rootless xattr, which root can't recreate on a copy: they are recorded (listing + hashes), never copied.
 save_state() {
   d="$1"
-  if [ -f "$AUXKC" ]; then ditto "$AUXKC" "$d/AuxiliaryKernelExtensions.kc"; else : > "$d/auxkc-absent"; fi
-  if [ -d "$KEM" ]; then ditto "$KEM" "$d/KernelExtensionManagement"; fi
-  if [ -d "$STAGED" ]; then ditto "$STAGED" "$d/StagedExtensions"; fi
-  for n in $KEXT_TABLE; do if [ -e "$LIBEXT/$n" ]; then mkdir -p "$d/Extensions"; ditto "$LIBEXT/$n" "$d/Extensions/$n"; fi; done
+  if [ -f "$AUXKC" ]; then copy_or_die "$AUXKC" "$d/AuxiliaryKernelExtensions.kc"; else : > "$d/auxkc-absent"; fi
+  for n in $KEXT_TABLE; do if [ -e "$LIBEXT/$n" ]; then mkdir -p "$d/Extensions"; copy_or_die "$LIBEXT/$n" "$d/Extensions/$n"; fi; done
   { echo "saved: $(date -u +%FT%TZ)"; echo "build: $(sw_vers -buildVersion)"; echo "auxkc_sha256: $(sha "$AUXKC")"
     echo "kextpolicy_sha256: $(sha "$KPOLICY")"; echo "--- $LIBEXT"; ls -l "$LIBEXT"
+    for x in "$KEM" "$STAGED"; do
+      echo "--- recorded, not copied: $x"; ls -laO@R "$x" 2>&1 || true
+      if [ -d "$x" ]; then find "$x" -type f -exec shasum -a 256 {} + 2>&1 || true; fi
+    done
     echo "--- sha256"; (cd "$d" && find . -type f ! -name MANIFEST -exec shasum -a 256 {} +); } > "$d/MANIFEST"
 }
 
@@ -112,8 +122,10 @@ kext_save_stock() {
   [ ! -e "$KSTOCK" ] || die 73 "stock state already saved"
   for n in $KEXT_TABLE; do [ ! -e "$LIBEXT/$n" ] || die 73 "a table kext is installed; stock must be saved before any install"; done
   tmp=$(mktemp -d "$KROOT/saved/.stock.XXXXXX")
+  CLEANUP="$tmp"          # removed by the EXIT trap if anything below fails
   save_state "$tmp"
   mv "$tmp" "$KSTOCK"
+  CLEANUP=""
   log "kext save-stock auxkc=$(sha "$AUXKC") build=$(sw_vers -buildVersion)"
   sed -n '1,4p' "$KSTOCK/MANIFEST"
 }
@@ -192,16 +204,6 @@ kext_remove() {
   return "$rc"
 }
 
-# put_back SRC DST: replace DST with a copy of SRC via a temp name next to it, then rename.
-put_back() {
-  rm -rf "$2.rz-new" "$2.rz-old"
-  ditto "$1" "$2.rz-new"
-  if [ -e "$2" ]; then mv "$2" "$2.rz-old"; fi
-  mv "$2.rz-new" "$2"
-  [ ! -e "$2/$(basename "$2").rz-new" ] || die 70 "restore target was recreated during the restore; check $2"
-  rm -rf "$2.rz-old"
-}
-
 kext_restore_stock() {
   klock
   [ -f "$KSTOCK/MANIFEST" ] || die 66 "no saved stock state"
@@ -216,13 +218,18 @@ kext_restore_stock() {
   save_state "$pre"
   before=$(sha "$AUXKC")
   for n in $KEXT_TABLE; do if [ -e "$LIBEXT/$n" ]; then rm -rf "${LIBEXT:?}/$n"; fi; done
-  kmutil clear-staging </dev/null || true
-  if [ -d "$KSTOCK/KernelExtensionManagement" ]; then put_back "$KSTOCK/KernelExtensionManagement" "$KEM"; fi
-  if [ -d "$KSTOCK/StagedExtensions" ]; then put_back "$KSTOCK/StagedExtensions" "$STAGED"; fi
+  # No `kmutil clear-staging`: StagedExtensions is kernelmanagerd's and is never put back; its listing is in the
+  # manifest and in the pre-restore record for comparison.
+  # KernelExtensionManagement / StagedExtensions are never put back (kernelmanagerd's, SIP-restricted); a stock
+  # folder from an older helper may contain partial copies of them, which are ignored.
   if [ -f "$KSTOCK/auxkc-absent" ]; then
     rm -f "$AUXKC"
   else
-    put_back "$KSTOCK/AuxiliaryKernelExtensions.kc" "$AUXKC"
+    # Copy next to the target and verify, then overwrite the existing file in place so its inode and flags stay.
+    rm -f "$AUXKC.rz-new"; copy_or_die "$KSTOCK/AuxiliaryKernelExtensions.kc" "$AUXKC.rz-new"
+    [ "$(sha "$AUXKC.rz-new")" = "$want_kc" ] || { rm -f "$AUXKC.rz-new"; die 70 "copied aux KC does not match the manifest"; }
+    if [ -f "$AUXKC" ]; then cat "$AUXKC.rz-new" > "$AUXKC"; else mv "$AUXKC.rz-new" "$AUXKC"; fi
+    rm -f "$AUXKC.rz-new"
     [ "$(sha "$AUXKC")" = "$want_kc" ] || die 70 "aux KC hash after restore does not match the manifest (previous state in $pre)"
   fi
   log "kext restore-stock auxkc_before=$before auxkc_after=$(sha "$AUXKC") prerestore=$pre"
