@@ -88,7 +88,7 @@ kext_status() {
   echo "kextpolicy_sha256: $(sha "$KPOLICY")"
   echo "stock_saved: $([ -d "$KSTOCK" ] && echo yes || echo no)"
   echo "--- aux KC fileset entries"
-  if [ -f "$AUXKC" ]; then kmutil inspect --aux-collection "$AUXKC" --show-fileset-entries 2>&1 || echo "(kmutil inspect failed)"; fi
+  if [ -f "$AUXKC" ]; then kmutil inspect -A "$AUXKC" --show-fileset-entries 2>&1 || echo "(kmutil inspect failed)"; fi
   echo "--- loaded from aux"
   kmutil showloaded --collection aux --list-only 2>&1 || echo "(kmutil showloaded failed)"
   for d in "$LIBEXT" "$STAGED" "$KEM"; do echo "--- $d"; ls -l "$d" 2>&1 || true; done
@@ -126,16 +126,22 @@ check_layout() {
   [ -z "$(find "$b" -name '*[!A-Za-z0-9_.-]*')" ] || return 1
   [ -z "$(find "$b" -type f -links +1)" ] || return 1
   [ -z "$(find "$b" \( -perm -4000 -o -perm -2000 \))" ] || return 1
-  bad=$(cd "$b" && find . | while read -r p; do
+  bad=$(layout_violations "$b" "$exe")
+  [ -z "$bad" ]
+}
+
+# Prints every path in bundle $1 outside the allowed layout. A separate function, because bash 3.2 (macOS /bin/sh)
+# cannot parse a case statement inside $(...).
+layout_violations() {
+  (cd "$1" && find . | while read -r p; do
     case "$p" in
-      .|./Contents|./Contents/Info.plist|./Contents/MacOS|"./Contents/MacOS/$exe") ;;
+      .|./Contents|./Contents/Info.plist|./Contents/MacOS|"./Contents/MacOS/$2") ;;
       ./Contents/_CodeSignature|./Contents/_CodeSignature/CodeResources) ;;
       ./Contents/Resources|./Contents/Resources/*)
         case "$p" in *[!A-Za-z0-9_./-]*|*/../*|*/..) echo "$p";; esac ;;
       *) echo "$p" ;;
     esac
   done)
-  [ -z "$bad" ]
 }
 
 kext_install() {
@@ -179,7 +185,7 @@ kext_remove() {
   if [ -e "$LIBEXT/$name" ]; then rm -rf "${LIBEXT:?}/$name"; fi
   rc=0; kmutil rebuild </dev/null || rc=$?
   still=no
-  if [ -f "$AUXKC" ] && kmutil inspect --aux-collection "$AUXKC" --show-fileset-entries 2>/dev/null \
+  if [ -f "$AUXKC" ] && kmutil inspect -A "$AUXKC" --show-fileset-entries 2>/dev/null \
        | grep -Eq "(^|[^A-Za-z0-9_.-])$(printf %s "$id" | sed 's/\./\\./g')([^A-Za-z0-9_.-]|\$)"; then still=yes; fi
   log "kext remove $name kmutil_rebuild_rc=$rc auxkc_before=$before auxkc_after=$(sha "$AUXKC") still_in_auxkc=$still"
   echo "removed $LIBEXT/$name (kmutil rebuild rc=$rc); $id still in aux KC: $still (rerun is safe)"
