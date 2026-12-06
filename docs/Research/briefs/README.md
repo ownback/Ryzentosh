@@ -21,5 +21,5 @@ Each brief states: the ADR question it answers, what is known, the questions, th
 | [RB-0005a](RB-0005a-multi-gpu-presentation.md): Multi-GPU presentation and GPU selection on 25G241 | 0005 | [iGPU#1](https://github.com/ownback/Ryzentosh-iGPU/issues/1) | queued (after M1) | none (RE only) |
 | [RB-0005b](RB-0005b-board-display-outputs.md): B650E-I display outputs vs 1440p@240 | 0005 | [iGPU#2](https://github.com/ownback/Ryzentosh-iGPU/issues/2) | queued (after M1) | none |
 | [RB-0005c](RB-0005c-pcie-frame-copy-cost.md): Cost of dGPU render + iGPU scanout over PCIe | 0005 | [iGPU#3](https://github.com/ownback/Ryzentosh-iGPU/issues/3) | analysis any time; measurement needs the iGPU enabled | bridge 0001 (lspci) |
-| [RB-0010](RB-0010-gpu-api-matrix.md): Cross-platform graphics/compute/media API matrix, dGPU + iGPU (owner request) | none (scope for M2–M4, M6) | ownback/Ryzentosh PR | **running** (desk research + probe scripts; on-device runs batched with owner boots) | none |
+| [RB-0010](RB-0010-gpu-api-matrix.md): Cross-platform graphics/compute/media API matrix, dGPU + iGPU (owner request) | none (scope for M2–M4, M6) | ownback/Ryzentosh PR (`docs/Hardware/GPU_API_MATRIX.md`, `tools/probes/`) | **desk research done**, Fable-reviewed; on-device cells (Vermilion column, Linux [U] cells) pending the batched probe runs | none |
 

@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:5xZ RB-0010 worker (GPU API matrix, branch `research/gpu-api-matrix`, claude-opus-5-5/high): draft done, RE + Fable review in flight.**
+- Written: `docs/Hardware/GPU_API_MATRIX.md` (Metal RE sections still placeholders `RE_*`), `tools/probes/{linux-gpu-probe.sh,macos-gpu-probe.sh,macos-gpu-probe.m,web-gpu-report.html}`, brief README row.
+- Bench (read-only, user level): probe compiled + dry-run in `~/tmp-rb0010-probe` (prebuilt binary kept there for the daily). Findings: MTL4 classes present on x86, OpenCL 1.2, no AV1 encoder in x86 VideoToolbox. RE draft: `MTL4CommandQueue` gated on isAGX && Apple7.
+- Key finding for M3d: the WebKit GPU process can't map `/Library/GPUBundles`, so Safari WebGL/WebGPU won't use our Metal bundle (needs a decision).
+- Next: fold in the RE result, Fable (claude-fable-5-2) review of ≥30 cells + probes, fix, open the PR. No blockers.
+
 **22:3xZ GPU #55 built on the bench; WIRELESS soak running.**
 - **GPU #55 at 0b2d987 (bench, Tailscale, niced):**
   - OpenCorePkg 1.0.8 (6fe4d15c) read-only clone.
