@@ -3,7 +3,21 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
-**23:3xZ RB-0010 started; GPU 1C-a to EFI; privacy fix; soak restarted.**
+**22:4xZ GPU RUNG 1C-a PASSED [V]; soak invalid, restarting; helper v4 PR.**
+- **WIRELESS soak-20261206T223344Z invalid:** the helper reported `setting after rejoin: off` with rc=0. The bench ran on the hardware address (.54), and the "STALL" was the rejoin gap. Cause [I]: the Wi-Fi daemon wrote its in-memory "off" back over the edit, 5 s after the old run's restore. Stopped at 22:40:02Z.
+- **Helper v4, ownback/Ryzentosh#9:** read-back check; on a mismatch, one rewrite plus rejoin, else restore the backup and exit 71. `/bin/sh -n` passes on the bench. A Fable review is running; install after merge with the stored password.
+- **1C-a (EFI#27 a20f864):**
+  - Staged under the lock at 22:40Z; live sha_tree 53fa84fc = dry run.
+  - Reboot: boottime 22:41:09Z.
+  - **GPU Lead: P1–P8 pass.** One plain RyzentoshGPUIdentify, no gated object, no `rgpu-gate`. Base 0xC80000000 / BaseFlags 1 (#39 fixed on hardware). VFCT paths = RB-0008. No panic.
+  - Kernel log lines are not observable on this bench: dmesg has wrapped by 40 s after boot, and the unified log has 0 lines. Accepted as "not judged".
+- **Rollback:** to 763f63cb at about 22:42Z; boottime 22:43:47Z; lock released.
+- **Next:**
+  - The WIRELESS soak (with precondition and 120 s spacing) now runs for about 2 h 10 min.
+  - In parallel: the 1C-b spec (GPU Lead), then the EFI candidate PR, then Fable.
+  - The 1C-b boot comes after the soak.
+
+**22:3xZ RB-0010 started; GPU 1C-a to EFI; privacy fix; soak restarted.** (heading time corrected: this was 22:3xZ, not 23:3xZ)
 - **Owner request: full cross-platform GPU API matrix** (graphics, web, compute, RT, media, display, translation layers; dGPU + iGPU; Windows/Linux/macOS incl. the Vermilion daily). Brief RB-0010 (6992337).
   - Worker: delegated child (Opus high, worktree), [RB-0010 thread](t3-thread://v2/8204b8ea-2182-4690-afb2-c8d47f839bc2/thread:delegated-task:command%3Amcp%3Ac0761777-09db-4a8a-bcff-13b9beeed60e%3Adelegate-task%3A276a12c3-f6c2-4246-9dde-2c62bdd4108b).
   - Output: `docs/Hardware/GPU_API_MATRIX.md` plus `tools/probes/`, PR plus Fable.
