@@ -13,7 +13,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - **Privacy [V]:**
   - 25 control-plane commits on main (12-05 19:14 to 12-06 23:22) and today's branch commits from the Dell (GPU #52–#55, #19, …) carry the owner's personal git name and email.
   - **Fixed forward:** `user.name=ownback`, `user.email=<id>+ownback@users.noreply.github.com` set locally in every Ryzentosh repo on the Dell.
-  - A history rewrite or force-push is the owner's decision (asked).
+  - **Owner decision: fix forward only**, no history rewrite. Optional owner step: GitHub "Block command line pushes that expose my email".
 - **WIRELESS soak restarted** 22:34Z, ends about 00:45Z. The first trigger was wrong: about 200 Ierr/min is 1.1.3's normal background on this AP (the hardware MAC is the same), so the stall marker is now dl < 200 KB/s or ≥ 2/5 router pings lost. The run adds 10 min on the hardware MAC at the end. **1C-a staging after about 00:45Z.**
 
 **22:3xZ GPU #55 built on the bench; WIRELESS soak running.**
