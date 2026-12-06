@@ -1,8 +1,9 @@
 #!/bin/sh
 # Install the root helper + a sudoers rule that allows exactly that one script without a password.
 # Run as: sudo tools/priv/install.sh <login> <expected-sha256-of-ryzentosh-priv>     (owner-approved 2026-11-27)
-# The expected hash comes from the reviewed commit (`shasum -a 256 tools/priv/ryzentosh-priv` at the merged head),
-# so a modified working tree is refused instead of installed.
+# The expected hash comes from the reviewed commit (`shasum -a 256 tools/priv/ryzentosh-priv` at the merged head).
+# It covers the helper only: this script itself runs as root, so run both from a clean checkout of the merged head
+# (not from an agent-writable working tree).
 # Remove with: sudo rm /usr/local/libexec/ryzentosh-priv /etc/sudoers.d/ryzentosh
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
