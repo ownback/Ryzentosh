@@ -49,7 +49,7 @@ KNOWN=/Library/Preferences/com.apple.wifi.known-networks.plist
 
 log() { printf '%s uid=%s %s\n' "$(date -u +%FT%TZ)" "${SUDO_UID:-?}" "$*" >> "$LOG"; }
 # die CODE MESSAGE: messages are fixed strings or validated values only (no raw arguments in the log).
-die() { echo "ryzentosh-priv: $2" >&2; log "refused: $2"; exit "$1"; }
+die() { log "refused: $2"; echo "ryzentosh-priv: $2" >&2 || true; exit "$1"; }
 sha() { if [ -f "$1" ]; then shasum -a 256 "$1" | cut -d' ' -f1; else echo absent; fi; }
 treehash() { (cd "$1" && find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1); }
 is_hex64() { case "$1" in *[!0-9a-f]*|'') return 1;; esac; [ ${#1} -eq 64 ]; }
@@ -261,11 +261,21 @@ wifi_cycle() {
 privmac_write() {  # uses $key and $mode from wifi_privmac
   /usr/libexec/PlistBuddy -c "Delete \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
   if [ "$mode" != default ]; then
-    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN"
+    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN" || return 1
     for ek in PrivateMACAddressEvaluationState PrivateMACAddressEvaluatedAt; do
       /usr/libexec/PlistBuddy -c "Delete \":$key:$ek\"" "$KNOWN" 2>/dev/null || true
     done
   fi
+}
+
+privmac_read() {  # prints the setting mapped to a fixed vocabulary (file content never reaches messages raw)
+  r=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+  case "$r" in off|static|rotating|"(unset)") echo "$r" ;; *) echo "(other)" ;; esac
+}
+
+privmac_restore() {  # put the backup back and rejoin; returns wifi_up's status
+  cmp -s "$bak" "$KNOWN" || { cp -p "$bak" "$KNOWN"; wifi_cycle; }
+  wifi_up
 }
 
 wifi_privmac() {
@@ -288,39 +298,45 @@ wifi_privmac() {
   # From here on Wi-Fi must end up powered on whatever happens: it is the only remote access.
   trap '' HUP INT TERM PIPE
   trap 'networksetup -setairportpower "$dev" on >/dev/null 2>&1 || true' EXIT
-  privmac_write
+  privmac_write || { privmac_restore || true; die 71 "could not write the setting; backup restored"; }
   ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
-  now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+  now=$(privmac_read)
   log "wifi-privmac $mode dev=$dev setting=$now evaluation=$ev"
   wifi_cycle
   if wifi_up; then
-    now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+    now=$(privmac_read)
     ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
     if [ "$now" != "$want" ]; then
       # The Wi-Fi daemon can write its in-memory setting back over our edit (seen 2026-12-06 when two calls
-      # came 5 s apart). Write once more, rejoin, and check again; never report success on a mismatch.
+      # came 5 s apart). Wait for the daemon to settle, write once more, rejoin, and check again; never report
+      # success on a mismatch. Worst case for callers: three Wi-Fi cycles, about 4 minutes without Wi-Fi.
       log "wifi-privmac $mode: setting after rejoin=$now, expected $want; writing again"
-      sleep 10; privmac_write; wifi_cycle
+      sleep 30
+      privmac_write || { privmac_restore || true; die 71 "could not write the setting on retry; backup restored"; }
+      wifi_cycle
       if wifi_up; then
-        now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+        now=$(privmac_read)
         ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
       else
         now="(no connection)"
       fi
+      if [ "$now" = "(no connection)" ]; then
+        log "wifi-privmac $mode: no connection after the retry, restoring backup"
+        privmac_restore || die 70 "no connection with the new setting nor after restoring the backup ($bak)"
+        die 70 "no connection with the new setting; backup restored, now $(privmac_read)"
+      fi
       if [ "$now" != "$want" ]; then
         log "wifi-privmac $mode: still $now after retry, restoring backup"
-        cp -p "$bak" "$KNOWN"; wifi_cycle
-        wifi_up || die 70 "setting did not stick ($now) and no connection after restoring the backup ($bak)"
-        die 71 "setting did not stick: after rejoin it is $now, expected $want; previous setting restored"
+        privmac_restore || die 70 "setting did not stick ($now) and no connection after restoring the backup ($bak)"
+        die 71 "setting did not stick: after rejoin it is $now, expected $want; backup restored, now $(privmac_read)"
       fi
     fi
     log "wifi-privmac $mode connected; setting after rejoin=$now evaluation=$ev"
     echo "wifi-privmac $mode on $dev; setting after rejoin: $now; evaluation state: $ev; backup $bak"; return 0
   fi
   log "wifi-privmac $mode: no connection after 60 s, restoring backup"
-  cp -p "$bak" "$KNOWN"; wifi_cycle
-  if wifi_up; then die 70 "no connection with the new setting; previous setting restored"; fi
-  die 70 "no connection with the new setting nor after restoring it (backup $bak)"
+  privmac_restore || die 70 "no connection with the new setting nor after restoring it (backup $bak)"
+  die 70 "no connection with the new setting; backup restored, now $(privmac_read)"
 }
 
 cmd="${1:-}"; arg="${2:-}"
@@ -356,11 +372,11 @@ case "$cmd" in
       install)       [ $# -eq 4 ] || { echo "usage: kext install NAME TREEHASH" >&2; exit 64; }; kext_install "$3" "$4" ;;
       remove)        [ $# -eq 3 ] || { echo "usage: kext remove NAME" >&2; exit 64; }; kext_remove "$3" ;;
       restore-stock) [ $# -eq 2 ] || exit 64; kext_restore_stock ;;
-      *) sed -n '2,27p' "$0"; exit 64 ;;
+      *) sed -n '2,29p' "$0"; exit 64 ;;
     esac ;;
   wifi-privmac)
     [ $# -eq 2 ] || { echo "usage: wifi-privmac off|static|rotating|default" >&2; exit 64; }
     wifi_privmac "$arg" ;;
   *)
-    sed -n '2,27p' "$0"; exit 64 ;;
+    sed -n '2,29p' "$0"; exit 64 ;;
 esac
