@@ -3,6 +3,17 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:3xZ GPU #55 built on the bench; WIRELESS soak running.**
+- **GPU #55 at 0b2d987 (bench, Tailscale, niced):**
+  - OpenCorePkg 1.0.8 (6fe4d15c) read-only clone.
+  - make test 122/0/9 skipped; kextcheck, analyze, kext ok; symbols 309/309 exported.
+  - **kclink: TestKextInject "Success", 309/309 resolved.**
+  - 1C-a binary eca46be8…, Info.plist ef66e9fb…
+  - Fable is checking 0b2d987, then the GPU Lead sends the 1C-a spec, then the EFI Lead does the candidate PR.
+  - **1C-a staging and reboot only after the WIRELESS soak (about 00:25Z).**
+- **WIRELESS #4 soak:** 22:24Z–about 00:25Z on `static`, detached, ends with `off`. Root read of EvaluationState at the end (Orchestrator).
+- **Owner Q&A:** the API targets are Metal 3 (the ceiling on x86; Metal 4 is Apple-silicon only [I], to verify from 25G241), OpenGL 4.1, OpenCL 1.2, Vulkan via the RADV ICD, and VideoToolbox. The user-space bundles go to /Library/GPUBundles via Ryzentosh-POST, so POST is required.
+
 **22:2xZ WIRELESS #4 not reproducible; new hypothesis: RX stall, not the private address [I].**
 - **Cold boot with `static` (22:13–22:17Z):** healthy. Private address at all 36 samples, peer 20/20, LAN ssh, Tailscale direct, 105/50 Mbps, EvaluationState unset (root read). The bench is back on `off`.
 - **All four runs on 1.1.3 are healthy [V]:** default, static while running, rotating while running, static + cold boot.
