@@ -21,7 +21,9 @@
 #                                          off/static/rotating = System Settings Off/Fixed/Rotating (CoreWiFi strings),
 #                                          default = user setting removed. off/static/rotating also clear the stored
 #                                          evaluation (PrivateMACAddressEvaluationState/EvaluatedAt), so macOS doesn't
-#                                          keep a failed-evaluation fallback to the hardware address.
+#                                          keep a failed-evaluation fallback to the hardware address. The setting is
+#                                          read back after the rejoin; on a mismatch it writes once more, and if it
+#                                          still does not stick it restores the backup and exits 71.
 #
 # TREEHASH = sha256 of the per-file list, computed in the bundle directory:
 #   find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1
@@ -256,9 +258,20 @@ wifi_cycle() {
   networksetup -setairportpower "$dev" on || true
 }
 
+privmac_write() {  # uses $key and $mode from wifi_privmac
+  /usr/libexec/PlistBuddy -c "Delete \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
+  if [ "$mode" != default ]; then
+    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN"
+    for ek in PrivateMACAddressEvaluationState PrivateMACAddressEvaluatedAt; do
+      /usr/libexec/PlistBuddy -c "Delete \":$key:$ek\"" "$KNOWN" 2>/dev/null || true
+    done
+  fi
+}
+
 wifi_privmac() {
   mode="$1"
   case "$mode" in off|static|rotating|default) ;; *) die 64 "wifi-privmac takes off, static, rotating or default";; esac
+  want="$mode"; [ "$mode" = default ] && want="(unset)"
   [ -f "$KNOWN" ] || die 66 "no known-networks file"
   keys=$(plutil -convert xml1 -o - "$KNOWN" | sed -n 's/.*<key>\(wifi\.network\.ssid\.[^<]*\)<\/key>.*/\1/p')
   n=$(printf '%s\n' "$keys" | grep -c . || true)
@@ -275,13 +288,7 @@ wifi_privmac() {
   # From here on Wi-Fi must end up powered on whatever happens: it is the only remote access.
   trap '' HUP INT TERM PIPE
   trap 'networksetup -setairportpower "$dev" on >/dev/null 2>&1 || true' EXIT
-  /usr/libexec/PlistBuddy -c "Delete \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
-  if [ "$mode" != default ]; then
-    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN"
-    for ek in PrivateMACAddressEvaluationState PrivateMACAddressEvaluatedAt; do
-      /usr/libexec/PlistBuddy -c "Delete \":$key:$ek\"" "$KNOWN" 2>/dev/null || true
-    done
-  fi
+  privmac_write
   ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
   now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
   log "wifi-privmac $mode dev=$dev setting=$now evaluation=$ev"
@@ -289,6 +296,24 @@ wifi_privmac() {
   if wifi_up; then
     now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
     ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+    if [ "$now" != "$want" ]; then
+      # The Wi-Fi daemon can write its in-memory setting back over our edit (seen 2026-12-06 when two calls
+      # came 5 s apart). Write once more, rejoin, and check again; never report success on a mismatch.
+      log "wifi-privmac $mode: setting after rejoin=$now, expected $want; writing again"
+      sleep 10; privmac_write; wifi_cycle
+      if wifi_up; then
+        now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+        ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+      else
+        now="(no connection)"
+      fi
+      if [ "$now" != "$want" ]; then
+        log "wifi-privmac $mode: still $now after retry, restoring backup"
+        cp -p "$bak" "$KNOWN"; wifi_cycle
+        wifi_up || die 70 "setting did not stick ($now) and no connection after restoring the backup ($bak)"
+        die 71 "setting did not stick: after rejoin it is $now, expected $want; previous setting restored"
+      fi
+    fi
     log "wifi-privmac $mode connected; setting after rejoin=$now evaluation=$ev"
     echo "wifi-privmac $mode on $dev; setting after rejoin: $now; evaluation state: $ev; backup $bak"; return 0
   fi
