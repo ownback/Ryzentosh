@@ -3,6 +3,19 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:3x RUNG 1B BEING PACKAGED; helper v2 in review; dev Mac agents native.**
+- **Merged:**
+  - Ryzentosh-GPU#52 (a823293; T-0011 rung 0b passed, T-0012 rung 1B spec).
+  - Ryzentosh-WIRELESS#23 (0402a60; R-PMAC requirement and the privmac-capture tool).
+  - The WIRELESS Lead corrected its hypothesis: 1.1.3 re-sends DEV_INFO on a running change but drops a change during bring-up (kIOReturnBusy), so the cause is still [U].
+- **Rung 1B:** the EFI Lead (bb5969…) is building the Ryzentosh-EFI candidate PR. Exact config hash fd27d725…; kext binary 9a780c96… (rebuilt on the bench from 60595c0, same bytes as 1A). Dry run, then Fable, then "package ready". The GPU Lead's evidence script and P1–P6 checker are ready (logs-local/rung1b/tools).
+- **Boot preconditions:** USB stick in the bench (NOT yet), owner reachable, nothing under `vermilion/` on either ESP, staging creates OC.prev. Evidence collected right after boot (the bench sleeps after 10 min).
+- **ryzentosh-priv v2 (ownback/Ryzentosh#5):**
+  - Fable's first review: not approved (5 blocking). The security scan also flagged setuid passthrough.
+  - All fixed in 5bc86e7: tree hash plus layout allow-list, lock, mktemp, absent-KC marker, safe restore, Wi-Fi traps and rollback, validated arguments, read-only dmesg. install.sh now takes the expected sha256.
+  - Fable delta review running. Install needs the owner's password once, after merge.
+- **Dev Mac T3:** the owner signed in to Claude (Max) and Codex. Agents can now run natively on env b750287d (canRunChildTask true).
+
 **23:0x GPU rung 0b probes done; rung 1B approved; USB stick missing.**
 - **GPU Lead, Ryzentosh-GPU#52 (draft, docs; Fable checking):** read-only probes on the bench show rung 0b passes (T-0011):
   - IONDRV `.Display_boot` holds IOFramebuffer with one mode, 2560×1440×32; software compositor; "Unknown Display" (no EDID).
