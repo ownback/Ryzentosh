@@ -3,6 +3,16 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:0x GPU rung 0b probes done; rung 1B approved; USB stick missing.**
+- **GPU Lead, Ryzentosh-GPU#52 (draft, docs; Fable checking):** read-only probes on the bench show rung 0b passes (T-0011):
+  - IONDRV `.Display_boot` holds IOFramebuffer with one mode, 2560×1440×32; software compositor; "Unknown Display" (no EDID).
+  - WindowServer waits for the framebuffer (system KC at 49.97 s, aux KC 18 ms later).
+  - The iGPU is off in the BIOS. AMDSupport attaches without competing.
+- **Decided:** rung 1B = dev EFI d079c0c + the exact 1A binary (60595c0) at Kernel/Add 13 + `-rgpuidentify`. Exit test P1–P6 checked over ssh, then back to d079c0c. The EFI Lead makes the candidate PR after Fable passes #52.
+- **The GOP mode list is deferred**, to the next EFI change that needs a boot anyway.
+- **ryzentosh-priv v2 planned:** fixed subcommands for aux KC load/restore (GPU Q4/Q7) and `wifi-privmac` (WIRELESS #4); installed in the next owner root window.
+- **Boot precondition not met [V]:** the USB known-good stick isn't attached to the bench. A panic would leave the bench down until the owner boots F8 → USB. Asked the owner to plug it in.
+
 **22:5x DEV BENCH READY; GPU + WIRELESS Leads briefed.**
 - **Toolchain [V]:** the CLT and KDK_26.7.1_25G241 were copied from the daily's Data volume (mounted read-only, then unmounted) to ~/Developer on the dev install. ~/.zshenv sets `DEVELOPER_DIR` and `KDK`; no root install. Ryzentosh-GPU on main: `make test` 121 ok / 9 skip; `make kextcheck kext symbols` OK (305 imports resolved).
 - **Repos:** the control plane and all Ryzentosh-* repos are cloned read-only over HTTPS (all public) to ~/Projects/Ryzentosh on the dev install. **Decided:** GitHub writes stay on the Dell. The dev install is the build/load/measure bench and pulls; no GitHub token on the bench.
