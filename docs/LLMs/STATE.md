@@ -3,6 +3,19 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:3xZ RB-0010 started; GPU 1C-a to EFI; privacy fix; soak restarted.**
+- **Owner request: full cross-platform GPU API matrix** (graphics, web, compute, RT, media, display, translation layers; dGPU + iGPU; Windows/Linux/macOS incl. the Vermilion daily). Brief RB-0010 (6992337).
+  - Worker: delegated child (Opus high, worktree), [RB-0010 thread](t3-thread://v2/8204b8ea-2182-4690-afb2-c8d47f839bc2/thread:delegated-task:command%3Amcp%3Ac0761777-09db-4a8a-bcff-13b9beeed60e%3Adelegate-task%3A276a12c3-f6c2-4246-9dde-2c62bdd4108b).
+  - Output: `docs/Hardware/GPU_API_MATRIX.md` plus `tools/probes/`, PR plus Fable.
+  - Probe runs are batched into owner boots: Linux via Limine, the daily via F8.
+  - ROADMAP gained "Parked owner ideas": Metal 4, macOS 27, "Armintosh".
+- **GPU 1C-a:** Fable "ready for head 0b2d987" (the 7859d75 merge doesn't touch src/tests/tools). Spec sent 1:1 to the EFI Lead (bb5969…) for the candidate PR, dry run and Fable. The config must be byte-identical to 1B (fd27d725); kext eca46be8 / ef66e9fb.
+- **Privacy [V]:**
+  - 25 control-plane commits on main (12-05 19:14 to 12-06 23:22) and today's branch commits from the Dell (GPU #52–#55, #19, …) carry the owner's personal git name and email.
+  - **Fixed forward:** `user.name=ownback`, `user.email=<id>+ownback@users.noreply.github.com` set locally in every Ryzentosh repo on the Dell.
+  - A history rewrite or force-push is the owner's decision (asked).
+- **WIRELESS soak restarted** 22:34Z, ends about 00:45Z. The first trigger was wrong: about 200 Ierr/min is 1.1.3's normal background on this AP (the hardware MAC is the same), so the stall marker is now dl < 200 KB/s or ≥ 2/5 router pings lost. The run adds 10 min on the hardware MAC at the end. **1C-a staging after about 00:45Z.**
+
 **22:3xZ GPU #55 built on the bench; WIRELESS soak running.**
 - **GPU #55 at 0b2d987 (bench, Tailscale, niced):**
   - OpenCorePkg 1.0.8 (6fe4d15c) read-only clone.
