@@ -3,6 +3,20 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:5xZ Q4 took a turn: the owner approved our kext at the bench.**
+- **What happened:** after rc 27 a "blocked" alert appeared on the auto-logged-in console. Someone at the bench (the owner) clicked through System Settings. The aux KC was rebuilt with com.ryzentosh.gpu (66f6c461), so **an unsigned kext CAN be approved through the normal UI** (one owner approval, as on a real Mac).
+- `kext remove` then asked for approval again (60 s timeout) → rc 250; the KC still has our kext.
+- **Decided (iii) then (ii):**
+  - Rebooted with the approved aux KC (21:38:47Z, no panic) for the step 4 evidence.
+  - Next: `kext restore-stock` (the copy-back test), then my reboot, then step 7.
+- **Helper #7 (d261683) installed** (sha256 d9494880): SIP folders are recorded, not copied; copy_or_die; data-only KC overwrite; no clear-staging.
+- **Merged** Ryzentosh-GPU#53 (rung 1B result docs).
+- **WIRELESS:**
+  - My unannounced reboot cut its read-only strings scan. **New rule:** announce every bench reboot to all Leads.
+  - The known-network keys show `PrivateMACAddressEvaluationState = 3`, EvaluatedAt and CachedPrivateMACAddress. airportd has a private-MAC failure fallback, which likely explains "unset → hardware address".
+  - The WIRELESS Lead is extracting the value meanings before the helper gets an explicit mode.
+- **Bench pitfall:** under sudo, env reset makes the CLT shims (`/usr/bin/python3`) pop the "install developer tools" dialog on screen. Pass `env DEVELOPER_DIR=…`. I closed one such dialog.
+
 **21:4xZ Q4: the aux-KC route needs approval [V].**
 - `kext install` placed the bundle, but `kmutil load` returned rc 27: "com.ryzentosh.gpu not approved to load". Aux KC and KextPolicy unchanged.
 - On 25G241, csr 0x0A03 (with 0x200) does not bypass kernelmanagerd's user approval. An unsigned kext has no Team ID, so System Settings approval is very likely impossible.
