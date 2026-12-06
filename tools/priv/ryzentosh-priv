@@ -1,6 +1,7 @@
 #!/bin/sh
 # ryzentosh-priv: the only root actions Ryzentosh agents may run without a password.
-# Installed root-owned at /usr/local/libexec/ryzentosh-priv by tools/priv/install.sh (owner-approved 2026-11-27).
+# Installed root-owned at /usr/local/libexec/ryzentosh-priv by tools/priv/install.sh (owner-approved 2026-11-27;
+# v2 kext/wifi subcommands owner-approved 2026-12-06 for the dev install).
 # Fixed subcommands, no free-form paths. EFI partitions are addressed by UUID only.
 #
 #   ryzentosh-priv mount internal|usb      mount an EFI partition (internal ESP or known-good USB)
@@ -8,13 +9,35 @@
 #   ryzentosh-priv status                  show boot variables (BootCurrent/BootNext/BootOrder) and mounts
 #   ryzentosh-priv oneshot-internal        bless the internal OpenCore as a one-time next boot (needs ADR-0006)
 #   ryzentosh-priv reboot                  restart now
+#   ryzentosh-priv kext status             aux KC hash and entries, loaded aux kexts, staging dirs (read-only)
+#   ryzentosh-priv kext save-stock         save the stock aux KC state once (refuses if already saved)
+#   ryzentosh-priv kext install NAME SHA256   install a table kext from the stage dir into the aux KC
+#   ryzentosh-priv kext remove NAME        remove a table kext and rebuild the aux KC
+#   ryzentosh-priv kext restore-stock      put the saved stock aux KC state back (reboot separately)
+#   ryzentosh-priv wifi-privmac default|off   Private Wi-Fi address for the single known network:
+#                                          default = macOS default (user setting removed), off = hardware MAC
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
+umask 022
 INTERNAL_PART_UUID=63F7967D-8567-4B43-A507-CEB98095FF48
 USB_VOL_UUID=09529A66-EA62-3722-B753-6172ED2D3E2F
 G=8BE4DF61-93CA-11D2-AA0D-00E098032B8C
 LOG=/var/log/ryzentosh-priv.log
+
+# kext operations: fixed paths only. The stage dir is written by the agent user; everything else is root-only.
+KSTAGE=/Users/Shared/ryzentosh-kexts/stage
+KROOT=/var/db/ryzentosh-kexts
+KSTOCK=$KROOT/saved/stock
+AUXKC=/Library/KernelCollections/AuxiliaryKernelExtensions.kc
+KEM=/private/var/db/KernelExtensionManagement
+STAGED=/Library/StagedExtensions
+LIBEXT=/Library/Extensions
+KPOLICY=/private/var/db/SystemPolicyConfiguration/KextPolicy
+KNOWN=/Library/Preferences/com.apple.wifi.known-networks.plist
+
 log() { printf '%s uid=%s %s\n' "$(date -u +%FT%TZ)" "${SUDO_UID:-?}" "$*" >> "$LOG"; }
+die() { echo "ryzentosh-priv: $2" >&2; log "refused: $2"; exit "$1"; }
+sha() { if [ -f "$1" ]; then shasum -a 256 "$1" | cut -d' ' -f1; else echo "-"; fi; }
 
 uuid_for() {
   case "$1" in
@@ -24,27 +47,151 @@ uuid_for() {
   esac
 }
 
+# The only kexts these subcommands handle: bundle name -> CFBundleIdentifier.
+kext_id() {
+  case "$1" in
+    RyzentoshGPU.kext) echo com.ryzentosh.gpu ;;
+    RyzentoshGPUQ7Probe.kext) echo com.ryzentosh.gpu.q7probe ;;
+    *) return 1 ;;
+  esac
+}
+KEXT_TABLE="RyzentoshGPU.kext RyzentoshGPUQ7Probe.kext"
+
+kext_status() {
+  echo "auxkc_sha256: $(sha "$AUXKC")"
+  echo "kextpolicy_sha256: $(sha "$KPOLICY")"
+  echo "stock_saved: $([ -d "$KSTOCK" ] && echo yes || echo no)"
+  echo "--- aux KC fileset entries"
+  kmutil inspect --aux-collection "$AUXKC" --show-fileset-entries 2>&1 || true
+  echo "--- loaded from aux"
+  kmutil showloaded --collection aux --list-only 2>&1 || true
+  for d in "$LIBEXT" "$STAGED" "$KEM"; do echo "--- $d"; ls -l "$d" 2>&1 || true; done
+}
+
+kext_save_stock() {
+  [ ! -e "$KSTOCK" ] || die 73 "stock state already saved at $KSTOCK"
+  install -d -o root -g wheel -m 700 "$KROOT" "$KROOT/saved"
+  tmp="$KROOT/saved/.stock.tmp"; rm -rf "$tmp"; install -d -o root -g wheel -m 700 "$tmp"
+  ditto "$AUXKC" "$tmp/AuxiliaryKernelExtensions.kc"
+  [ -d "$KEM" ] && ditto "$KEM" "$tmp/KernelExtensionManagement"
+  [ -d "$STAGED" ] && ditto "$STAGED" "$tmp/StagedExtensions"
+  { echo "saved: $(date -u +%FT%TZ)"; echo "auxkc_sha256: $(sha "$AUXKC")"; echo "kextpolicy_sha256: $(sha "$KPOLICY")"
+    echo "--- $LIBEXT"; ls -l "$LIBEXT"; echo "--- sha256"; (cd "$tmp" && find . -type f -exec shasum -a 256 {} +); } > "$tmp/MANIFEST"
+  mv "$tmp" "$KSTOCK"
+  log "kext save-stock auxkc=$(sha "$AUXKC")"
+  echo "saved to $KSTOCK"; cat "$KSTOCK/MANIFEST" | sed -n '1,3p'
+}
+
+kext_install() {
+  name="$1"; want="$2"
+  id=$(kext_id "$name") || die 64 "$name is not in the kext table ($KEXT_TABLE)"
+  echo "$want" | grep -Eq '^[0-9a-f]{64}$' || die 64 "sha256 must be 64 lowercase hex characters"
+  [ -d "$KSTOCK" ] || die 66 "run 'kext save-stock' first"
+  [ ! -e "$LIBEXT/$name" ] || die 73 "$LIBEXT/$name already exists"
+  [ -d "$KSTAGE/$name" ] || die 66 "no $KSTAGE/$name"
+  # Copy to a root-only place first, then check the copy, so the user-writable stage can't change after the checks.
+  work="$KROOT/work"; rm -rf "$work"; install -d -o root -g wheel -m 700 "$work"
+  ditto "$KSTAGE/$name" "$work/$name"
+  [ -z "$(find "$work/$name" -type l)" ] || { rm -rf "$work"; die 65 "$name contains symlinks"; }
+  got_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$work/$name/Contents/Info.plist" 2>/dev/null || true)
+  [ "$got_id" = "$id" ] || { rm -rf "$work"; die 65 "CFBundleIdentifier is '$got_id', expected $id"; }
+  exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$work/$name/Contents/Info.plist" 2>/dev/null || true)
+  case "$exe" in ''|*/*|.*) rm -rf "$work"; die 65 "bad CFBundleExecutable '$exe'";; esac
+  got=$(sha "$work/$name/Contents/MacOS/$exe")
+  [ "$got" = "$want" ] || { rm -rf "$work"; die 65 "executable sha256 $got does not match $want"; }
+  chown -R root:wheel "$work/$name"; chmod -R go-w "$work/$name"
+  before=$(sha "$AUXKC")
+  mv "$work/$name" "$LIBEXT/$name"; rm -rf "$work"
+  log "kext install $name id=$id exe=$got auxkc_before=$before"
+  rc=0; kmutil load -p "$LIBEXT/$name" </dev/null || rc=$?
+  log "kext install $name kmutil_load_rc=$rc auxkc_after=$(sha "$AUXKC")"
+  echo "installed $LIBEXT/$name (kmutil load rc=$rc); auxkc before $before after $(sha "$AUXKC")"
+  return "$rc"
+}
+
+kext_remove() {
+  name="$1"
+  kext_id "$name" >/dev/null || die 64 "$name is not in the kext table ($KEXT_TABLE)"
+  [ -e "$LIBEXT/$name" ] || die 66 "$LIBEXT/$name is not installed"
+  before=$(sha "$AUXKC")
+  rm -rf "${LIBEXT:?}/$name"
+  rc=0; kmutil rebuild </dev/null || rc=$?
+  log "kext remove $name kmutil_rebuild_rc=$rc auxkc_before=$before auxkc_after=$(sha "$AUXKC")"
+  echo "removed $LIBEXT/$name (kmutil rebuild rc=$rc)"
+  return "$rc"
+}
+
+kext_restore_stock() {
+  [ -f "$KSTOCK/AuxiliaryKernelExtensions.kc" ] || die 66 "no saved stock state at $KSTOCK"
+  before=$(sha "$AUXKC")
+  for n in $KEXT_TABLE; do [ -e "$LIBEXT/$n" ] && rm -rf "${LIBEXT:?}/$n"; done
+  kmutil clear-staging </dev/null || true
+  # Keep what is replaced, so the restore itself can be undone.
+  pre="$KROOT/saved/prerestore-$(date -u +%Y%m%dT%H%M%SZ)"; install -d -o root -g wheel -m 700 "$pre"
+  ditto "$AUXKC" "$pre/AuxiliaryKernelExtensions.kc"
+  if [ -d "$KSTOCK/KernelExtensionManagement" ]; then
+    [ -d "$KEM" ] && mv "$KEM" "$pre/KernelExtensionManagement"
+    ditto "$KSTOCK/KernelExtensionManagement" "$KEM"
+  fi
+  ditto "$KSTOCK/AuxiliaryKernelExtensions.kc" "$AUXKC"
+  log "kext restore-stock auxkc_before=$before auxkc_after=$(sha "$AUXKC") prerestore=$pre"
+  echo "restored stock aux KC (sha256 $(sha "$AUXKC")); previous state in $pre; reboot with 'ryzentosh-priv reboot'"
+}
+
+wifi_privmac() {
+  mode="$1"
+  case "$mode" in default|off) ;; *) die 64 "wifi-privmac takes default or off";; esac
+  [ -f "$KNOWN" ] || die 66 "no known-networks file"
+  keys=$(plutil -convert xml1 -o - "$KNOWN" | sed -n 's/.*<key>\(wifi\.network\.ssid\.[^<]*\)<\/key>.*/\1/p')
+  n=$(printf '%s\n' "$keys" | grep -c . || true)
+  [ "$n" = 1 ] || die 65 "expected exactly one known network, found $n"
+  dev=$(networksetup -listallhardwareports | awk '/Hardware Port: Wi-Fi/{getline; print $2}')
+  [ -n "$dev" ] || die 66 "no Wi-Fi interface"
+  bak="$KROOT/wifi"; install -d -o root -g wheel -m 700 "$KROOT" "$bak"
+  cp -p "$KNOWN" "$bak/known-networks.$(date -u +%Y%m%dT%H%M%SZ).plist"
+  /usr/libexec/PlistBuddy -c "Delete \":$keys:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
+  [ "$mode" = off ] && /usr/libexec/PlistBuddy -c "Add \":$keys:PrivateMACAddressModeUserSetting\" string off" "$KNOWN"
+  log "wifi-privmac $mode dev=$dev"
+  killall airportd 2>/dev/null || true; sleep 3
+  networksetup -setairportpower "$dev" off; sleep 3; networksetup -setairportpower "$dev" on
+  echo "wifi-privmac $mode applied on $dev (backup in $bak)"
+}
+
 cmd="${1:-}"; arg="${2:-}"
-[ $# -le 2 ] || { echo "ryzentosh-priv: too many arguments" >&2; exit 64; }
+[ $# -le 4 ] || { echo "ryzentosh-priv: too many arguments" >&2; exit 64; }
 case "$cmd" in
   mount)
+    [ $# -eq 2 ] || exit 64
     u=$(uuid_for "$arg"); log "mount $arg"
     diskutil info "$u" | grep -q 'EFI\|MS-DOS' || { echo "ryzentosh-priv: $u is not a FAT/EFI partition" >&2; exit 65; }
     diskutil mount "$u" ;;
   unmount)
+    [ $# -eq 2 ] || exit 64
     u=$(uuid_for "$arg"); log "unmount $arg"; diskutil unmount "$u" ;;
   status)
     for v in BootCurrent BootNext BootOrder; do printf '%s: ' "$v"; nvram "$G:$v" 2>/dev/null | cut -f2 || echo "(not set)"; done
     mount | grep -E 'msdos' || true ;;
   oneshot-internal)
-    [ -z "$arg" ] || { echo "ryzentosh-priv: oneshot-internal takes no arguments" >&2; exit 64; }
+    [ $# -eq 1 ] || { echo "ryzentosh-priv: oneshot-internal takes no arguments" >&2; exit 64; }
     mp=$(diskutil info "$INTERNAL_PART_UUID" | awk -F': *' '/Mount Point/{print $2}')
     [ -n "$mp" ] && [ -f "$mp/EFI/OC/OpenCore.efi" ] || { echo "ryzentosh-priv: mount the internal ESP first" >&2; exit 66; }
     log "oneshot-internal $mp"
     bless --mount "$mp" --file "$mp/EFI/OC/OpenCore.efi" --setBoot --nextonly ;;
   reboot)
-    [ -z "$arg" ] || { echo "ryzentosh-priv: reboot takes no arguments" >&2; exit 64; }
+    [ $# -eq 1 ] || { echo "ryzentosh-priv: reboot takes no arguments" >&2; exit 64; }
     log "reboot"; shutdown -r now ;;
+  kext)
+    case "$arg" in
+      status)        [ $# -eq 2 ] || exit 64; kext_status ;;
+      save-stock)    [ $# -eq 2 ] || exit 64; kext_save_stock ;;
+      install)       [ $# -eq 4 ] || { echo "usage: kext install NAME SHA256" >&2; exit 64; }; kext_install "$3" "$4" ;;
+      remove)        [ $# -eq 3 ] || { echo "usage: kext remove NAME" >&2; exit 64; }; kext_remove "$3" ;;
+      restore-stock) [ $# -eq 2 ] || exit 64; kext_restore_stock ;;
+      *) sed -n '2,18p' "$0"; exit 64 ;;
+    esac ;;
+  wifi-privmac)
+    [ $# -eq 2 ] || { echo "usage: wifi-privmac default|off" >&2; exit 64; }
+    wifi_privmac "$arg" ;;
   *)
-    sed -n '2,13p' "$0"; exit 64 ;;
+    sed -n '2,18p' "$0"; exit 64 ;;
 esac
