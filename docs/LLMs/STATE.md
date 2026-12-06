@@ -3,6 +3,11 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:3xZ Q4 started; helper fix #7 for SIP folders.**
+- **Q4 step 1 (save-stock):** the aux KC file was saved (119bfd4b). ditto printed "Operation not permitted" for KernelExtensionManagement and StagedExtensions (SIP restricted + com.apple.rootless xattr) yet exited 0, so save-stock reported success.
+- **Decided (b):** the GPU Lead runs install → reboot → check → `kext remove` (rebuild) → reboot → compare with 119bfd4b. The copy-back variant (restore-stock) waits for the helper fix.
+- **Fix in review (ownback/Ryzentosh#7, Fable delta):** record those folders and never copy them; fail on ditto stderr; restore the KC in place. Reinstall with the stored password, no owner step.
+
 **21:2xZ GPU RUNG 1B PASSED (P1–P6); rolled back; auto-login on.**
 - **GPU Lead verdict (evidence in logs-local/rung1b/boot-20261206-212449Z on the GPU side):** all six checks passed.
   - P2: our object is matched at boot before `.Display_boot`.
