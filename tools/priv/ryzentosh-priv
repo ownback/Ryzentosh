@@ -218,7 +218,8 @@ kext_restore_stock() {
   save_state "$pre"
   before=$(sha "$AUXKC")
   for n in $KEXT_TABLE; do if [ -e "$LIBEXT/$n" ]; then rm -rf "${LIBEXT:?}/$n"; fi; done
-  kmutil clear-staging </dev/null || true
+  # No `kmutil clear-staging`: StagedExtensions is kernelmanagerd's and is never put back; its listing is in the
+  # manifest and in the pre-restore record for comparison.
   # KernelExtensionManagement / StagedExtensions are never put back (kernelmanagerd's, SIP-restricted); a stock
   # folder from an older helper may contain partial copies of them, which are ignored.
   if [ -f "$KSTOCK/auxkc-absent" ]; then
@@ -227,7 +228,7 @@ kext_restore_stock() {
     # Copy next to the target and verify, then overwrite the existing file in place so its inode and flags stay.
     rm -f "$AUXKC.rz-new"; copy_or_die "$KSTOCK/AuxiliaryKernelExtensions.kc" "$AUXKC.rz-new"
     [ "$(sha "$AUXKC.rz-new")" = "$want_kc" ] || { rm -f "$AUXKC.rz-new"; die 70 "copied aux KC does not match the manifest"; }
-    if [ -f "$AUXKC" ]; then cp "$AUXKC.rz-new" "$AUXKC"; else mv "$AUXKC.rz-new" "$AUXKC"; fi
+    if [ -f "$AUXKC" ]; then cat "$AUXKC.rz-new" > "$AUXKC"; else mv "$AUXKC.rz-new" "$AUXKC"; fi
     rm -f "$AUXKC.rz-new"
     [ "$(sha "$AUXKC")" = "$want_kc" ] || die 70 "aux KC hash after restore does not match the manifest (previous state in $pre)"
   fi
