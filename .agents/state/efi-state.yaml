@@ -9,7 +9,15 @@ known_good:
   promoted: 2026-11-28 00:19 from internal = Ryzentosh-EFI b2b2252 (PR #13, MtkWireless 1.1.3); soak waived by the owner; previous tree in USB EFI/OC.prev + backups-local/usb-known-good/20261128-001910
   boot_tested: true  # 2026-11-27 20:14, first USB-first boot (logs-local/boot-20261127-201549): booted_from usb, no panics/crashes, same 15 kexts, 1440p@240
   role_note: "DAILY BOOT (owner 2026-12-05): the owner boots the daily Macintosh HD from this USB with F8. Internal EFI/OC is BIOS boot #1 and is the work/candidate EFI. USB tree = Ryzentosh-EFI b2b2252; differs from C′ (PR #18 d802e4f) only by the amtk_awdl_offchan=0 boot-arg (Mac thread check 2026-12-05)."
-candidate:   # booted only by the owner with F8 → internal, when pinged
+candidate:   # since 2026-12-06: the PERMANENT DEV EFI (BIOS boot #1, autostarts the dev install "Ryzentosh"; owner-approved layout)
+  dev_efi:
+    source: Ryzentosh-EFI PR #25 head d079c0c (sha_tree f1ca76dc682d98f1768b372d131044a45c9c74491102c5c5bb3c98c178d3bc53)
+    staged: 2026-12-06 ~20:10 by efi-stage (accept-issues E3); ESP verified file for file against the dry-run tree
+    previous: C′ (PR #18) in EFI/OC.prev + backups-local/efi/20261206-200826 (Mac copy)
+    kexts: 13 (VermilionBoot, VermilionTrust, VermilionAudio removed); picture via IONDRV/GOP (rung 0b) [V owner]
+    misc_boot: {Timeout: 5, InstanceIdentifier: RZTEST, HideAuxiliary: true, ScanPolicy: 0x80103, AllowSetDefault: false}
+    hides_daily_via: RZTEST:Disabled .contentVisibility in the daily Preboot (0CE349F0…), affects only this EFI
+    dev_install: container 1D582BDF… on disk0s3, local account "ryzentosh", no Apple ID; /etc/fstab noauto for the daily volumes; root helper installed (same hash as tools/priv)
   device: internal ESP disk0s1 "NO NAME" (2.1 GB FAT32, shared with Omarchy/Limine)
   partition_uuid: 63F7967D-8567-4B43-A507-CEB98095FF48
   volume_uuid: D48D3529-E3E4-3EF7-AE2F-A9E520D22F10

@@ -3,6 +3,21 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:4x DEV MAC LINKED IN T3; O7 CLEANUP DONE.**
+- **T3 link [V]:** the dev install is a linked environment, "Ryzentosh's Mac Pro", env b750287d-caa7-4091-97b6-26815aad31cd, full access, T3 0.1.15 nightly. The old daily-Mac link (1b2ac41d…) was removed at the owner's request (device limit). To make the link work, `linkedEnvironmentsEnabled: true` was set in the dev Mac's ~/.t3/userdata/settings.json.
+- **Tailscale [V]:** it was stopped on the dev install and is running now; the Dell reaches ryzentoshs-mac-pro (100.116.172.65) **directly** via 10.0.0.54, not through a DERP relay. This also confirms the private-MAC finding (#4).
+- **O7, owner-approved in chat:**
+  - Scratch volume "Ryzentosh-Installer" (DF643392…) deleted; the dev install has 236 GB free.
+  - Root helper installed for user ryzentosh with tools/priv/install.sh; its sha256 matches the repo (fcc5da97…).
+  - /etc/fstab: noauto for the daily Data (0CE349F0…) and System (801D6944…) volumes. Both were mounted read-write until now, which is a corruption risk; I unmounted them right away.
+  - The dev password file was shredded after use.
+  - efi-state.yaml now records the permanent dev EFI (PR #25).
+- **EFI lock:** the Dell lock is free. The Mac's copy of the control plane on the daily disk still holds a stale lock for PR #25 (staging finished at 20:10). Release it the next time the daily is booted, or ignore it, since the control plane now lives on the Dell.
+- **Observation:** macOS reports disk0 (the NVMe) as "external, physical". That's why the daily auto-mounted. This is a cosmetic or ACPI/port issue, filed as a note for the PLATFORM/ACPI work.
+- **Linux check via F8 → Limine:** still open (needs a boot).
+
+In flight: nothing. Next: start the joint driver work on the dev install (Xcode first). Blockers: none.
+
 **22:0x WI-FI FIXED ON THE DEV INSTALL; SSH IN; T3 NIGHTLY INSTALLED.**
 - **Root cause [V]:** MtkWirelessWifi 1.1.3 doesn't handle macOS "Private Wi-Fi address" (randomized MAC). With it on: about 13–47 KB/s, 10–40% loss, inbound ARP broken. With `PrivateMACAddressModeUserSetting = off` for the home SSID (in /Library/Preferences/com.apple.wifi.known-networks.plist on the dev install): 11.1 MB/s, 0% loss, direct LAN from the Dell works. This was a system setting change, not a driver change. The daily (10.0.0.61) shows the same inbound ARP failure, so it probably also uses a private address; not changed there (owner's iCloud install). Filed as a control-plane issue for the WIRELESS Lead.
 - **Remote access [V]:** the dev install is at 10.0.0.54 (it got a new lease after the MAC change). Dell `~/.ssh/config` host `ryzentosh-dev`, user ryzentosh, key login (the Dell key is in authorized_keys). The host key was first recorded for .64, so use `-o HostKeyAlias=10.0.0.64` until known_hosts is fixed. When ARP fails, a workaround is `nmcli device modify wlp2s0 +ipv4.routes "IP/32 10.0.0.1"` (route through the router, no sudo), and `avahi-browse -rpt _ssh._tcp` finds the Mac.
