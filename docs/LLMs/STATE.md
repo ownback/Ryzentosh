@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:1xZ Usage limit hit; helper v5 security fix; #4 comment posted.**
+- **The 5-hour usage limit stopped the RB-0010 child and the Fable review of #10** (reset 23:50Z). A scheduled task at 23:55Z resumes RB-0010 and starts a new Fable review of #10.
+- **Helper v5 (#10) security finding, HIGH, automated review:** the first version wrote under world-writable /Users/Shared with a predictable name and then chowned the file (symlink attack). **Fixed in 3316a76:** capture-router streams pcap to stdout and the caller redirects as itself; a terminal on stdout is refused. `/bin/sh -n` passes on the bench.
+- **WIRELESS:** router-path finding posted on ownback/Ryzentosh#4 (comment 7467361566). Soak clean since 22:53; it ends about 00:59Z.
+- **Scheduled:** 00:45Z root read of EvaluationState (before the soak's `off`).
+
 **23:0xZ #4 narrowed: only the router path fails [V]; helper v5 (capture-router) PR.**
 - **WIRELESS analysis of the 22:49–22:53 event:** private MAC .64, link up.
   - Mac → router 0/5 for 4 min, and with it everything routed (internet, DNS).
