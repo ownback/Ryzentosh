@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:5x DEV BENCH READY; GPU + WIRELESS Leads briefed.**
+- **Toolchain [V]:** the CLT and KDK_26.7.1_25G241 were copied from the daily's Data volume (mounted read-only, then unmounted) to ~/Developer on the dev install. ~/.zshenv sets `DEVELOPER_DIR` and `KDK`; no root install. Ryzentosh-GPU on main: `make test` 121 ok / 9 skip; `make kextcheck kext symbols` OK (305 imports resolved).
+- **Repos:** the control plane and all Ryzentosh-* repos are cloned read-only over HTTPS (all public) to ~/Projects/Ryzentosh on the dev install. **Decided:** GitHub writes stay on the Dell. The dev install is the build/load/measure bench and pulls; no GitHub token on the bench.
+- **Claude Code 2.1.337** installed in ~/.local/bin (PATH in .zshenv/.zprofile). T3 restarted and finds it. **Not signed in yet (owner):** until then the Leads use the bench over ssh from the Dell.
+- **Briefed:** the GPU Lead (6b2d56…: fold the bench into the M1 plan, read-only probes now, first rung-1 candidate on the dev EFI) and the WIRELESS Lead (52186421…: #4 private MAC in the base-choice criteria, repro on the bench).
+
+In flight: GPU and WIRELESS Lead replies. Next: owner signs in Claude Code in T3 on the dev install (optional, makes agents there native); first dev-EFI candidate (GPU rung 1) under the EFI lock. Blockers: none.
+
 **22:4x DEV MAC LINKED IN T3; O7 CLEANUP DONE.**
 - **T3 link [V]:** the dev install is a linked environment, "Ryzentosh's Mac Pro", env b750287d-caa7-4091-97b6-26815aad31cd, full access, T3 0.1.15 nightly. The old daily-Mac link (1b2ac41d…) was removed at the owner's request (device limit). To make the link work, `linkedEnvironmentsEnabled: true` was set in the dev Mac's ~/.t3/userdata/settings.json.
 - **Tailscale [V]:** it was stopped on the dev install and is running now; the Dell reaches ryzentoshs-mac-pro (100.116.172.65) **directly** via 10.0.0.54, not through a DERP relay. This also confirms the private-MAC finding (#4).
@@ -13,7 +21,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
   - The dev password file was shredded after use.
   - efi-state.yaml now records the permanent dev EFI (PR #25).
 - **EFI lock:** the Dell lock is free. The Mac's copy of the control plane on the daily disk still holds a stale lock for PR #25 (staging finished at 20:10). Release it the next time the daily is booted, or ignore it, since the control plane now lives on the Dell.
-- **Observation:** macOS reports disk0 (the NVMe) as "external, physical". That's why the daily auto-mounted. This is a cosmetic or ACPI/port issue, filed as a note for the PLATFORM/ACPI work.
+- **Observation:** macOS reports disk0 (the NVMe) as "external, physical". That's why the daily auto-mounted. This is a cosmetic or ACPI/port issue, noted here for the PLATFORM/ACPI work.
 - **Linux check via F8 → Limine:** still open (needs a boot).
 
 In flight: nothing. Next: start the joint driver work on the dev install (Xcode first). Blockers: none.
