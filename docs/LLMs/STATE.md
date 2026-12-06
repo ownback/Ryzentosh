@@ -3,6 +3,15 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:0xZ #4 narrowed: only the router path fails [V]; helper v5 (capture-router) PR.**
+- **WIRELESS analysis of the 22:49–22:53 event:** private MAC .64, link up.
+  - Mac → router 0/5 for 4 min, and with it everything routed (internet, DNS).
+  - **But Dell ↔ Mac unicast through the AP worked both ways**; the router's ARP entry was unchanged; driver counters clean (no deauth, RxFillFail 0); RX kept counting. It recovered on its own.
+  - Candidates [I]: (a) the router's IP stack ignores or misbinds the new private MAC/lease for a few minutes after the join; (b) 1.1.3 drops frames whose source is the AP itself.
+- **The daily's 08:19 event was a different signature** (router ping fine, throughput collapsed): kept separate from #4.
+- **Helper v5, ownback/Ryzentosh#10:** `capture-router SECS` (headers-only tcpdump, router plus ARP, 10–900 s, local file mode 600). Fable is reviewing. v4 and v5 install together after the soak.
+- **Order after the soak (about 00:59Z):** helper install plus hardware test → GPU 1C-b (EFI#28) boot, evidence, rollback → WIRELESS capture runs (static plus capture-router 600, 2–3 repetitions). If the router stays silent: the router admin table, which is owner-only.
+
 **22:5xZ 1C-b package ready (EFI#28); soak stall recovered on its own; USB auto-mounted.**
 - **EFI#28** (draft, never merge): head 6cea74c; candidate sha_tree 7860c26a…, bench dry run staged 36b9bd07…, config 72b8f3ad = spec.
   - The path was checked against the bench's IODeviceTree: GPP0@1,1 → SWUS 1002:1478 → SWDS 1002:1479 → VGA 1002:744C, single root UID 0.
