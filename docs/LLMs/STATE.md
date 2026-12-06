@@ -3,6 +3,17 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:2x DEV MACOS ON THE DESKTOP; parked at the owner's request.**
+- **Result:** the dev install "Ryzentosh" (container 1D582BDF…) finished and reached the desktop via the dev EFI (autostart). Picture without acceleration (rung 0b). Local account "ryzentosh", no Apple ID.
+- **Wi-Fi problem in the dev install:** connected, but the web is very slow (owner).
+- **LAN finding [V]:** from the Dell, ARP to the dev Mac (10.0.0.64) fails, and so does ARP to the daily's 10.0.0.61. Both macOS installs on MtkWireless 1.1.3 don't answer ARP requests (broadcast RX). This explains the "Tailscale never goes direct" note (not Local Network privacy). The owner reports that ping from the dev Mac to the Dell also fails.
+- **Causes not separated** (CPU-only Safari rendering vs. a driver RX problem vs. AWDL): the owner declined typing commands and rebooting tonight.
+- **Not done yet (O7):** SSH key and remote access to the dev install (needs either LAN inbound fixed or Tailscale there, which needs the owner's approval), fstab noauto for the daily volumes, removal of the Ryzentosh-Installer scratch volume, efi-state.yaml update, Linux check via F8 → Limine.
+- **EFI lock still held** (PR #25 live on internal, verified).
+- **Next time the owner boots the daily anyway (F8 → USB):** do the offline O7 items from there, and read the dev install's Wi-Fi logs offline.
+
+In flight: nothing. Blockers: owner availability (by choice).
+
 **20:5x INSTALL RUNNING; RUNG 0b PICTURE CONFIRMED (owner).**
 - **Installer phase:** after the GUI pick of "Ryzentosh" (the volume was renamed from Ryzentosh-Test at the owner's request), preparing finished at 20:50 and the Mac restarted at 20:51. The dev EFI auto-started "macOS Installer". **The owner sees a picture without acceleration in the installer**, so IONDRV/GOP gives a framebuffer with no Vermilion stack: ADR-0001 rung 0b holds [V, owner observation; the boot report comes later].
 - **Space freed on the daily for the GUI installer's boot-volume staging (needs about 20.3 GB; the owner said "get rid of Xcode, anything"):** Go build cache 1.3 GB, Xcode Preview simulators 1.6 GB, the Mac's clones of repositories/linux-amdgpu and mesa (identical copies on the Dell), an old dry-run tree, and /Applications/Xcode.app 4.4 GB. xcode-select now points to the CommandLineTools. The staging (~19 GB) is on the daily and is purged at the next daily boot.
