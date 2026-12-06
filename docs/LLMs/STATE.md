@@ -3,6 +3,17 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:2xZ WIRELESS #4 not reproducible; new hypothesis: RX stall, not the private address [I].**
+- **Cold boot with `static` (22:13–22:17Z):** healthy. Private address at all 36 samples, peer 20/20, LAN ssh, Tailscale direct, 105/50 Mbps, EvaluationState unset (root read). The bench is back on `off`.
+- **All four runs on 1.1.3 are healthy [V]:** default, static while running, rotating while running, static + cold boot.
+- **The original measurement was from the Mac itself [V]:** ping 10.0.0.1 and a Cloudflare download, on the **same** private address (f2:88…, .64) that works today. 47 KB/s, 5 % ping loss, en1 Ierrs 3 %. The inbound ARP loss was against the real address. So the DHCP lease move explains none of it.
+- **Hypothesis [I]:** it was the intermittent 1.1.3 RX stall (as on the daily at 08:19: 11–55 KB/s, about 4 % Ierrs, cured by a re-association). The MAC change re-associated and cured it (a confound). The stored routability_timeout fits a stall at that moment.
+- **Decided:**
+  - #4 is downgraded to "not reproducible, with the RX-stall hypothesis" and stays open. R-PMAC is unchanged.
+  - Next: a 2-hour detached soak on `static`, sampling every 60 s; on the first bad sample, save dmesg, arp and counters without fixing it.
+  - If the soak is clean, the question is closed as intermittent and goes to our own driver's RX path.
+- **GPU:** bench build window granted in parallel (OpenCorePkg 1.0.8 clone, build plus kclink at #55 0b2d987, then Fable). No reboots or kext/Wi-Fi changes during the soak.
+
 **22:1xZ WIRELESS #4 cold-boot test started; GPU #54 merged.**
 - **Reboot:** announced to GPU, sent 22:11:54Z; boottime 22:12:46Z; ssh back 22:13:19Z.
 - **Before the reboot:** wifi-privmac static had been set at 22:08Z.
