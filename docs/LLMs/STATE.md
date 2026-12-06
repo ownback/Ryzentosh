@@ -3,6 +3,16 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:5xZ Valid soak running and possibly hitting #4; helper v4 merged; 1C-b to EFI.**
+- **Soak soak-20261206T224447Z is valid:** the 22:47:24Z precondition passed (read-back static, private MAC, own lease .64). It samples until about 00:47Z, then `off`, then 10 min on the hardware MAC; it ends about 00:59Z.
+  - **22:49:30 BAD sample**, and my read-only check at 22:50Z found: router 10.0.0.1 3/3 lost, 1.1.1.1 replying at 12–895 ms, a github.com DNS failure, Tailscale ssh fine.
+  - Possibly the first reproduction of #4 on the private address [I]. Capture only, no fix.
+  - Root read of EvaluationState is scheduled for 00:45Z (scheduled task, this thread).
+- **Helper v4 merged** (ownback/Ryzentosh#9, 2cb8d38; helper sha256 42b1e874…). Fable APPROVE WITH NITS; nits 1–4, 7, 8, 10 fixed, 5 and 6 deferred. Stub-tested: 0/0/71/70/71.
+  - **Not installed yet:** the bench's GitHub clone failed (DNS) during the soak. Install after the soak, then the hardware test (two calls 5 s apart, result in #9).
+- **GPU 1C-b:** spec sent 1:1 to the EFI Lead: config 72b8f3ad = 1C-a plus `DeviceProperties/Add` `PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)/Pci(0x0,0x0)/Pci(0x0,0x0)` `rgpu-gate`=<01>; same kext. Boot after the soak.
+- 1C-a recorded in Ryzentosh-GPU#55 (T-0014, 1ba407d).
+
 **22:4xZ GPU RUNG 1C-a PASSED [V]; soak invalid, restarting; helper v4 PR.**
 - **WIRELESS soak-20261206T223344Z invalid:** the helper reported `setting after rejoin: off` with rc=0. The bench ran on the hardware address (.54), and the "STALL" was the rejoin gap. Cause [I]: the Wi-Fi daemon wrote its in-memory "off" back over the edit, 5 s after the old run's restore. Stopped at 22:40:02Z.
 - **Helper v4, ownback/Ryzentosh#9:** read-back check; on a mismatch, one rewrite plus rejoin, else restore the backup and exit 71. `/bin/sh -n` passes on the bench. A Fable review is running; install after merge with the stored password.
