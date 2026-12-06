@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**21:4xZ Q4: the aux-KC route needs approval [V].**
+- `kext install` placed the bundle, but `kmutil load` returned rc 27: "com.ryzentosh.gpu not approved to load". Aux KC and KextPolicy unchanged.
+- On 25G241, csr 0x0A03 (with 0x200) does not bypass kernelmanagerd's user approval. An unsigned kext has no Team ID, so System Settings approval is very likely impossible.
+- **Decided:** back to clean (`kext remove`, no reboot needed if the KC is still 119bfd4b). Q4 = "aux-KC path unavailable without approval"; the copy-back part is moot. Q7 is replanned through OpenCore injection.
+- **Parity note:** a real Mac needs the same approval for a third-party kext. Our ship path (OpenCore injection, as in 1A/1B) isn't affected.
+
 **21:3xZ Q4 started; helper fix #7 for SIP folders.**
 - **Q4 step 1 (save-stock):** the aux KC file was saved (119bfd4b). ditto printed "Operation not permitted" for KernelExtensionManagement and StagedExtensions (SIP restricted + com.apple.rootless xattr) yet exited 0, so save-stock reported success.
 - **Decided (b):** the GPU Lead runs install → reboot → check → `kext remove` (rebuild) → reboot → compare with 119bfd4b. The copy-back variant (restore-stock) waits for the helper fix.
