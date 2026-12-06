@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**23:4x USB stick in the bench [V]** ("BIOS", disk5s1). macOS auto-mounted it read-write; checked read-only (no `vermilion/` on it), then unmounted. A future fstab noauto for its UUID needs root (the next helper window). Helper v2: Fable's delta items fixed in 9901fe5 (newline names, verified put_back, whole-id match, Wi-Fi setting re-read, lock age); final check running. Waiting for the EFI Lead's "package ready" for rung 1B.
+
 **23:3x RUNG 1B BEING PACKAGED; helper v2 in review; dev Mac agents native.**
 - **Merged:**
   - Ryzentosh-GPU#52 (a823293; T-0011 rung 0b passed, T-0012 rung 1B spec).
