@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-06
+**22:4xZ WIRELESS #4: macOS recorded the bug itself; helper v3.**
+- **CoreWiFi 25G241 (WIRELESS Lead, study-only):**
+  - PrivateMACAddressModeUserSetting takes "off", "rotating" or "static".
+  - EvaluationState 0–5. The bench shows **3 = routability_timeout**: at first join on the private address the reachability check timed out, so macOS disabled private by evaluation and fell back to the hardware address. A re-evaluation only happens after 86400 s.
+- **Helper v3** (ownback/Ryzentosh#8, 5acee79, sha256 fde63211, installed with the stored password): `wifi-privmac off|static|rotating|default`. off/static/rotating clear the evaluation keys.
+- **WIRELESS detached run:** static → samples → peer test → off. Auto-restore applies.
+- **GPU:** PR #55 (Identify 0.1.1) is getting a gated second personality (Fable's #54 finding 3); kclink after an OpenCorePkg 1.0.8 clone on the bench; then Fable, then the 1C-a spec. #54 and the ADR-0001 note on #19 are in progress.
+
 **21:4xZ GPU Q4 CLOSED [V].**
 1. A saved aux KC can be copied back from inside the install. kernelmanagerd accepted 119bfd4b unchanged at the next boot: no rebuild, our kext gone. The only remnant is history noise ("Couldn't load bundle … from history").
 2. kernelmanagerd self-heals an aux KC with an unapproved kext: refuse, delete, rebuild from history (≈ +0.7 s of boot).
