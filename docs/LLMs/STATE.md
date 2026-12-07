@@ -3,6 +3,24 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**00:3xZ RB-0010 MERGED (ownback/Ryzentosh#11, 0c6b436): `docs/Hardware/GPU_API_MATRIX.md` + `tools/probes/`.**
+- Fable: REQUEST CHANGES (5 probe blockers) → fixed → APPROVE WITH NITS. 52/62 sampled cells matched on the first pass.
+- **Key results for the macOS plan:**
+  - **Metal 4 is unreachable on x86** [D+RE]: the family is granted only to Apple-GPU profiles and its features are gated on "is Apple GPU". It stays parked.
+  - **Metal 3 target = Navi 21's set:** Metal3/Mac2/Mac1/Common1–3, RT, mesh shaders, function pointers, argument buffers tier 2; no sparse textures.
+  - **Safari/WebKit's GPU process can't map code from /Library/GPUBundles (sandbox)** → **M3d needs an owner decision later:** system volume (breaks the seal), Safari without GPU, or an Apple-sanctioned path.
+  - OpenGL 4.1 via Apple's GL-on-Metal [I]; OpenCL 1.2.
+  - VideoToolbox on AMD = H.264/HEVC only (no VP9/AV1).
+  - Vulkan via a RADV port gives 1.4 with RT and Video, but needs a macOS winsys; MoltenVK works on our Metal; KosmicKrisp is out.
+  - VRR is DisplayPort Adaptive-Sync (parity, M1.3). MetalFX spatial/temporal only.
+  - Not achievable on x86 macOS: ROCm/HIP, D3DMetal/GPTK.
+- **Probe runs still to do:**
+  - The daily (Vermilion): the probe must run in the GUI session. Plan: `launchctl asuser` over ssh, so the owner types nothing.
+  - Omarchy dGPU: user plus root plus browser.
+  - The iGPU session (BIOS change, owner).
+  - Bench Safari items.
+  - Batch them with the next owner boots.
+
 **2026-12-07 00:3xZ RB-0010 worker (GPU API matrix, PR ownback/Ryzentosh#11, branch `research/gpu-api-matrix` @ c2fcaa7, claude-opus-5-5/high): Fable REQUEST CHANGES addressed; re-check APPROVE WITH NITS, nits folded in; report sent to the Orchestrator.**
 - Fable (claude-fable-5-2/high) on b3553a3: REQUEST CHANGES. 52 of 62 cells OK; Metal 4 conclusion holds; 5 probe blockers (home-path leak, Vulkan extensions not per device, EDID never read, wrong ip_discovery names, 10-bit y4m).
 - c2fcaa7 fixes everything: per-GPU Vulkan extensions, per-render-node ffmpeg round trips, a watchdog on each macOS area, VP9/AV1 supplemental registration, HEVC Main10, a display/EDR area, full scrub (MAC and private IPv4), tag corrections, Windows [I] cells → [U] (lead), owner-summary wording.
