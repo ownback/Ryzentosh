@@ -8,6 +8,14 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - Waiting on the owner: an Omarchy boot (bridge 0008/0007), and the optional IDA licence question.
 - EFI lock free; the bench is on postrc 425f0c29.
 
+**00:3xZ WIRELESS W6 RE answered.**
+- On 25G241 the Family counts AWDL frames only through per-frame hooks that the driver calls itself on awdl0: `inputPacket` (+0xb50) for RX, `logSkywalkTxReqPacket` (+0xb60) or `logTxPacket` (+0xb38) for TX, and `logTxCompletionPacket` (+0xb40) on completion.
+- Apple's AppleBCMWLANBusInterfacePCIeMac makes exactly these calls from its Skywalk queues. 1.1.3 never does, so the count is 0.
+- RX counts only for a known AWDL peer.
+- updateInterfaceDataStats isn't needed. That's the R-AWDL-DATA design for RyzentoshWireless.
+- WIRELESS PR #25: the Fable delta re-check is running, then the Lead merges it.
+- T2a (iPhone BT PAN) waits on the owner.
+
 ## 2026-12-07
 **23:5xZ WIRELESS #18 milestone 3: v2.4.x verdict is no rebase** (it's v2.3.x relabelled: own awdl0 queues, AWDL only on a non-DFS AP channel, so none at all on the owner's ch-100 AP). 1.1.3 stays the interim set; RB-W2 §17 is on WIRELESS PR #25 (draft).
 - **Decision (mine):** no interim updateInterfaceDataStats patch to 1.1.3. It would be a workaround (Apple never calls +0xe28), it's GPL-2.0-only code we'd have to fork, and it'd reach only ~1 MB/s. So no rustup on the bench.
