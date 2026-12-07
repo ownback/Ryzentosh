@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**05:0xZ CPU candidate EFI#34 KEPT. Dev EFI = cpu-a, staged 90a53a8b (OC.prev = hygiene b5ba07d2).**
+- Fable short pass "ready". Boot 04:55:58Z. p-checks (CPU 7b7ea45): P0–P4 PASS: both kexts loaded, SMCProcessorAMD/AppleMCEReporterDisabler gone, SMCKeys PCPT TCXc (sp78/spa5, 0x81), MCE block attached, AppleIntelMCE* absent, idle 58 °C / 29.7 W.
+- **P5 load: 3 FAILs on thresholds only.** 24× yes gives PCPT 72 W and TCXc +1.4 °C, and the readings fall back to 29 W. The keys track the load. Likely the CPU doesn't boost under macOS (xcpm.mode 0, no CPU PM). The CPU Lead is verifying with an independent number and recalibrating P5; logged as a post-0.1 performance finding.
+- AppleACPICPU ×24: publisher changed from the disabler to **com.apple.driver.AppleACPIPlatform** (better parity). X86PlatformPlugin and xcpm unchanged. Wi-Fi/BT/display/Electron OK; no panic. Lock free.
+- PLATFORM caught up: rc1 hashes verified, E-1 posted in PLATFORM#4, docs PR #16 merged (no branch delete). USB candidate on cpu-a is next.
+- CPU#2 merge after the CPU Lead confirms the P5 reading.
+
 **04:5xZ PLATFORM thread repaired; tags; CPU candidate EFI#34 waits for Fable.**
 - **Cause of "workspace folder no longer exists" (owner report):** my `gh pr merge 15 --delete-branch` removed the PLATFORM Lead's worktree, so its messages from 02:02 failed. Recreated `/home/dell/Projects/worktrees/Ryzentosh-PLATFORM/ownback-4b188e52-6aeb3fe3d3e2805a` on `lead/platform-after-15` (origin/main) and resent the brief. **Rule: never merge with --delete-branch** (memory saved). GPU#52–54 may have broken the GPU Lead's worktree the same way: check before messaging it.
 - **PLATFORM v0.1.0-rc1** annotated tag pushed by the Orchestrator on 40be0e7 (zip 0a370fc7…, no GitHub Release).

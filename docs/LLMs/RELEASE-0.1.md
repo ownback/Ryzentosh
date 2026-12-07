@@ -30,7 +30,7 @@ Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/
 2. USB: RyzentoshPlatform.kext v0.1.0-rc1 in, USBToolBox + UTBMap out.
 3. ~~NVMe built-in (EFI#31)~~ **done, kept** (live e088b613, 01:57Z boot): P1–P4 and P6 PASS, Device Location Internal; P5 sleep N/A.
 4. ~~Hygiene (EFI#33)~~ **done, kept** (live b5ba07d2, 02:01Z boot): ResizeAppleGpuBars 0 (BAR 1 GB → 256 MB at the same base, desktop unchanged); AMFIPass and `ipc_control_port_options=0` out with 0 AMFI denials; `phxdebug` out; HfsPlus → OpenHfsPlus (the HFS+ installer and picker checks are RC items).
-5. RyzentoshCPU.kext v0.1 (CPU#2) in, SMCProcessorAMD + AppleMCEReporterDisabler out.
+5. ~~RyzentoshCPU.kext v0.1~~ **done, kept** (EFI#34, live 90a53a8b, 04:55Z boot; run before USB because USB's tag was late): keys TCXc/PCPT correct, MCE blocked, AppleACPICPU now Apple-published. The load thresholds are being recalibrated: the CPU reaches only ~72 W under macOS (no CPU PM).
 6. SIP enabled (csr 0) + SecureBootModel Default (3c), if the kext set links under Apple Secure Boot.
 7. Boot-args cleanup (EFI#32): `-v keepsyms=1 debug=0x100` go last, because the on-screen panic is the only panic evidence while `DisableVariableWrite` blocks the NVRAM panic log. `pci=0x8000000` stays (justified in EFI#33: 10-bit tags on GPP7 silence the MT7922 and I225-V).
 8. **RC**: release config (`release/` in EFI#30) plus the dev overlay, compared mechanically. Boot, then a 24 h soak with a hands-on owner checklist (sleep/wake, USB, audio, Ethernet, Wi-Fi/BT, iCloud, sensors, Wallet/Safari/Music for E-1, no panics).
