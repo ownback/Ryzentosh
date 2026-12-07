@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**07:xxZ Release draft PR ownback/Ryzentosh#12 (release-manager, Sonnet): notes, MANIFEST (52 files), LICENSES, matrix, reproducible zip tool `tools/release/release.py`. Nothing published.**
+- MediaTek firmware in MtkWireless: redistributable per linux-firmware LICENCE.mediatek, but that licence excludes forms that put the files under the GPL, and here they're embedded in GPL kexts. **Decision (Orchestrator default, owner may overrule at the publish OK): drop the MtkWireless kexts from the zip and add a user-run `fetch-wireless.py`** (pinned upstream 1.1.3 zip).
+- NVMeFix is effectively GPL-2.0 (Linux-derived files), so it ships with a source archive. Lilu/VirtualSMC contain APSL-2.0 files (noted).
+- BOOTx64.efi is the unmodified OC 1.0.8 binary, hash-checked; not boot-tested (the bench boots OpenCore.efi directly). Listed as an open item.
+- Then a Fable review of #12 → merge → publish only with the owner's OK after the soak and the checklist.
+
 **06:0xZ RC SOAK STARTED. T0 = 06:00:54Z (boottime 1796623254), tree `rc-a`, staged df00102e (OC.prev = #32 5e137708). The EFI lock is held for the soak (#37).**
 - Order changed from #37: the reltest boot (shipped release bytes, picker open, owner at the screen) and the owner's reboot items (boot screen, picker, Recovery under Secure Boot, HFS+ installer, desktop time) move to **after T+24h**, together with restart/shutdown/cold boot. Fable allows "before T0 or after T+24h", and the owner is asleep.
 - Auto-updates off on the bench (AutomaticCheckEnabled/Download/Install/Critical = 0).
