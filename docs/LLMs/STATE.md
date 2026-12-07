@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**23:0xZ #16 MERGED (f7a53fe): prior-art survey done** (71 registry entries, 54 clones, PRIOR-ART-2026-12.md + per-track notes + Reddit posts table). The #15 thread is settled; its branch is kept until the worktree is gone. Reddit stays rate-limited (429 even after a 10-minute pause), so #17 uses it sparingly. I removed a ChefKiss binary (SMCRadeonSensors.kext) from the local clone `repositories/AMD-Ryzen-Hackintosh` (marker `.RYZENTOSH-CHEFKISS-REMOVED`). CPU#6 (ADR-0004 rev 2) is in its Fable re-check; I asked that the deviation (decoding `hv_get_support` instead of Lilu symbol resolution) be explicit and fail closed, with PHASE2-PLAN updated to match.
+
 **22:4xZ WIRELESS Lead launched (#18, `mcp:launch:c3ee72db…`, Opus xhigh).**
 - **#24 AirDrop:** the likely root cause is that `updateInterfaceDataStats` is never called, so AWDL never enters Data mode (from #17 via ax210-airdrop-awdl). DFS is likely a red herring.
 - **#1:** offchan=0 is a workaround to remove.
