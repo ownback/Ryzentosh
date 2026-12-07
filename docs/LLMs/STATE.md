@@ -3,6 +3,19 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**01:2xZ E-1 KEPT, v4 verified, PLATFORM#15 merged; the bench is with WIRELESS for captures.**
+- **Helper v4 hardware test** (00:59Z, static then off 5 s apart): the race happened ("static, expected off, writing again" at 01:00:33) and v4 fixed it, ending "off", rc 0. Posted in #9.
+- **E-1 (EFI#29, RyzentoshSSE removed):**
+  - Baseline on d079c0c: PASS. Staged under the lock: live **cdbb9206**, config 1d57a57d; OC.prev = 763f63cb. Rebooted at 01:08:30Z (back in 25 s).
+  - e1-check: **PASS WITH COST**. The first PassKit call waits 20.7 s (passd retries 29.6 s once); the warm call is instant; the result is the same false as the baseline; no crashes or panics.
+  - PLATFORM e1-sse.sh: INCONCLUSIVE, only because no human saw the screen. That check moves to the RC soak.
+  - **Kept as the dev baseline. The lock is free.** Evidence: bench `~/Library/Logs/ryzentosh-e1/`.
+- **GPU 1C-b deferred** (GPU parked; EFI#28 stays as the record).
+- **PLATFORM#15 merged** (40be0e7): USB P-checks, E-1 collector, NVMe doc, rc1 manifest (zip 0a370fc7…). v0.1.0-rc1 = git tag only, no public release.
+- **CPU#2 open** (ADR-0001): TCXc + PCPT keys, MCE personality on IOPlatformExpertDevice (score 1000). Fable review running. TC0P loss accepted for 0.1. Registry rows added (c4c3e55).
+- **EFI order now:** USB → #31 NVMe → #33 hygiene → CPU → 3c SIP/SecureBoot → #32 boot-args → RC (`RELEASE-0.1.md` updated). Licence blockers are listed there. EFI#30 = release skeleton (`release/prepare-config.py`).
+- Next on the bench: WIRELESS captures (≤45 min), then USB or #31.
+
 **00:46Z Root read, bench known-networks (scheduled, before the soak's off):** UserSetting=static (set 20:40:29Z), cached private MAC present. **ModeSystemSetting, EvaluationState and EvaluatedAt are absent**, so nothing was evaluated during the static soak. Sent to WIRELESS.
 
 **00:4xZ Owner: non-GPU release first. Plan `docs/LLMs/RELEASE-0.1.md` (0.1.0-alpha, GPU-neutral EFI).**

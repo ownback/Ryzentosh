@@ -25,20 +25,30 @@ One EFI package for this machine (ASUS ROG STRIX B650E-I, Ryzen 9 7900X3D, macOS
 Removed in 0.1 (workarounds or replaced): RyzentoshSSE, USBToolBox, UTBMap, SMCProcessorAMD, AppleMCEReporterDisabler. Each removal is only made once its replacement has passed its candidate boot. Otherwise the old piece stays and the notes say so.
 
 ## Order on the bench (one EFI change at a time, under the lock, each with a dry run, Fable and rollback)
-1. GPU rung 1C-b (already packaged), then the GPU is parked.
-2. E-1: RyzentoshSSE removed.
-3. USB: RyzentoshPlatform.kext in, USBToolBox + UTBMap out.
-4. NVMe built-in property, plus the boot-args cleanup (one candidate if the Fable review agrees; otherwise two).
-5. RyzentoshCPU.kext v0.1 in, SMCProcessorAMD + AppleMCEReporterDisabler out.
-6. **RC**: the release config from the merged pieces. Boot, then a 24 h soak on the dev install: sleep/wake, USB, audio, Ethernet, Wi-Fi/BT, iCloud services, sensors, no panics.
-7. release-manager: manifest, checksums, notes, licences, matrix rows. **Owner OK**, then the pre-release.
+Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/boot-args step.
+1. ~~E-1: RyzentoshSSE removed~~ **done, kept** (EFI#29, live cdbb9206, 01:08Z boot). e1-check PASS WITH COST: the first PassKit call per boot waits ~21 s (passd retries once, 29.6 s), the result is the same as with the stand-in, and there are no crashes or panics. The human UI/desktop-stall check moves to the RC.
+2. USB: RyzentoshPlatform.kext v0.1.0-rc1 in, USBToolBox + UTBMap out.
+3. NVMe built-in (EFI#31). Three sleep/wake cycles on the baseline too.
+4. Hygiene (EFI#33): ResizeAppleGpuBars 0; AMFIPass and `ipc_control_port_options=0` out; `phxdebug` out; HfsPlus → OpenHfsPlus.
+5. RyzentoshCPU.kext v0.1 (CPU#2) in, SMCProcessorAMD + AppleMCEReporterDisabler out.
+6. SIP enabled (csr 0) + SecureBootModel Default (3c), if the kext set links under Apple Secure Boot.
+7. Boot-args cleanup (EFI#32): `-v keepsyms=1 debug=0x100` go last, because the on-screen panic is the only panic evidence while `DisableVariableWrite` blocks the NVRAM panic log. `pci=0x8000000` stays (justified in EFI#33: 10-bit tags on GPP7 silence the MT7922 and I225-V).
+8. **RC**: release config (`release/` in EFI#30) plus the dev overlay, compared mechanically. Boot, then a 24 h soak with a hands-on owner checklist (sleep/wake, USB, audio, Ethernet, Wi-Fi/BT, iCloud, sensors, Wallet/Safari/Music for E-1, no panics).
+9. release-manager: manifest, checksums, notes, licences, matrix rows. **Owner OK**, then the pre-release. Component tags (PLATFORM, CPU, ACPI) are git tags only until then: no public downloads.
 
 Each step that passes becomes the new dev EFI baseline: the next candidate builds on it, and the rollback target moves forward.
+
+## Licence blockers for a public zip (EFI Lead, 2026-12-07)
+- HfsPlus.efi (Apple proprietary) → OpenHfsPlus.efi (step 4).
+- AMFIPass (closed, all rights reserved) → removed (step 4).
+- USBToolBox (no licence) → leaves in step 2. If USB fails, there is no shippable USB map.
+- AppleMCEReporterDisabler (no licence) → leaves in step 5.
 
 ## Owner decisions (recorded; the defaults apply unless the owner says otherwise)
 - SMBIOS model: **MacPro7,1** for 0.1 (the RB-0003c re-evaluation comes later).
 - Whether the owner's daily moves to the 0.1 EFI: later, the owner's choice after the RC soak.
-- Publishing the pre-release: final OK at step 7.
+- Publishing the pre-release: final OK at step 9.
+- SIP and SecureBootModel: the release aims for SIP on and Apple Secure Boot (Orchestrator default, step 6). If that fails, the notes say what is needed and why.
 
 ## Not in 0.1
 The GPU (dGPU and iGPU), Ryzentosh-POST (the 0.1 install is a documented manual EFI copy), Hypervisor.framework, CPU power management, RyzentoshWireless.kext, sleep SSDT (only with evidence).
