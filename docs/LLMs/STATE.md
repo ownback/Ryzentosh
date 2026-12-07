@@ -3,6 +3,11 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**18:3xZ RC SOAK ENDED (owner, early) at T+12h27 (18:28:26Z), 29 samples, all clean** (boottime 1796623254 constant, WindowServer 199, 0 reports/panics, Wi-Fi/BT/usbmap/CPU OK). Sampler stopped, scheduled check 687b2a7b deleted.
+- **Owner scope for the post-soak session:** no spare stick (BOOTx64 stick boot stays untested), no BIOS photos. The owner does restart/shutdown/cold boot/Recovery, then the release files without and with Wi-Fi, then back to development.
+- **fetch-wireless.py --download on macOS reproduces rc-rel byte for byte** (ff7646b9).
+- **Staged now: `rc-rel-nowifi`** (release config, Target 0, no MtkWireless), live lines 39e89156, OC.prev = rc-a df00102e. The bench is offline in that boot (no Wi-Fi, no Ethernet), so the owner runs `sh ~/e1-tests/stage-wifi.sh` (efi-stage works offline: local AMD_Vanilla clone), which stages rc-rel-fetched (expected 5368108a), then reboots. Then postrc (EFI Lead syncs and dry-runs).
+
 **18:1xZ Owner decision: stop the RC soak early when the owner gets home** (about T+12–14h instead of 24h), then run the post-soak bench session. The release notes must state the real soak length. All samples through 17:57Z are clean.
 
 **07:5xZ PLATFORM#17 MERGED (07173d9, squash, branch kept): USB per-port rows closed by desk evidence.** 10/17 confirmed physically; the 6 SS nodes and the pairing are firmware/spec only (never seen with USB 3); front panel unmapped by design. The rc1 tag stays valid (zip/Info.plist unchanged). The release matrix wording is in RELEASE-0.1.md.
