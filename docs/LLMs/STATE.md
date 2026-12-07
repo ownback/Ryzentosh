@@ -3,6 +3,10 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**05:4xZ #32 boot-args KEPT. Dev EFI = bootargs-c, staged 5e137708 (OC.prev = sip-a 08dac14a). All candidate steps for 0.1 are done; next is the RC.**
+- First non-verbose boot: reboot at 05:41:07Z, boottime 05:40:59Z, ssh after ~40 s. `kern.bootargs` and `nvram boot-args` both read `pci=0x8000000`; WindowServer up, 2560×1440; SIP enabled, policy %01; all kexts loaded; Wi-Fi/BT up; USB verify-live ok; CPU p-checks 0 failed; one banner; `last reboot` shows exactly one boot since staging; no RestrictEvents warnings.
+- Next: the EFI Lead builds the RC tree (release config #30 + RC overlay, SIP on). Then I stage it, boot it and start a 24 h soak, and the owner's checklist runs during the soak.
+
 **05:3xZ 3c (EFI#36) KEPT: SIP on + Apple Secure Boot. Dev EFI = sip-a, staged 08dac14a (OC.prev = usb-a 62bdd36c).**
 - Boot 05:29:25Z: csrutil enabled, authenticated-root enabled, csr %00%00%00%00, AppleSecureBootPolicy %01, HardwareModel j160ap, boot.efi log SB:P 0x1 with the j160ap.im4m KC manifest. Aux KC hash unchanged (119bfd4b…).
 - All third-party kexts load under Secure Boot (MtkWireless, RyzentoshCPU, NVMeFix, Lilu, VirtualSMC, RestrictEvents, BlueToolFixup). Wi-Fi/BT up, USB verify-live ok, CPU p-checks 0 failed, no panic.
