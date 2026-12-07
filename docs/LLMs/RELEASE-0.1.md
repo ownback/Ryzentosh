@@ -54,6 +54,7 @@ Each step that passes becomes the new dev EFI baseline: the next candidate build
 - **iPhone over Bluetooth:** an iPhone pairs, but no Bluetooth connection stays up afterwards. AirPods and other accessories are untested in this RC (#12).
 - **AirPlay:** AirPlay to this Mac works over a shared Wi-Fi network. Accept appears when you hover over the request or click and hold it. Peer-to-peer AirPlay (no shared Wi-Fi network) isn't supported by the Wi-Fi driver (#9).
 - **Wi-Fi (#4):** after joining a network, the router can be unreachable for up to a few minutes; it recovers by itself. Seen with private and hardware addresses. The cause is suspected on the router side.
+- **USB (PLATFORM#17, desk evidence, 2026-12-07):** 10 of 17 mapped ports are confirmed physically (every USB 2 half plus the internal audio and Bluetooth), consistent with the BIOS 4005 `_UPC`/`_PLD` and ASUS's connector counts. **The 6 USB 3 (SS) nodes and the USB 2↔3 pairing come from firmware and spec only; they have never been seen with a USB 3 device.** Worst case: a USB 3 device runs at USB 2 speed on one connector. Front-panel headers are deliberately not mapped (15-port limit). Chipset port 17 is open and harmless.
 - Owner results on the RC: Safari/Wallet/Music quick, USB audio works, display sleep works, AirPlay audio and mirroring work. Handoff is untested (needs iCloud). Ethernet is untested (no cable).
 
 ## Owner decisions (recorded; the defaults apply unless the owner says otherwise)
