@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**00:46Z Root read, bench known-networks (scheduled, before the soak's off):** UserSetting=static (set 20:40:29Z), cached private MAC present. **ModeSystemSetting, EvaluationState and EvaluatedAt are absent**, so nothing was evaluated during the static soak. Sent to WIRELESS.
+
 **00:4xZ Owner: non-GPU release first. Plan `docs/LLMs/RELEASE-0.1.md` (0.1.0-alpha, GPU-neutral EFI).**
 - Owner: "focus on everything else that's not the GPU: ACPI, PLATFORM, CPU, EFI ... and a release out". The GPU is parked after rung 1C-b (already packaged).
 - Bench order: 1C-b → E-1 (SSE out) → USB (RyzentoshPlatform in, USBToolBox/UTBMap out) → NVMe built-in + boot-args cleanup → RyzentoshCPU v0.1 (sensors + MCE personality) → RC + 24 h soak → release-manager → owner OK → pre-release.
