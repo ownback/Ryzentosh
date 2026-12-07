@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**07:1xZ Owner checklist on the RC (soak T+1:15), part 1:**
+- Safari, Wallet and Music all open quickly: **E-1 UI check passes**, no stall.
+- Audio over the USB Realtek card works.
+- **AirDrop works both ways** (devices visible, files sent and received). Throughput is low: 100 MB in about 5 min (~0.3 MB/s). This is a WIRELESS finding (AWDL data path) for the WIRELESS Lead, and a known limitation for 0.1.
+- Handoff: N/A, needs iCloud (the bench is signed out).
+- **AirPlay to the Mac: not visible on the phone** (screen mirroring and Music audio). The Mac advertises no `_airplay`/`_raop` Bonjour service; `_companion-link` is seen, so mDNS works. First suspect is the receiver setting ("Current User" can't work without iCloud). The owner checks System Settings next. Screen mirroring may fail anyway without GPU video decode.
+- A USB plug logger runs on the bench for 45 min (`~/usbwatch/log.txt`, 07:18Z start, no serials) for the per-port checks.
+
 **07:0xZ #12 MERGED (649d584, squash, branch kept).** The 0.1.0-alpha draft (notes, MANIFEST, LICENSES incl. Lilu/OpenCore/OpenHfsPlus notices, matrix, `tools/release/`, `fetch-wireless.py`) is on main. Round-4 zip 99e854d6… (47 files plus the manifest); the final build rebuilds it with `inputs.efi_commit` bumped. On main I also fixed CI: dropped a home path from STATE (2e364f9; older commits still hold it, and history stays unrewritten unless the owner asks), allowed upstream `/Users/runner` paths, and moved the SPDX line of `tools/probes/macos-gpu-probe.m` to the top (64da43b).
 - Open before publishing: `efibootmgr` boot-entry verification; BOOTx64 stick boot; no-kext boot on reltest bytes only, then fetch+boot; the full RPSL/RCSL texts (the OC tag only links them); the BIOS settings list; the owner checklist; the soak end (~12-08 06:00Z); the owner's OK.
 
