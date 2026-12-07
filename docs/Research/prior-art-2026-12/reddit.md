@@ -39,3 +39,5 @@ Read only. Nothing was posted, voted on or logged in to. Requests were spaced at
 | 2022-11-28 | r/Ryzentosh | [hypervisor.framework has been decompiled!](https://www.reddit.com/r/Ryzentosh/comments/z6zxv8/hypervisorframework_has_been_decompiled/) | crosspost from r/AmdOSX, no body |
 
 NootedRed forks linked from r/hackintosh (for example steve12311/NootedRed, 2026-10-04) fall under the ChefKiss licence. They were recorded by name only and not opened.
+
+PullPush also returned r/hackintosh `kext` results from 2026. Of these, only [AppleIGC traffic-stall fix](https://www.reddit.com/r/hackintosh/comments/1wiogac/ive_made_a_patch_on_appleigckext_that_fixes/) (I225/I226, 2026-09-17) matters to us, and it was recorded list-only. r/hackintoshers, r/osx86 (2026) and r/AmdOSX returned no data for hypervisor, SVM, AMD-V or kext.

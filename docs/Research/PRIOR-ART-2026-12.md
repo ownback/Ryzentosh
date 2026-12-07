@@ -51,7 +51,7 @@ Read-only survey. Nothing was built or run, and every hardware claim below is th
 **Counts:**
 - 40 new shallow clones in `repositories/`: 37 from the scout, including SMCProcessorAMD (already registered, now cloned), and 3 added later (metal2vulkan, reims-vgpu, 780m-hackintosh).
 - 6 of them carry a STUDY-ONLY marker.
-- 51 new registry entries: 39 cloned, 12 list-only or prohibited. **Reddit was mostly unreachable**; see the limits section.
+- 52 new registry entries: 39 cloned, 13 list-only or prohibited. **Reddit was mostly unreachable**; see the limits section.
 
 ## Ranked per track, with hand-offs for Leads
 
@@ -162,6 +162,7 @@ Hand-offs for the **WIRELESS Lead:**
 ### PLATFORM and tests
 
 - [watchthelight-labs/WTLHackintoshTest](https://github.com/watchthelight-labs/WTLHackintoshTest) @3e6a576 (ISC, copy): 119 probes, including Metal features, VideoToolbox, display modes, AWDL and WindowServer stability, plus an A/B diff report. **Test-engineer / control-plane `tests/`:** use them as acceptance oracles for GPU, WIRELESS and PLATFORM.
+- [SongXiaoXi/AppleIGC](https://github.com/SongXiaoXi/AppleIGC) (no licence on GitHub, list only): a third-party Intel I225/I226 driver with a 2026-09 traffic-stall fix. Our board's I225-V is a PLATFORM row; it is parked while the bench has no Ethernet cable.
 
 ### EFI / boot (Ryzentosh-EFI)
 
