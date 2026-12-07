@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**18:1xZ Owner decision: stop the RC soak early when the owner gets home** (about T+12–14h instead of 24h), then run the post-soak bench session. The release notes must state the real soak length. All samples through 17:57Z are clean.
+
 **07:5xZ PLATFORM#17 MERGED (07173d9, squash, branch kept): USB per-port rows closed by desk evidence.** 10/17 confirmed physically; the 6 SS nodes and the pairing are firmware/spec only (never seen with USB 3); front panel unmapped by design. The rc1 tag stays valid (zip/Info.plist unchanged). The release matrix wording is in RELEASE-0.1.md.
 
 **07:4xZ Soak T+1:42, monitor off (OLED; the owner is away until the post-soak session).** Sample clean: boottime unchanged, WindowServer 199, no reports, Wi-Fi/BT up, pings 0 % loss, usbmap ok, CPU 0 failed. The klog count rose to 430 from AWDL chatter after the AirDrop/AirPlay tests ("changing" slipped past the filter). Filter fixed (abecf20), and the **sampler restarted as pid 8430** (log unchanged); new count 3. The display was turned off with `pmset displaysleepnow`. If the picture doesn't return after the monitor is powered on, that's expected on the GOP framebuffer; restart remotely at the post-soak session, never a hard reset.
