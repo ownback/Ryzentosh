@@ -1,0 +1,366 @@
+{
+  "release": "0.1.0-alpha",
+  "zip_root": "Ryzentosh-0.1.0-alpha",
+  "inputs": {
+    "efi_repo": "https://github.com/ownback/Ryzentosh-EFI",
+    "efi_branch": "release/0.1-rc (PR #37, stacked on release/0.1-skeleton, PR #30)",
+    "efi_commit": "aa237ba0a796aa91650b2ee97c8b883a65fe3c74",
+    "rc_tree": "Ryzentosh-EFI temp/rc-a, efi-stage sha_tree 1edbb245bb53657e9192c0454272c6e6ce99295330d3fddaf4627c15f10c8d7f (the tree booted for the 24 h soak; its config.plist is the rc overlay and is NOT shipped)",
+    "release_config": "EFI/OC/config.plist at the efi_commit, sha256 2a03d962a05eb6eaf88864d7fbabadb12c15caea849e046e0e0f746ce586e2cd (checked with: python3 -I release/overlay.py check release EFI/OC/config.plist = PASS)"
+  },
+  "components": [
+    {
+      "id": "opencorepkg",
+      "name": "OpenCore boot loader and OpenRuntime",
+      "version": "1.0.8",
+      "licence": "BSD-3-Clause AND BSD-2-Clause-Patent",
+      "licence_files": [
+        "BSD-3-Clause-OpenCorePkg.txt",
+        "BSD-2-Clause-Patent-EDK2.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/OpenCorePkg",
+        "tag": "1.0.8",
+        "commit": "6fe4d15cb66596d99d8cfedce69d8fc6dad71886",
+        "archive": "https://github.com/acidanthera/OpenCorePkg/releases/download/1.0.8/OpenCore-1.0.8-RELEASE.zip",
+        "archive_sha256": "2011e8b7216ecb2645d97ea710df965947edd406846e92050b9bc4190be6d27b",
+        "member": "X64/EFI/OC/OpenCore.efi, X64/EFI/OC/Drivers/OpenRuntime.efi, X64/EFI/BOOT/BOOTx64.efi"
+      },
+      "paths": [
+        "EFI/BOOT/BOOTx64.efi",
+        "EFI/OC/OpenCore.efi",
+        "EFI/OC/Drivers/OpenRuntime.efi"
+      ],
+      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent)."
+    },
+    {
+      "id": "openhfsplus",
+      "name": "OpenHfsPlus (HFS+ driver for USB installers)",
+      "version": "1.0.8 (Staging)",
+      "licence": "BSD-3-Clause (fsw: Pfisterer 2006, Agner 2012, Yaroshchuk 2020, Somlo 2017)",
+      "licence_files": [
+        "OpenHfsPlus-fsw-NOTICES.txt",
+        "BSD-3-Clause-OpenCorePkg.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/OpenCorePkg",
+        "tag": "1.0.8",
+        "path": "Staging/OpenHfsPlus",
+        "archive": "https://github.com/acidanthera/OpenCorePkg/releases/download/1.0.8/OpenCore-1.0.8-RELEASE.zip",
+        "archive_sha256": "2011e8b7216ecb2645d97ea710df965947edd406846e92050b9bc4190be6d27b",
+        "member": "X64/EFI/OC/Drivers/OpenHfsPlus.efi"
+      },
+      "paths": [
+        "EFI/OC/Drivers/OpenHfsPlus.efi"
+      ],
+      "note": "Replaces Apple's proprietary HfsPlus.efi, which is not redistributable. OpenCore marks it a staging driver."
+    },
+    {
+      "id": "openshell",
+      "name": "OpenShell (UEFI shell tool)",
+      "version": "1.0.8",
+      "licence": "BSD-2-Clause-Patent (EDK II ShellPkg with OpenCorePkg patches) AND BSD-3-Clause (OpenCorePkg)",
+      "licence_files": [
+        "BSD-2-Clause-Patent-EDK2.txt",
+        "BSD-3-Clause-OpenCorePkg.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/OpenCorePkg",
+        "tag": "1.0.8",
+        "archive": "https://github.com/acidanthera/OpenCorePkg/releases/download/1.0.8/OpenCore-1.0.8-RELEASE.zip",
+        "archive_sha256": "2011e8b7216ecb2645d97ea710df965947edd406846e92050b9bc4190be6d27b",
+        "member": "X64/EFI/OC/Tools/OpenShell.efi"
+      },
+      "paths": [
+        "EFI/OC/Tools/OpenShell.efi"
+      ],
+      "note": "Licence taken from OpenCore's Docs/Flavours.md (\"a variant of the EDK II UEFI Shell\") and the ShellPkg patches in OpenCorePkg/Patches; not read from the binary. Optional tool: it can be dropped from the zip without effect on boot."
+    },
+    {
+      "id": "lilu",
+      "name": "Lilu",
+      "version": "1.7.2",
+      "licence": "BSD-3-Clause AND APSL-2.0 (xnu qsort in kern_qsort.cpp)",
+      "licence_files": [
+        "BSD-3-Clause-Lilu.txt",
+        "APSL-2.0.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/Lilu",
+        "tag": "1.7.2",
+        "commit": "e4748cc081bf060302c7d3c44a643ce1d11b7e1d",
+        "archive": "https://github.com/acidanthera/Lilu/releases/download/1.7.2/Lilu-1.7.2-RELEASE.zip",
+        "archive_sha256": "53967d7dcfaab01023a33df2e969a89522f13d6654a6a56ac4711b62dabf3ab8",
+        "member": "Lilu.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/Lilu.kext"
+      ],
+      "note": "Apple-derived file Sources/kern_qsort.cpp carries the Apple Public Source License 2.0 header. Source of the shipped binary: the Lilu 1.7.2 tag."
+    },
+    {
+      "id": "virtualsmc",
+      "name": "VirtualSMC",
+      "version": "1.3.8",
+      "licence": "BSD-3-Clause AND APSL-2.0 (Apple xnu header Private/thread_status.h)",
+      "licence_files": [
+        "BSD-3-Clause-VirtualSMC.txt",
+        "APSL-2.0.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/VirtualSMC",
+        "tag": "1.3.8",
+        "commit": "b15991dd87e36a102bf159ea56490e3126245590",
+        "archive": "https://github.com/acidanthera/VirtualSMC/releases/download/1.3.8/VirtualSMC-1.3.8-RELEASE.zip",
+        "archive_sha256": "2e29a8aaf91b4eb0bcdf5913ed17e70f5cf76531122acd4132eff7813a54de8b",
+        "member": "Kexts/VirtualSMC.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/VirtualSMC.kext"
+      ],
+      "note": "Apple-derived header VirtualSMC/Private/thread_status.h carries the APSL 2.0 header. Only VirtualSMC.kext ships, none of the Sensors plugins. Source: the VirtualSMC 1.3.8 tag."
+    },
+    {
+      "id": "nvmefix",
+      "name": "NVMeFix",
+      "version": "1.1.3",
+      "licence": "BSD-3-Clause AND GPL-2.0 (nvme_apst.cpp, nvme.h, nvme_quirks.cpp/.hpp are derived from the Linux NVMe driver, Intel copyright); treat the binary as GPL-2.0",
+      "licence_files": [
+        "BSD-3-Clause-NVMeFix.txt",
+        "GPL-2.0-only.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/NVMeFix",
+        "tag": "1.1.3",
+        "commit": "6358326a01a051f888fc38ab80efea86d64574a5",
+        "archive": "https://github.com/acidanthera/NVMeFix/releases/download/1.1.3/NVMeFix-1.1.3-RELEASE.zip",
+        "archive_sha256": "e1d5657ab7ac31f69771708f7b80bf218ab9aa0b8e4c4fe6ff943983037e3dfb",
+        "member": "NVMeFix.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/NVMeFix.kext"
+      ],
+      "note": "Four source files carry SPDX GPL-2.0 under a BSD banner; upstream's LICENSE.txt also appends the Linux kernel licence notice. The file headers say BSD, the SPDX lines say GPL-2.0: the combined binary is shipped as GPL-2.0 with the source offer.",
+      "source_offer": "source archive shipped as a release asset (GPL-2.0 section 3)"
+    },
+    {
+      "id": "restrictevents",
+      "name": "RestrictEvents",
+      "version": "1.1.6",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "BSD-3-Clause-RestrictEvents.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/RestrictEvents",
+        "tag": "1.1.6",
+        "commit": "3ff8491859606f95957c0cc1dcdf2233a0e1a459",
+        "archive": "https://github.com/acidanthera/RestrictEvents/releases/download/1.1.6/RestrictEvents-1.1.6-RELEASE.zip",
+        "archive_sha256": "98170dfae195ddd28b5d95e3f040125a13ca783bcb9bd1e5b8c588e217b14ee6",
+        "member": "RestrictEvents.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/RestrictEvents.kext"
+      ]
+    },
+    {
+      "id": "bluetoolfixup",
+      "name": "BlueToolFixup (from BrcmPatchRAM)",
+      "version": "2.7.2",
+      "licence": "GPL-2.0",
+      "licence_files": [
+        "GPL-2.0-BrcmPatchRAM.txt"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/acidanthera/BrcmPatchRAM",
+        "tag": "2.7.2",
+        "commit": "aef376bb1e7e27cabc61da7edfb1a88fac7f7acc",
+        "archive": "https://github.com/acidanthera/BrcmPatchRAM/releases/download/2.7.2/BrcmPatchRAM-2.7.2-RELEASE.zip",
+        "archive_sha256": "e1c1c55347526d031a8ae2fdd1f52efa3019161e497fb38e1cfa809752f8af21",
+        "member": "BlueToolFixup.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/BlueToolFixup.kext"
+      ],
+      "source_offer": "source archive shipped as a release asset (GPL-2.0 section 3)",
+      "note": "BlueToolFixup.cpp has no licence header of its own; the repository's LICENSE (GPL-2.0) applies."
+    },
+    {
+      "id": "mtkwireless-wifi",
+      "name": "MtkWirelessWifi (MT7922 Wi-Fi)",
+      "version": "1.1.3",
+      "licence": "GPL-2.0-only (the MediaTek firmware images inside are under LICENCE.mediatek, see mediatek-firmware)",
+      "licence_files": [
+        "GPL-2.0-only.txt",
+        "LICENCE.mediatek"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/Dino-VN/MtkWireless",
+        "tag": "v1.1.3",
+        "commit": "424f976f85b606f6b73b05e9a1f3db6c9c0fa30c",
+        "archive": "https://github.com/Dino-VN/MtkWireless/releases/download/v1.1.3/MtkWireless-1.1.3-RELEASE.zip",
+        "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b",
+        "member": "MtkWirelessWifi.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/MtkWirelessWifi.kext"
+      ],
+      "source_offer": "source archive shipped as a release asset (GPL-2.0 section 3)"
+    },
+    {
+      "id": "mtkwireless-bt",
+      "name": "MtkWirelessBT (MT7922 Bluetooth firmware loader)",
+      "version": "1.1.3",
+      "licence": "GPL-3.0-only (bundles google-libsbc, Apache-2.0; MediaTek firmware under LICENCE.mediatek)",
+      "licence_files": [
+        "GPL-3.0-only.txt",
+        "LICENCE.mediatek"
+      ],
+      "source": {
+        "type": "upstream release",
+        "repo": "https://github.com/Dino-VN/MtkWireless",
+        "tag": "v1.1.3",
+        "commit": "424f976f85b606f6b73b05e9a1f3db6c9c0fa30c",
+        "archive": "https://github.com/Dino-VN/MtkWireless/releases/download/v1.1.3/MtkWireless-1.1.3-RELEASE.zip",
+        "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b",
+        "member": "MtkWirelessBT.kext"
+      },
+      "paths": [
+        "EFI/OC/Kexts/MtkWirelessBT.kext"
+      ],
+      "source_offer": "source archive shipped as a release asset (GPL-3.0 section 6)"
+    },
+    {
+      "id": "mediatek-firmware",
+      "name": "MediaTek MT7922/MT7921 firmware images embedded (zlib, .incbin) in both MtkWireless kexts",
+      "version": "see firmware table in LICENSES.md",
+      "licence": "LicenseRef-LICENCE.mediatek (linux-firmware: \"Redistributable\")",
+      "licence_files": [
+        "LICENCE.mediatek"
+      ],
+      "source": {
+        "type": "linux-firmware",
+        "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git",
+        "note": "Seven files in MtkWireless v1.1.3 firmware/, each byte-identical to a published linux-firmware revision; commits are in LICENSES.md"
+      },
+      "paths": [],
+      "embedded_in": [
+        "EFI/OC/Kexts/MtkWirelessWifi.kext/Contents/MacOS/MtkWirelessWifi",
+        "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/MacOS/MtkWirelessBT"
+      ]
+    },
+    {
+      "id": "ryzentosh-platform",
+      "name": "RyzentoshPlatform (USB port map, codeless)",
+      "version": "0.1.0-rc1",
+      "licence": "BSD-3-Clause",
+      "licence_files": [
+        "BSD-3-Clause-RyzentoshPlatform.txt"
+      ],
+      "source": {
+        "type": "own repo (git tag, no GitHub release)",
+        "repo": "https://github.com/ownback/Ryzentosh-PLATFORM",
+        "tag": "v0.1.0-rc1",
+        "commit": "40be0e72e3df602453a0ea32ff7750b7b3eadebc",
+        "archive": "RyzentoshPlatform.kext.zip built by tools/build.sh at the tag",
+        "archive_sha256": "0a370fc7be4cba5f64c141cf155fb2db0de8d95b1b4ceb330a54386b43458deb"
+      },
+      "paths": [
+        "EFI/OC/Kexts/RyzentoshPlatform.kext"
+      ]
+    },
+    {
+      "id": "ryzentosh-cpu",
+      "name": "RyzentoshCPU (TCXc/PCPT sensors + MCE block)",
+      "version": "0.1.0-rc1",
+      "licence": "MIT (carries BSD-3-Clause code from the Lilu and VirtualSMC SDK headers)",
+      "licence_files": [
+        "MIT-RyzentoshCPU.txt",
+        "BSD-3-Clause-Lilu-SDK-in-RyzentoshCPU.txt",
+        "BSD-3-Clause-VirtualSMC-SDK-in-RyzentoshCPU.txt"
+      ],
+      "source": {
+        "type": "own repo (git tag, no GitHub release)",
+        "repo": "https://github.com/ownback/Ryzentosh-CPU",
+        "tag": "v0.1.0-rc1",
+        "commit": "9ccab28ce844c622b805c9ceab7a18db3aa7798f",
+        "archive": "RyzentoshCPU-0.1.0.zip built with make package (CLT + KDK 25G241)",
+        "archive_sha256": "b050e5a3b66758752ee227a7888c0a60d93668bf4071abdbb154ab8cf32264a5"
+      },
+      "paths": [
+        "EFI/OC/Kexts/RyzentoshCPU.kext"
+      ]
+    },
+    {
+      "id": "ryzentosh-acpi",
+      "name": "Ryzentosh-ACPI SSDTs (SSDT-CPUR, SSDT-EC-USBX)",
+      "version": "0.1.0",
+      "licence": "MIT (Ryzentosh contributors; derived from Vermilion MIT output)",
+      "licence_files": [
+        "MIT-RyzentoshACPI.txt",
+        "MIT-Vermilion-SSDT.txt"
+      ],
+      "source": {
+        "type": "own release",
+        "repo": "https://github.com/ownback/Ryzentosh-ACPI",
+        "tag": "v0.1.0",
+        "commit": "3a3248756440d8530c9b1bf085a98a7ea196d44c",
+        "archive": "https://github.com/ownback/Ryzentosh-ACPI/releases/tag/v0.1.0",
+        "archive_sha256": "SHA256SUMS asset bcdf3f62f5f7307134ed7bf8fc2b1c90766847162a2e625796307001a5b53a24"
+      },
+      "paths": [
+        "EFI/OC/ACPI/SSDT-CPUR-B650EI.aml",
+        "EFI/OC/ACPI/SSDT-EC-USBX-B650EI.aml"
+      ]
+    },
+    {
+      "id": "ryzentosh-efi-config",
+      "name": "Release config.plist, kernel-patches.json, prepare-config.py",
+      "version": "0.1.0-alpha",
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors",
+      "licence_files": [
+        "BSD-3-Clause-OpenCorePkg.txt",
+        "MIT-Vermilion-SSDT.txt"
+      ],
+      "source": {
+        "type": "own repo",
+        "repo": "https://github.com/ownback/Ryzentosh-EFI",
+        "branch": "release/0.1-rc",
+        "commit": "aa237ba0a796aa91650b2ee97c8b883a65fe3c74"
+      },
+      "paths": [
+        "EFI/OC/config.plist",
+        "kernel-patches.json",
+        "prepare-config.py",
+        "LICENSE"
+      ],
+      "note": "The AMD_Vanilla kernel patches (no licence published upstream) are not in the zip: kernel-patches.json pins them and prepare-config.py downloads them on the user's machine."
+    },
+    {
+      "id": "release-docs",
+      "name": "Release notes, licence index and licence texts",
+      "version": "0.1.0-alpha",
+      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence",
+      "licence_files": [],
+      "source": {
+        "type": "control plane",
+        "repo": "https://github.com/ownback/Ryzentosh",
+        "path": "docs/Releases/0.1.0-alpha"
+      },
+      "paths": [
+        "NOTES.md",
+        "LICENSES.md",
+        "LICENSES/"
+      ]
+    }
+  ]
+}
