@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT (Ryzentosh control plane)
 // RB-0010 macOS GPU API probe: Metal (families, features, MSL versions, mesh/RT pipeline builds, MetalFX,
 // Metal 4 presence), VideoToolbox (hardware decode/encode per codec), OpenGL (CGL), OpenCL and display
 // (refresh range, EDR headroom).
@@ -16,7 +17,6 @@
 //   ./macos-gpu-probe --metal4   # Metal 4 object creation only (may abort on non-Metal-4 GPUs)
 //   ./macos-gpu-probe            # metal, vt, gl, cl, display in one process (prefer the script)
 //
-// SPDX-License-Identifier: MIT (Ryzentosh control plane)
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
