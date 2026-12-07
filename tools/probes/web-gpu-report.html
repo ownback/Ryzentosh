@@ -58,7 +58,7 @@
         const a = await within(navigator.gpu.requestAdapter(pref ? { powerPreference: pref } : {}), 10000, 'requestAdapter');
         const tag = `webgpu[${pref || 'default'}]`;
         if (!a) { log(tag, 'requestAdapter returned null'); continue; }
-        const info = a.info || (a.requestAdapterInfo ? await a.requestAdapterInfo() : {});
+        const info = a.info || (a.requestAdapterInfo ? await within(a.requestAdapterInfo(), 5000, 'requestAdapterInfo') : {});
         log(`${tag}.info`, { vendor: info.vendor, architecture: info.architecture, device: info.device, description: info.description });
         log(`${tag}.isFallbackAdapter`, a.isFallbackAdapter ?? (info.isFallbackAdapter ?? 'n/a'));
         log(`${tag}.features`, [...a.features].sort().join(' '));
@@ -69,8 +69,8 @@
           const d = await within(a.requestDevice(), 10000, 'requestDevice');
           d.pushErrorScope('validation');
           const m = d.createShaderModule({ code: '@compute @workgroup_size(1) fn main() {}' });
-          await d.createComputePipelineAsync({ layout: 'auto', compute: { module: m, entryPoint: 'main' } });
-          const err = await d.popErrorScope();
+          await within(d.createComputePipelineAsync({ layout: 'auto', compute: { module: m, entryPoint: 'main' } }), 10000, 'createComputePipelineAsync');
+          const err = await within(d.popErrorScope(), 5000, 'popErrorScope');
           log(`${tag}.device`, err ? 'validation error ' + err.message : 'ok (compute pipeline created)');
           d.destroy();
         } catch (e) { log(`${tag}.device`, 'error ' + e); }

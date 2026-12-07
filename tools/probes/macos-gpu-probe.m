@@ -116,8 +116,9 @@ static void probeMetalDevice(id<MTLDevice> d, NSUInteger idx) {
     for (size_t i = 0; i < sizeof kFamilies / sizeof *kFamilies; i++)
         if ([d supportsFamily:(MTLGPUFamily)kFamilies[i].v]) [fams addObject:@(kFamilies[i].n)];
     out(@"  supportsFamily: %@", [fams componentsJoinedByString:@" "]);
-    for (NSUInteger s = 1; s <= 8; s *= 2)
-        if (![d supportsTextureSampleCount:s]) { out(@"  maxTextureSampleCount: <%lu", (unsigned long)s); break; }
+    NSUInteger maxSamples = 0;
+    for (NSUInteger s = 1; s <= 8; s *= 2) { if (![d supportsTextureSampleCount:s]) break; maxSamples = s; }
+    out(@"  maxTextureSampleCount (of 1/2/4/8): %lu", (unsigned long)maxSamples);
 
     // MSL language versions the device compiler accepts.
     NSMutableArray *langs = [NSMutableArray array];
@@ -307,12 +308,14 @@ static void probeOpenGL(void) {
 static void probeOpenCL(void) {
     cl_platform_id plats[4]; cl_uint np = 0;
     if (clGetPlatformIDs(4, plats, &np) != CL_SUCCESS || np == 0) { out(@"cl: no platform"); return; }
+    if (np > 4) np = 4; // np is the number available, not the number written
     for (cl_uint p = 0; p < np; p++) {
         char buf[512] = {0};
         clGetPlatformInfo(plats[p], CL_PLATFORM_VERSION, sizeof buf, buf, NULL);
         out(@"cl.platform[%u].version: %s", p, buf);
         cl_device_id devs[8]; cl_uint nd = 0;
         if (clGetDeviceIDs(plats[p], CL_DEVICE_TYPE_ALL, 8, devs, &nd) != CL_SUCCESS) continue;
+        if (nd > 8) nd = 8;
         for (cl_uint i = 0; i < nd; i++) {
             char name[256] = {0}, ver[256] = {0}, drv[256] = {0}, cver[256] = {0};
             cl_device_type ty = 0; cl_uint cu = 0;

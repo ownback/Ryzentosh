@@ -104,7 +104,7 @@ if have vulkaninfo; then
   timeout 60 vulkaninfo 2>/dev/null | awk '
     /^GPU[0-9]+:/ { gpu = $1; sub(":", "", gpu); next }
     gpu != "" && /deviceName[ \t]*=/ { n = $0; sub(/.*= */, "", n); name[gpu] = n }
-    gpu != "" && match($0, /VK_(KHR|EXT|AMD|VALVE)_(ray_tracing_pipeline|ray_query|acceleration_structure|ray_tracing_position_fetch|mesh_shader|fragment_shading_rate|cooperative_matrix|descriptor_buffer|mutable_descriptor_type|shader_object|device_generated_commands|video_queue|video_decode_queue|video_encode_queue|video_decode_h264|video_decode_h265|video_decode_av1|video_decode_vp9|video_encode_h264|video_encode_h265|video_encode_av1|hdr_metadata|present_wait|swapchain_colorspace|full_screen_exclusive|pipeline_binary)/) {
+    gpu != "" && match($0, /VK_(KHR|EXT|AMD|VALVE)_(ray_tracing_pipeline|ray_query|acceleration_structure|ray_tracing_position_fetch|mesh_shader|fragment_shading_rate|cooperative_matrix|descriptor_buffer|mutable_descriptor_type|shader_object|device_generated_commands|video_queue|video_decode_queue|video_encode_queue|video_decode_h264|video_decode_h265|video_decode_av1|video_decode_vp9|video_encode_h264|video_encode_h265|video_encode_av1|hdr_metadata|present_wait2|present_wait|pipeline_binary)/) {
       e = substr($0, RSTART, RLENGTH); if (!((gpu, e) in seen)) { seen[gpu, e] = 1; list[gpu] = list[gpu] " " e }
     }
     END { for (g in name) printf "%s %s:%s\n", g, name[g], (g in list ? list[g] : " (none of the selected)") }' \
@@ -158,9 +158,9 @@ if have ffmpeg; then
   ffmpeg -hide_banner -encoders 2>/dev/null | grep -aE '_(vaapi|vulkan|amf)\b'
   if [ "$MEDIA" -eq 1 ]; then
     SRC="$TMP/src.y4m"; SRC10="$TMP/src10.y4m"
-    ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -t 2 -pix_fmt yuv420p "$SRC"
+    ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 30 -pix_fmt yuv420p "$SRC"
     # 10-bit y4m needs -strict -1 (ffmpeg refuses yuv420p10le in y4m otherwise).
-    ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -t 2 -pix_fmt yuv420p10le -strict -1 "$SRC10"
+    ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=1920x1080:rate=30 -frames:v 30 -pix_fmt yuv420p10le -strict -1 "$SRC10"
     # Software references for the decode tests (VP9 has no hardware encoder on VCN).
     timeout 120 ffmpeg -hide_banner -loglevel error -y -i "$SRC" -c:v libvpx-vp9 -b:v 2M -deadline realtime -frames:v 30 "$TMP/vp9_sw.mkv" 2>/dev/null \
       && echo "ENC ok    vp9_sw (libvpx-vp9)" || { rm -f "$TMP/vp9_sw.mkv"; echo "ENC skip  vp9_sw (libvpx-vp9 not available)"; }
@@ -179,7 +179,7 @@ if have ffmpeg; then
           vulkan) args=("${VK[@]}" -filter_hw_device vk -i "$in" -vf "format=$pf,hwupload") ;;
         esac
         if timeout 60 ffmpeg -hide_banner -loglevel error -y "${args[@]}" -c:v "$encoder" "$@" -frames:v 30 "$out" 2>"$TMP/err"; then
-          echo "ENC ok    $name ($encoder) $(stat -c %s "$out") bytes; stream: $(ffprobe -v error -select_streams v:0 -show_entries stream=profile,pix_fmt,coded_width,coded_height,width,height -of csv=p=0 "$out" 2>/dev/null)"
+          echo "ENC ok    $name ($encoder) $(stat -c %s "$out") bytes; stream: $(ffprobe -v error -select_streams v:0 -show_entries stream=profile,pix_fmt,coded_width,coded_height,width,height -of default=nw=1 "$out" 2>/dev/null | tr '\n' ' ')"
         else
           rm -f "$out"
           echo "ENC FAIL  $name ($encoder): $(head -c 300 "$TMP/err" | tr '\n' ' ')"
@@ -237,7 +237,7 @@ if [ "$(id -u)" -eq 0 ]; then
     echo "-- $dri/amdgpu_firmware_info"; cat "$dri/amdgpu_firmware_info"
     for conn in "$dri"/DP-* "$dri"/HDMI-A-*; do
       [ -d "$conn" ] || continue
-      # names from amdgpu_dm_debugfs.c (connector debugfs list); missing ones are skipped
+      # link_settings…max_bpc from amdgpu_dm_debugfs.c; output_bpc, vrr_range from DRM core (drm_debugfs.c); missing ones are skipped
       for f in link_settings dsc_clock_en dp_dsc_fec_support max_bpc output_bpc vrr_range hdcp_sink_capability; do
         [ -r "$conn/$f" ] && echo "  ${conn##*/}/$f: $(tr '\n' ' ' < "$conn/$f" | head -c 300)"
       done
@@ -260,6 +260,8 @@ if [ "$BROWSER" -eq 1 ] && [ -n "$CHROME" ]; then
     echo "headless run produced no report; use the manual path above"
   else
     printf '%s\n' "$out" | sed -e 's/&amp;/\&/g' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g'
+    printf '%s\n' "$out" | grep -q '^done: true' \
+      || echo "INCOMPLETE: the headless dump ended before the page finished; use the manual window run for U6"
   fi
 elif [ "$BROWSER" -eq 1 ]; then missing chromium chromium; fi
 for b in firefox chromium google-chrome-stable; do have "$b" && echo "browser: $("$b" --version 2>/dev/null | head -1)"; done
