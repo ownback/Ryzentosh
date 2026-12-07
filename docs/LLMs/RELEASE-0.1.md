@@ -34,7 +34,7 @@ Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/
 6. ~~SIP enabled (csr 0) + SecureBootModel Default (3c)~~ **done, kept** (EFI#36, live 08dac14a, 05:29Z boot): SIP and authenticated root enabled, AppleSecureBootPolicy %01 (j160ap), and every kext links and loads under Secure Boot.
 7. ~~Boot-args cleanup (EFI#32)~~ **done, kept** (live 5e137708, 05:41Z boot; boot-args `pci=0x8000000` only): `-v keepsyms=1 debug=0x100` go last, because the on-screen panic is the only panic evidence while `DisableVariableWrite` blocks the NVRAM panic log. `pci=0x8000000` stays (justified in EFI#33: 10-bit tags on GPP7 silence the MT7922 and I225-V).
 8. **RC**: release config (`release/` in EFI#30) plus the dev overlay, compared mechanically. Boot, then a 24 h soak with a hands-on owner checklist (sleep/wake, USB, audio, Ethernet, Wi-Fi/BT, iCloud, sensors, Wallet/Safari/Music for E-1, no panics).
-9. release-manager: manifest, checksums, notes, licences, matrix rows. **Owner OK**, then the pre-release. Component tags (PLATFORM, CPU, ACPI) are git tags only until then: no public downloads.
+9. ~~release-manager: manifest, checksums, notes, licences, matrix rows.~~ **PUBLISHED 2026-12-07 as v0.1.0-alpha (pre-release, eb65561).** **Owner OK**, then the pre-release. Component tags (PLATFORM, CPU, ACPI) are git tags only until then: no public downloads.
 
 **Bench rule (Fable on #12, M1):** test a boot without the MtkWireless kexts only on reltest/release bytes (`Target` 0). With OpenCore logging on (the rc and postrc overlays), the shipped `HaltLevel` turns the missing kext into "Halting on critical error", and the bench stays down until F8 → USB.
 

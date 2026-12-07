@@ -4,7 +4,7 @@ Order set by the owner: dGPU first, then CPU (HV), WIRELESS/AIR and PLATFORM in 
 
 Refined 2026-11-27 by the Root Orchestrator (setup checklist item 9). Each milestone lists its sub-steps, the research brief or ADR that gates it, and an exit test. "Exit" always means measured on the owner's hardware (pipeline.md, definition of done). Briefs live in `docs/Research/briefs/`.
 
-## Release 0.1.0-alpha: the non-GPU EFI (owner priority, 2026-12-07)
+## Release 0.1.0-alpha: the non-GPU EFI (owner priority, 2026-12-07) — PUBLISHED 2026-12-07 (v0.1.0-alpha pre-release)
 The GPU is parked after rung 1C-b. Next up are ACPI, PLATFORM, CPU and EFI, ending in a GPU-neutral alpha pre-release. Plan, order and gates: [`RELEASE-0.1.md`](RELEASE-0.1.md).
 
 ## Gates that cut across milestones
