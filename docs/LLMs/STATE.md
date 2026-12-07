@@ -3,7 +3,7 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
-**22:4xZ (real UTC) CPU#7 MERGED (123e7da), docs only:** the r/Ryzentosh field reports are folded into ADR-0004 §2/§7/§12 and F-0002.
+**22:0xZ (real UTC) CPU#7 MERGED (123e7da), docs only:** the r/Ryzentosh field reports are folded into ADR-0004 §2/§7/§12 and F-0002.
 - UTM needs `kern.hv_support` (A1).
 - Parallels needs AMFI off, which breaks DRM; the native path avoids that.
 - amdhv's author's client list includes VirtualBox 7.2.22, a possible A2 client.
