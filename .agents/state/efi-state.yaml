@@ -29,14 +29,14 @@ candidate:   # since 2026-12-06: the PERMANENT DEV EFI (BIOS boot #1, autostarts
     - The firmware boots internal first. Today's 12:52 boot used the internal OpenCore. Which Boot#### entry it was is UNVERIFIED (bridge task 0001: efibootmgr -v).
     - RequestBootVarRouting=true blocks macOS from setting the firmware BootNext. ADR-0006 B-manual keeps it; agent-set BootNext is an optional later step (owner approval).
     - Mounting needs root: sudo -n /usr/local/libexec/ryzentosh-priv mount internal|usb
-current_boot:
+current_boot:   # STALE NOTE (2026-12-07): this block describes the old daily tree (USB, Ryzentosh-EFI b2b2252, Vermilion). The internal dev EFI is now postrc (staged lines 425f0c29 = the 0.1 release config + dev overlay, which ships OpenHfsPlus); see STATE.md. Rewrite this block at the next promotion.
   opencore_version: REL-108-2026-09-27
   smbios_model: MacPro7,1
   csr_active_config: "0x0A03"
   boot_args: "-v keepsyms=1 debug=0x100 pci=0x8000000 amtk_awdl_offchan=0 ipc_control_port_options=0 phxdebug=1"
   kexts: [AMFIPass, AppleMCEReporterDisabler, BlueToolFixup, Lilu, MtkWirelessBT, MtkWirelessWifi, NVMeFix, RestrictEvents, RyzentoshSSE, SMCProcessorAMD, USBToolBox, UTBMap, VermilionAudio, VermilionBoot, VermilionTrust, VirtualSMC]
   ssdts: [SSDT-CPUR-B650EI, SSDT-EC-USBX-B650EI]
-  drivers: [OpenHfsPlus, OpenRuntime]
+  drivers: [HfsPlus, OpenRuntime]
   leftover_boot_args: [debug=0x100]   # kept in E1 (panic halts on screen = evidence); dropped after EFI#6 proves panic-log persistence. phxdebug=1 stays until G-Switchover/E4; amtk_awdl_offchan=0 until WIRELESS#1. Keep -v keepsyms=1 while developing
   live_workarounds:
     - /Library/LaunchDaemons/local.phxboot.plist runs ~/gpu/phxboot-navi31.sh at boot (GPU power-up by script). Remove together with its replacement.
