@@ -49,7 +49,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - CPU#2 merge after the CPU Lead confirms the P5 reading.
 
 **04:5xZ PLATFORM thread repaired; tags; CPU candidate EFI#34 waits for Fable.**
-- **Cause of "workspace folder no longer exists" (owner report):** my `gh pr merge 15 --delete-branch` removed the PLATFORM Lead's worktree, so its messages from 02:02 failed. Recreated `/home/dell/Projects/worktrees/Ryzentosh-PLATFORM/ownback-4b188e52-6aeb3fe3d3e2805a` on `lead/platform-after-15` (origin/main) and resent the brief. **Rule: never merge with --delete-branch** (memory saved). GPU#52–54 may have broken the GPU Lead's worktree the same way: check before messaging it.
+- **Cause of "workspace folder no longer exists" (owner report):** my `gh pr merge 15 --delete-branch` removed the PLATFORM Lead's worktree, so its messages from 02:02 failed. Recreated the Lead's worktree folder (same path, under `worktrees/Ryzentosh-PLATFORM/`) on `lead/platform-after-15` (origin/main) and resent the brief. **Rule: never merge with --delete-branch** (memory saved). GPU#52–54 may have broken the GPU Lead's worktree the same way: check before messaging it.
 - **PLATFORM v0.1.0-rc1** annotated tag pushed by the Orchestrator on 40be0e7 (zip 0a370fc7…, no GitHub Release).
 - **CPU v0.1.0-rc1** tagged by the CPU Lead (9ccab28, zip b050e5a3…). PR CPU#2 stays open until hardware P1–P8 pass. P-check `tools/pcheck/p-checks.sh` @7b7ea45 (sha c29f2371…).
 - **EFI#34 CPU candidate:** package `temp/cpu-a` (sha_tree 43d1986e…), staged expected **90a53a8b…**, ocvalidate clean. Fable short pass running since 04:51Z. Order: CPU → USB → 3c → #32 → RC.
