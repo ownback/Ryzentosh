@@ -3,6 +3,15 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**22:1xZ #15 GPU/WIRELESS flags. Held for when those Leads restart (Opus cap: CPU, #15 and #17 are running):**
+- **GPU phase input:**
+  - icex/macos-raphael-igpu "RaphaelGPU" (BSD-3): Apple's Navi2x stack on the gfx1036 Raphael iGPU, default build 25G241. It claims Metal, HW enc/dec, HDMI and audio. Facts: Navi2x parameter-cache oversubscription deadlocks Raphael; the VRAM free cache only empties on sleep. It patches Apple kexts via byte patterns: a parity question.
+  - Rembrandt ports: 660m-Metal (GPL-2), Radeonized (MIT).
+  - RDNA4 9070XT (MIT); VCN decoders (MIT); RedNavi at milestone 6.
+  - leolivm/vermilion upstream: study-only; a 7900 XTX user reports freezes and reboots.
+- **WIRELESS:** Arxusion/AirportMtkWlan v2.4.0 (2026-12-02) claims native Wi-Fi 6, BT Continuity and two-way AirDrop on RZ616 on Tahoe. The WIRELESS Lead should diff it against our base (#24 AirDrop, #12 BT). Also laobamac/SimpleMtkBtFw (GPL-3).
+- **Safety note:** r/Ryzentosh 1x45wgk, an R7 7700 + B650M that froze on restart and then never POSTed (RMA, cause unproven). Keep "never hard reset / never NVRAM reset" as is.
+
 **22:0xZ Owner: "go crazy".** Launched **Research #17** (`mcp:launch:e218d7d6…`, issue #17, Opus high): an assumption audit across all repos, plus a tooling scout (MCPs/skills/plugins; shortlist only, I install after vetting). #15 (PR #16) is still on its five-subreddit sweep. Cobalt64 provenance came back clean (license-auditor). The HV Reddit read confirms F-0002 (Parallels = build-locked shim + AMFI off, which breaks DRM); amdhv's VZ works natively as of 11-21. Both forwarded to the CPU Lead.
 
 **21:4xZ Reddit unblocked via a logged-in browser.** The owner's Reddit account is now logged in in the T3 preview browser. Anonymous access redirects to login everywhere, and the API app route needs a CAPTCHA plus registration. The #15 survey reads old.reddit.com HTML through preview tools, read-only. First finds: the r/Ryzentosh HV posts of 2026-10-29/30 (Windows 11 in Parallels, Docker, VirtualBox on AMD), which challenge F-0002, and an iGPU Metal-on-Tahoe post (5800HS, 2026-12-07). EFI#39 (docs: PENRYN applies, PAT enabled and makes WC uncached-minus; GPU phase to test it) is noted. Bridge 0008 now also reads PAT MSR 0x277.
