@@ -2,6 +2,12 @@
 
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
+## 2026-12-08
+**00:0xZ #20 MERGED (12413b7): #17 Reddit gap pass.** Report: Intel firmware opens AWDL ch 149 only once it knows a regulatory country, else it falls back to ch 6; forwarded to WIRELESS for W5/W6. The #17 thread is settled; its branches are kept.
+- Running: the CPU Lead (93e39ba6: CPU#6 ADR-0004 rev 2 in the Fable re-check; ADR-0002 being reworked for the `_CST` location) and the WIRELESS Lead (c3ee72db: #12 iPhone BT next, then the W6 RE).
+- Waiting on the owner: an Omarchy boot (bridge 0008/0007), and the optional IDA licence question.
+- EFI lock free; the bench is on postrc 425f0c29.
+
 ## 2026-12-07
 **23:5xZ WIRELESS #18 milestone 3: v2.4.x verdict is no rebase** (it's v2.3.x relabelled: own awdl0 queues, AWDL only on a non-DFS AP channel, so none at all on the owner's ch-100 AP). 1.1.3 stays the interim set; RB-W2 §17 is on WIRELESS PR #25 (draft).
 - **Decision (mine):** no interim updateInterfaceDataStats patch to 1.1.3. It would be a workaround (Apple never calls +0xe28), it's GPL-2.0-only code we'd have to fork, and it'd reach only ~1 MB/s. So no rustup on the bench.
