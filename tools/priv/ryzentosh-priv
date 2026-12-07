@@ -12,6 +12,9 @@
 #   ryzentosh-priv oneshot-internal        bless the internal OpenCore as a one-time next boot (needs ADR-0006)
 #   ryzentosh-priv reboot                  restart now
 #   ryzentosh-priv dmesg                   kernel message buffer to stdout (read-only)
+#   ryzentosh-priv capture-router SECS     first 96 bytes of packets to/from the default router, ARP and DHCP on the
+#                                          Wi-Fi port for 10-900 s, as pcap on stdout (redirect: ... > file.pcap; local;
+#                                          keep stderr separate, never 2>&1)
 #   ryzentosh-priv kext status             aux KC hash and entries, loaded aux kexts, staging dirs (read-only)
 #   ryzentosh-priv kext save-stock         save the stock aux KC state once (refuses if already saved)
 #   ryzentosh-priv kext install NAME TREEHASH   install a table kext from /Users/Shared/ryzentosh-kexts/stage
@@ -21,7 +24,9 @@
 #                                          off/static/rotating = System Settings Off/Fixed/Rotating (CoreWiFi strings),
 #                                          default = user setting removed. off/static/rotating also clear the stored
 #                                          evaluation (PrivateMACAddressEvaluationState/EvaluatedAt), so macOS doesn't
-#                                          keep a failed-evaluation fallback to the hardware address.
+#                                          keep a failed-evaluation fallback to the hardware address. The setting is
+#                                          read back after the rejoin; on a mismatch it writes once more, and if it
+#                                          still does not stick it restores the backup and exits 71.
 #
 # TREEHASH = sha256 of the per-file list, computed in the bundle directory:
 #   find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1
@@ -47,7 +52,7 @@ KNOWN=/Library/Preferences/com.apple.wifi.known-networks.plist
 
 log() { printf '%s uid=%s %s\n' "$(date -u +%FT%TZ)" "${SUDO_UID:-?}" "$*" >> "$LOG"; }
 # die CODE MESSAGE: messages are fixed strings or validated values only (no raw arguments in the log).
-die() { echo "ryzentosh-priv: $2" >&2; log "refused: $2"; exit "$1"; }
+die() { log "refused: $2"; echo "ryzentosh-priv: $2" >&2 || true; exit "$1"; }
 sha() { if [ -f "$1" ]; then shasum -a 256 "$1" | cut -d' ' -f1; else echo absent; fi; }
 treehash() { (cd "$1" && find . -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -d' ' -f1); }
 is_hex64() { case "$1" in *[!0-9a-f]*|'') return 1;; esac; [ ${#1} -eq 64 ]; }
@@ -256,9 +261,30 @@ wifi_cycle() {
   networksetup -setairportpower "$dev" on || true
 }
 
+privmac_write() {  # uses $key and $mode from wifi_privmac
+  /usr/libexec/PlistBuddy -c "Delete \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
+  if [ "$mode" != default ]; then
+    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN" || return 1
+    for ek in PrivateMACAddressEvaluationState PrivateMACAddressEvaluatedAt; do
+      /usr/libexec/PlistBuddy -c "Delete \":$key:$ek\"" "$KNOWN" 2>/dev/null || true
+    done
+  fi
+}
+
+privmac_read() {  # prints the setting mapped to a fixed vocabulary (file content never reaches messages raw)
+  r=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+  case "$r" in off|static|rotating|"(unset)") echo "$r" ;; *) echo "(other)" ;; esac
+}
+
+privmac_restore() {  # put the backup back and rejoin; returns wifi_up's status
+  cmp -s "$bak" "$KNOWN" || { cp -p "$bak" "$KNOWN"; wifi_cycle; }
+  wifi_up
+}
+
 wifi_privmac() {
   mode="$1"
   case "$mode" in off|static|rotating|default) ;; *) die 64 "wifi-privmac takes off, static, rotating or default";; esac
+  want="$mode"; [ "$mode" = default ] && want="(unset)"
   [ -f "$KNOWN" ] || die 66 "no known-networks file"
   keys=$(plutil -convert xml1 -o - "$KNOWN" | sed -n 's/.*<key>\(wifi\.network\.ssid\.[^<]*\)<\/key>.*/\1/p')
   n=$(printf '%s\n' "$keys" | grep -c . || true)
@@ -275,27 +301,92 @@ wifi_privmac() {
   # From here on Wi-Fi must end up powered on whatever happens: it is the only remote access.
   trap '' HUP INT TERM PIPE
   trap 'networksetup -setairportpower "$dev" on >/dev/null 2>&1 || true' EXIT
-  /usr/libexec/PlistBuddy -c "Delete \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || true
-  if [ "$mode" != default ]; then
-    /usr/libexec/PlistBuddy -c "Add \":$key:PrivateMACAddressModeUserSetting\" string $mode" "$KNOWN"
-    for ek in PrivateMACAddressEvaluationState PrivateMACAddressEvaluatedAt; do
-      /usr/libexec/PlistBuddy -c "Delete \":$key:$ek\"" "$KNOWN" 2>/dev/null || true
-    done
-  fi
+  privmac_write || { privmac_restore || true; die 71 "could not write the setting; backup restored"; }
   ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
-  now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+  now=$(privmac_read)
   log "wifi-privmac $mode dev=$dev setting=$now evaluation=$ev"
   wifi_cycle
   if wifi_up; then
-    now=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressModeUserSetting\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+    now=$(privmac_read)
     ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+    if [ "$now" != "$want" ]; then
+      # The Wi-Fi daemon can write its in-memory setting back over our edit (seen 2026-12-06 when two calls
+      # came 5 s apart). Wait for the daemon to settle, write once more, rejoin, and check again; never report
+      # success on a mismatch. Worst case for callers: three Wi-Fi cycles, about 4 minutes without Wi-Fi.
+      log "wifi-privmac $mode: setting after rejoin=$now, expected $want; writing again"
+      sleep 30
+      privmac_write || { privmac_restore || true; die 71 "could not write the setting on retry; backup restored"; }
+      wifi_cycle
+      if wifi_up; then
+        now=$(privmac_read)
+        ev=$(/usr/libexec/PlistBuddy -c "Print \":$key:PrivateMACAddressEvaluationState\"" "$KNOWN" 2>/dev/null || echo "(unset)")
+      else
+        now="(no connection)"
+      fi
+      if [ "$now" = "(no connection)" ]; then
+        log "wifi-privmac $mode: no connection after the retry, restoring backup"
+        privmac_restore || die 70 "no connection with the new setting nor after restoring the backup ($bak)"
+        die 70 "no connection with the new setting; backup restored, now $(privmac_read)"
+      fi
+      if [ "$now" != "$want" ]; then
+        log "wifi-privmac $mode: still $now after retry, restoring backup"
+        privmac_restore || die 70 "setting did not stick ($now) and no connection after restoring the backup ($bak)"
+        die 71 "setting did not stick: after rejoin it is $now, expected $want; backup restored, now $(privmac_read)"
+      fi
+    fi
     log "wifi-privmac $mode connected; setting after rejoin=$now evaluation=$ev"
     echo "wifi-privmac $mode on $dev; setting after rejoin: $now; evaluation state: $ev; backup $bak"; return 0
   fi
   log "wifi-privmac $mode: no connection after 60 s, restoring backup"
-  cp -p "$bak" "$KNOWN"; wifi_cycle
-  if wifi_up; then die 70 "no connection with the new setting; previous setting restored"; fi
-  die 70 "no connection with the new setting nor after restoring it (backup $bak)"
+  privmac_restore || die 70 "no connection with the new setting nor after restoring it (backup $bak)"
+  die 70 "no connection with the new setting; backup restored, now $(privmac_read)"
+}
+
+cr_stop() {  # runs from traps under set -e: every command must succeed
+  if [ -n "$tp" ]; then kill "$tp" 2>/dev/null || true; fi
+  if [ -n "$wp" ]; then kill "$wp" 2>/dev/null || true; fi
+}
+
+capture_router() {  # headers only, fixed filter; the pcap goes to stdout, so root never writes a caller path
+  case "$1" in ''|*[!0-9]*) die 64 "capture-router takes SECS (10-900)";; esac
+  [ ${#1} -le 3 ] && [ "$1" -ge 10 ] && [ "$1" -le 900 ] || die 64 "capture-router takes SECS (10-900)"
+  [ -t 1 ] && die 64 "capture-router writes pcap to stdout; redirect it to a file you own"
+  dev=$(networksetup -listallhardwareports | awk '/Hardware Port: Wi-Fi/{getline; print $2}')
+  case "$dev" in en[0-9]|en[0-9][0-9]) ;; *) die 66 "no Wi-Fi interface";; esac
+  rt=$(route -n get default 2>/dev/null || true)
+  gw=$(printf '%s\n' "$rt" | awk '/gateway:/{print $2; exit}')
+  gif=$(printf '%s\n' "$rt" | awk '/interface:/{print $2; exit}')
+  case "$gw" in *[!0-9.]*|.*|*.|*..*) die 66 "no IPv4 default router";; [0-9]*.[0-9]*.[0-9]*.[0-9]*) ;; *) die 66 "no IPv4 default router";; esac
+  [ "$gif" = "$dev" ] || die 66 "the default route is not on the Wi-Fi port"
+  log "capture-router $1 dev=$dev gw=$gw"
+  echo "capture-router: $dev, default router $gw, ${1} s" >&2
+  tp=''; wp=''
+  # Never leave tcpdump running: the traps stop it on every catchable exit, and a watchdog stops it after SECS
+  # even if this shell is killed outright. wait (unlike sleep) returns as soon as a trapped signal arrives.
+  trap 'cr_stop' EXIT
+  trap 'cr_stop; exit 129' HUP INT QUIT TERM
+  t0=$(date +%s)
+  # -p: no promiscuous mode; -s 96 keeps headers plus up to ~50 payload bytes (DNS names can appear; local file).
+  tcpdump -p -i "$dev" -n -s 96 -U -w - "host $gw or arp or (udp and (port 67 or port 68))" &
+  tp=$!
+  # The watchdog kills tcpdump only if the pid still has tcpdump's start time (no pid-reuse victim), and
+  # takes its sleep down with it when it is stopped early.
+  ( sp=''; trap 'if [ -n "$sp" ]; then kill "$sp" 2>/dev/null; fi; exit 0' TERM
+    id0=$(ps -o lstart= -p "$tp" 2>/dev/null) || exit 0
+    sleep "$1" & sp=$!
+    wait "$sp" || exit 0
+    if [ -n "$id0" ] && [ "$(ps -o lstart= -p "$tp" 2>/dev/null)" = "$id0" ]; then kill "$tp" 2>/dev/null; fi
+  ) >/dev/null 2>&1 </dev/null &
+  wp=$!
+  sleep 2
+  kill -0 "$tp" 2>/dev/null || die 70 "tcpdump did not start (see its message above)"
+  rc=0; wait "$tp" || rc=$?
+  kill "$wp" 2>/dev/null || true; wait "$wp" 2>/dev/null || true
+  tp=''; wp=''
+  trap - EXIT HUP INT QUIT TERM
+  el=$(( $(date +%s) - t0 ))
+  [ "$el" -ge "$1" ] || die 70 "tcpdump ended after $el of $1 s (rc=$rc); the capture is incomplete"
+  echo "capture-router: done" >&2
 }
 
 cmd="${1:-}"; arg="${2:-}"
@@ -324,6 +415,9 @@ case "$cmd" in
   dmesg)
     [ $# -eq 1 ] || { echo "ryzentosh-priv: dmesg takes no arguments" >&2; exit 64; }
     log "dmesg"; dmesg ;;
+  capture-router)
+    [ $# -eq 2 ] || { echo "ryzentosh-priv: capture-router takes SECS (10-900)" >&2; exit 64; }
+    capture_router "$arg" ;;
   kext)
     case "$arg" in
       status)        [ $# -eq 2 ] || exit 64; kext_status ;;
@@ -331,11 +425,11 @@ case "$cmd" in
       install)       [ $# -eq 4 ] || { echo "usage: kext install NAME TREEHASH" >&2; exit 64; }; kext_install "$3" "$4" ;;
       remove)        [ $# -eq 3 ] || { echo "usage: kext remove NAME" >&2; exit 64; }; kext_remove "$3" ;;
       restore-stock) [ $# -eq 2 ] || exit 64; kext_restore_stock ;;
-      *) sed -n '2,27p' "$0"; exit 64 ;;
+      *) sed -n '2,32p' "$0"; exit 64 ;;
     esac ;;
   wifi-privmac)
     [ $# -eq 2 ] || { echo "usage: wifi-privmac off|static|rotating|default" >&2; exit 64; }
     wifi_privmac "$arg" ;;
   *)
-    sed -n '2,27p' "$0"; exit 64 ;;
+    sed -n '2,32p' "$0"; exit 64 ;;
 esac

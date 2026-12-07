@@ -2,7 +2,7 @@
 
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
-## 2026-12-06
+## 2026-12-07
 **2026-12-07 00:3xZ RB-0010 worker (GPU API matrix, PR ownback/Ryzentosh#11, branch `research/gpu-api-matrix` @ c2fcaa7, claude-opus-5-5/high): Fable REQUEST CHANGES addressed; re-check APPROVE WITH NITS, nits folded in; report sent to the Orchestrator.**
 - Fable (claude-fable-5-2/high) on b3553a3: REQUEST CHANGES. 52 of 62 cells OK; Metal 4 conclusion holds; 5 probe blockers (home-path leak, Vulkan extensions not per device, EDID never read, wrong ip_discovery names, 10-bit y4m).
 - c2fcaa7 fixes everything: per-GPU Vulkan extensions, per-render-node ffmpeg round trips, a watchdog on each macOS area, VP9/AV1 supplemental registration, HEVC Main10, a display/EDR area, full scrub (MAC and private IPv4), tag corrections, Windows [I] cells → [U] (lead), owner-summary wording.
@@ -10,6 +10,75 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - Bench leftovers: `~/tmp-rb0010` (RE tools), `~/tmp-rb0010-probe` (probe + prebuilt v2 binary for the daily), one `dyld_info` crash log.
 - Fable re-check of c2fcaa7: **APPROVE WITH NITS**. The should-fix (headless `--browser` truncation → prints INCOMPLETE; U6 uses a manual window) and nits 2–4, 6, 7, 9, 10 are fixed in the follow-up commit. Left as nits: two scrub edge cases (adjacent IPs, `10.x` four-part versions), grep/sed block buffering on Ctrl-C, orphaned watchdog `sleep`.
 - Next: the Orchestrator merges and runs the probes. Probe runs (daily macOS, Omarchy dGPU/root/browser, iGPU session, bench Safari) are listed in the PR body. Don't merge; the Orchestrator merges.
+
+**00:1xZ Helper v5 merged and installed (includes v4); RB-0010 resumed.**
+- **ownback/Ryzentosh#10 merged** (85b5e04), helper sha256 **42afdbb2…762d**, installed on the bench at 00:13Z from a fresh clone (stored password).
+  - `capture-router SECS`: pcap to stdout; filter router + ARP + DHCP; `-p`; pid-checked watchdog; rc 70 on start failure or early end.
+  - Review history: an automated security finding (symlink attack under /Users/Shared) → stdout design; Fable CHANGES REQUESTED on the first version, then APPROVE WITH NITS on 7f6329e, nits folded in.
+- **Bench test:** 15 s capture rc 0, 10 packets, 0 dropped, reads back. **Observation [V]:** the router probes the Mac with TCP SYNs on 80/8080 (a new-client scan), which fits #4 candidate (a). Passed to WIRELESS.
+- **v4 hardware test** (two wifi-privmac calls 5 s apart): after the soak; result goes in #9.
+- **RB-0010** resumed after the usage limit (state commit 64b14e5 on research/gpu-api-matrix; Fable check of 30+ cells running).
+- **USB /Volumes/BIOS** still mounted on the bench (status shows it); release after the soak.
+
+## 2026-12-06
+**23:1xZ Usage limit hit; helper v5 security fix; #4 comment posted.**
+- **The 5-hour usage limit stopped the RB-0010 child and the Fable review of #10** (reset 23:50Z). A scheduled task at 23:55Z resumes RB-0010 and starts a new Fable review of #10.
+- **Helper v5 (#10) security finding, HIGH, automated review:** the first version wrote under world-writable /Users/Shared with a predictable name and then chowned the file (symlink attack). **Fixed in 3316a76:** capture-router streams pcap to stdout and the caller redirects as itself; a terminal on stdout is refused. `/bin/sh -n` passes on the bench.
+- **WIRELESS:** router-path finding posted on ownback/Ryzentosh#4 (comment 7467361566). Soak clean since 22:53; it ends about 00:59Z.
+- **Scheduled:** 00:45Z root read of EvaluationState (before the soak's `off`).
+
+**23:0xZ #4 narrowed: only the router path fails [V]; helper v5 (capture-router) PR.**
+- **WIRELESS analysis of the 22:49–22:53 event:** private MAC .64, link up.
+  - Mac → router 0/5 for 4 min, and with it everything routed (internet, DNS).
+  - **But Dell ↔ Mac unicast through the AP worked both ways**; the router's ARP entry was unchanged; driver counters clean (no deauth, RxFillFail 0); RX kept counting. It recovered on its own.
+  - Candidates [I]: (a) the router's IP stack ignores or misbinds the new private MAC/lease for a few minutes after the join; (b) 1.1.3 drops frames whose source is the AP itself.
+- **The daily's 08:19 event was a different signature** (router ping fine, throughput collapsed): kept separate from #4.
+- **Helper v5, ownback/Ryzentosh#10:** `capture-router SECS` (headers-only tcpdump, router plus ARP, 10–900 s, local file mode 600). Fable is reviewing. v4 and v5 install together after the soak.
+- **Order after the soak (about 00:59Z):** helper install plus hardware test → GPU 1C-b (EFI#28) boot, evidence, rollback → WIRELESS capture runs (static plus capture-router 600, 2–3 repetitions). If the router stays silent: the router admin table, which is owner-only.
+
+**22:5xZ 1C-b package ready (EFI#28); soak stall recovered on its own; USB auto-mounted.**
+- **EFI#28** (draft, never merge): head 6cea74c; candidate sha_tree 7860c26a…, bench dry run staged 36b9bd07…, config 72b8f3ad = spec.
+  - The path was checked against the bench's IODeviceTree: GPP0@1,1 → SWUS 1002:1478 → SWDS 1002:1479 → VGA 1002:744C, single root UID 0.
+  - Fable "ready". Stage after the soak; rollback target 763f63cb.
+- **Soak:** the 22:49:30 stall (router unreachable) lasted about 3 min; at 22:52:45 the 2 MB download ran at 7.5 MB/s, so it recovered without a fix. The WIRELESS Lead analyses the capture.
+- **USB known-good EFI (/Volumes/BIOS, 09529A66) was mounted on the bench** despite fstab `rw,noauto`; presumably FSKit auto-mounts at login on 26 [I]. `ryzentosh-priv unmount usb` was refused by loginwindow (PID 202). Nothing writes there; unmount later. Open: a lasting fix (e.g. fstab `ro`, or a nobrowse/never-mount mechanism that works with FSKit).
+
+**22:5xZ Valid soak running and possibly hitting #4; helper v4 merged; 1C-b to EFI.**
+- **Soak soak-20261206T224447Z is valid:** the 22:47:24Z precondition passed (read-back static, private MAC, own lease .64). It samples until about 00:47Z, then `off`, then 10 min on the hardware MAC; it ends about 00:59Z.
+  - **22:49:30 BAD sample**, and my read-only check at 22:50Z found: router 10.0.0.1 3/3 lost, 1.1.1.1 replying at 12–895 ms, a github.com DNS failure, Tailscale ssh fine.
+  - Possibly the first reproduction of #4 on the private address [I]. Capture only, no fix.
+  - Root read of EvaluationState is scheduled for 00:45Z (scheduled task, this thread).
+- **Helper v4 merged** (ownback/Ryzentosh#9, 2cb8d38; helper sha256 42b1e874…). Fable APPROVE WITH NITS; nits 1–4, 7, 8, 10 fixed, 5 and 6 deferred. Stub-tested: 0/0/71/70/71.
+  - **Not installed yet:** the bench's GitHub clone failed (DNS) during the soak. Install after the soak, then the hardware test (two calls 5 s apart, result in #9).
+- **GPU 1C-b:** spec sent 1:1 to the EFI Lead: config 72b8f3ad = 1C-a plus `DeviceProperties/Add` `PciRoot(0x0)/Pci(0x1,0x1)/Pci(0x0,0x0)/Pci(0x0,0x0)/Pci(0x0,0x0)` `rgpu-gate`=<01>; same kext. Boot after the soak.
+- 1C-a recorded in Ryzentosh-GPU#55 (T-0014, 1ba407d).
+
+**22:4xZ GPU RUNG 1C-a PASSED [V]; soak invalid, restarting; helper v4 PR.**
+- **WIRELESS soak-20261206T223344Z invalid:** the helper reported `setting after rejoin: off` with rc=0. The bench ran on the hardware address (.54), and the "STALL" was the rejoin gap. Cause [I]: the Wi-Fi daemon wrote its in-memory "off" back over the edit, 5 s after the old run's restore. Stopped at 22:40:02Z.
+- **Helper v4, ownback/Ryzentosh#9:** read-back check; on a mismatch, one rewrite plus rejoin, else restore the backup and exit 71. `/bin/sh -n` passes on the bench. A Fable review is running; install after merge with the stored password.
+- **1C-a (EFI#27 a20f864):**
+  - Staged under the lock at 22:40Z; live sha_tree 53fa84fc = dry run.
+  - Reboot: boottime 22:41:09Z.
+  - **GPU Lead: P1–P8 pass.** One plain RyzentoshGPUIdentify, no gated object, no `rgpu-gate`. Base 0xC80000000 / BaseFlags 1 (#39 fixed on hardware). VFCT paths = RB-0008. No panic.
+  - Kernel log lines are not observable on this bench: dmesg has wrapped by 40 s after boot, and the unified log has 0 lines. Accepted as "not judged".
+- **Rollback:** to 763f63cb at about 22:42Z; boottime 22:43:47Z; lock released.
+- **Next:**
+  - The WIRELESS soak (with precondition and 120 s spacing) now runs for about 2 h 10 min.
+  - In parallel: the 1C-b spec (GPU Lead), then the EFI candidate PR, then Fable.
+  - The 1C-b boot comes after the soak.
+
+**22:3xZ RB-0010 started; GPU 1C-a to EFI; privacy fix; soak restarted.** (heading time corrected: this was 22:3xZ, not 23:3xZ)
+- **Owner request: full cross-platform GPU API matrix** (graphics, web, compute, RT, media, display, translation layers; dGPU + iGPU; Windows/Linux/macOS incl. the Vermilion daily). Brief RB-0010 (6992337).
+  - Worker: delegated child (Opus high, worktree), [RB-0010 thread](t3-thread://v2/8204b8ea-2182-4690-afb2-c8d47f839bc2/thread:delegated-task:command%3Amcp%3Ac0761777-09db-4a8a-bcff-13b9beeed60e%3Adelegate-task%3A276a12c3-f6c2-4246-9dde-2c62bdd4108b).
+  - Output: `docs/Hardware/GPU_API_MATRIX.md` plus `tools/probes/`, PR plus Fable.
+  - Probe runs are batched into owner boots: Linux via Limine, the daily via F8.
+  - ROADMAP gained "Parked owner ideas": Metal 4, macOS 27, "Armintosh".
+- **GPU 1C-a:** Fable "ready for head 0b2d987" (the 7859d75 merge doesn't touch src/tests/tools). Spec sent 1:1 to the EFI Lead (bb5969…) for the candidate PR, dry run and Fable. The config must be byte-identical to 1B (fd27d725); kext eca46be8 / ef66e9fb.
+- **Privacy [V]:**
+  - 25 control-plane commits on main (12-05 19:14 to 12-06 23:22) and today's branch commits from the Dell (GPU #52–#55, #19, …) carry the owner's personal git name and email.
+  - **Fixed forward:** `user.name=ownback`, `user.email=<id>+ownback@users.noreply.github.com` set locally in every Ryzentosh repo on the Dell.
+  - **Owner decision: fix forward only**, no history rewrite. Optional owner step: GitHub "Block command line pushes that expose my email".
+- **WIRELESS soak restarted** 22:34Z, ends about 00:45Z. The first trigger was wrong: about 200 Ierr/min is 1.1.3's normal background on this AP (the hardware MAC is the same), so the stall marker is now dl < 200 KB/s or ≥ 2/5 router pings lost. The run adds 10 min on the hardware MAC at the end. **1C-a staging after about 00:45Z.**
 
 **22:3xZ GPU #55 built on the bench; WIRELESS soak running.**
 - **GPU #55 at 0b2d987 (bench, Tailscale, niced):**
