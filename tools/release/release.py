@@ -38,7 +38,8 @@ PRIVACY = [  # patterns that must not appear in any text file of the zip, nor in
 ]
 BINARY_PRIVACY = PRIVACY[:2]  # binaries: only paths (upstream CI paths `/Users/runner/...` are expected)
 # third-party authors' addresses inside verbatim upstream copyright texts (LICENSES/*); not ours
-PRIVACY_ALLOW = {"yaroshchuk2000@gmail.com", "gsomlo@gmail.com", "aquynh@gmail.com"}
+PRIVACY_ALLOW = {"yaroshchuk2000@gmail.com", "gsomlo@gmail.com", "aquynh@gmail.com", "jloup@gzip.org",
+                 "madler@alumni.caltech.edu"}
 KERNEL_PATCHES_COMMENT = (
     "Pins the AMD_Vanilla kernel patches. AMD-OSX/AMD_Vanilla publishes no licence, so they are not in this zip: "
     "prepare-config.py downloads patches.plist at this commit, checks its SHA-256, sets the core count (edits) and puts "

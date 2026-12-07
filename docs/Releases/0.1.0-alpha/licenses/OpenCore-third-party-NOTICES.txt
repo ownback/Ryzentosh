@@ -1,0 +1,114 @@
+Third-party licence notices inside OpenCore 1.0.8 (OpenCore.efi, BOOTx64.efi)
+===============================================================================
+OpenCorePkg is BSD-3-Clause (see BSD-3-Clause-OpenCorePkg.txt). The parts below come from other projects and keep their own
+licences. Each text is copied verbatim from the file named above it, at tag 1.0.8
+(https://github.com/acidanthera/OpenCorePkg/tree/1.0.8, commit 6fe4d15cb66596d99d8cfedce69d8fc6dad71886). Apple's libDER
+and lzss parts (APSL-2.0) are covered by APSL-2.0.txt. This audit read the source tree, not the compiled binary.
+
+-------------------------------------------------------------------------------
+1. libhelix-mp3 (OpenCore's boot chime MP3 decoder): RealNetworks RPSL 1.0 / RCSL 1.0
+Source: Library/OcMp3Lib/helix/ (the licence block below is the header of Library/OcMp3Lib/helix/bitstream.c;
+Library/OcMp3Lib/helix/README.md says "Licensed under RCSL/RPSL" and names upstream https://github.com/ultraembedded/libhelix-mp3)
+https://github.com/acidanthera/OpenCorePkg/blob/1.0.8/Library/OcMp3Lib/helix/bitstream.c
+Note: the tag carries this licence block and a pointer to the RPSL and RCSL texts at helixcommunity.org; it does not carry
+the RPSL/RCSL texts themselves.
+-------------------------------------------------------------------------------
+/* ***** BEGIN LICENSE BLOCK ***** 
+ * Version: RCSL 1.0/RPSL 1.0 
+ *  
+ * Portions Copyright (c) 1995-2002 RealNetworks, Inc. All Rights Reserved. 
+ *      
+ * The contents of this file, and the files included with this file, are 
+ * subject to the current version of the RealNetworks Public Source License 
+ * Version 1.0 (the "RPSL") available at 
+ * http://www.helixcommunity.org/content/rpsl unless you have licensed 
+ * the file under the RealNetworks Community Source License Version 1.0 
+ * (the "RCSL") available at http://www.helixcommunity.org/content/rcsl, 
+ * in which case the RCSL will apply. You may also obtain the license terms 
+ * directly from RealNetworks.  You may not use this file except in 
+ * compliance with the RPSL or, if you have a valid RCSL with RealNetworks 
+ * applicable to this file, the RCSL.  Please see the applicable RPSL or 
+ * RCSL for the rights, obligations and limitations governing use of the 
+ * contents of the file.  
+ *  
+ * This file is part of the Helix DNA Technology. RealNetworks is the 
+ * developer of the Original Code and owns the copyrights in the portions 
+ * it created. 
+ *  
+ * This file, and the files included with this file, is distributed and made 
+ * available on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER 
+ * EXPRESS OR IMPLIED, AND REALNETWORKS HEREBY DISCLAIMS ALL SUCH WARRANTIES, 
+ * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY, FITNESS 
+ * FOR A PARTICULAR PURPOSE, QUIET ENJOYMENT OR NON-INFRINGEMENT. 
+ * 
+ * Technology Compatibility Kit Test Suite(s) Location: 
+ *    http://www.helixcommunity.org/content/tck 
+ * 
+ * Contributor(s): 
+ *  
+ * ***** END LICENSE BLOCK ***** */
+
+-------------------------------------------------------------------------------
+2. zlib 1.2.13 (OpenCore's compression library): zlib licence
+Source: Library/OcCompressionLib/zlib/zlib.h
+https://github.com/acidanthera/OpenCorePkg/blob/1.0.8/Library/OcCompressionLib/zlib/zlib.h
+-------------------------------------------------------------------------------
+/* zlib.h -- interface of the 'zlib' general purpose compression library
+  version 1.2.13, October 13th, 2022
+
+  Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
+
+  This software is provided 'as-is', without any express or implied
+  warranty.  In no event will the authors be held liable for any damages
+  arising from the use of this software.
+
+  Permission is granted to anyone to use this software for any purpose,
+  including commercial applications, and to alter it and redistribute it
+  freely, subject to the following restrictions:
+
+  1. The origin of this software must not be misrepresented; you must not
+     claim that you wrote the original software. If you use this software
+     in a product, an acknowledgment in the product documentation would be
+     appreciated but is not required.
+  2. Altered source versions must be plainly marked as such, and must not be
+     misrepresented as being the original software.
+  3. This notice may not be removed or altered from any source distribution.
+
+  Jean-loup Gailly        Mark Adler
+  jloup@gzip.org          madler@alumni.caltech.edu
+
+
+  The data format used by the zlib library is described by RFCs (Request for
+  Comments) 1950 to 1952 in the files http://tools.ietf.org/html/rfc1950
+  (zlib format), rfc1951 (deflate format) and rfc1952 (gzip format).
+*/
+
+-------------------------------------------------------------------------------
+3. LodePNG 20230410 (OpenCore's PNG decoder): zlib licence
+Source: Library/OcPngLib/lodepng.h, Library/OcPngLib/lodepng.c (the same notice appears at the top of both)
+https://github.com/acidanthera/OpenCorePkg/blob/1.0.8/Library/OcPngLib/lodepng.h
+-------------------------------------------------------------------------------
+/*
+LodePNG version 20230410
+
+Copyright (c) 2005-2023 Lode Vandevenne
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+    1. The origin of this software must not be misrepresented; you must not
+    claim that you wrote the original software. If you use this software
+    in a product, an acknowledgment in the product documentation would be
+    appreciated but is not required.
+
+    2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+
+    3. This notice may not be removed or altered from any source
+    distribution.
+*/

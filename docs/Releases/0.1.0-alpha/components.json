@@ -19,7 +19,9 @@
       "licence": "BSD-3-Clause AND BSD-2-Clause-Patent",
       "licence_files": [
         "BSD-3-Clause-OpenCorePkg.txt",
-        "BSD-2-Clause-Patent-EDK2.txt"
+        "BSD-2-Clause-Patent-EDK2.txt",
+        "APSL-2.0.txt",
+        "OpenCore-third-party-NOTICES.txt"
       ],
       "source": {
         "type": "upstream release",
@@ -35,7 +37,7 @@
         "EFI/OC/OpenCore.efi",
         "EFI/OC/Drivers/OpenRuntime.efi"
       ],
-      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent). Parts under other licences (1.0.8 source tree): Apple libDER and lzss (APSL-2.0, text shipped), helix mp3 (RPSL/RCSL), zlib, lodepng and MIT headers (texts not shipped, see LICENSES.md section 5 item 6). APSL source: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8."
+      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent). Parts under other licences (1.0.8 source tree): Apple libDER and lzss (APSL-2.0, text shipped), helix mp3 (RPSL/RCSL), zlib and lodepng (notices shipped in LICENSES/OpenCore-third-party-NOTICES.txt) and some MIT-licensed headers. APSL source: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8."
     },
     {
       "id": "openhfsplus",
@@ -261,10 +263,10 @@
       "id": "ryzentosh-acpi",
       "name": "Ryzentosh-ACPI SSDTs (SSDT-CPUR, SSDT-EC-USBX)",
       "version": "0.1.0",
-      "licence": "MIT (Ryzentosh contributors; derived from Vermilion MIT output)",
+      "licence": "MIT (Ryzentosh contributors; derived from Vermilion SSDTs, MIT per-file SPDX header, holder Vermilion contributors)",
       "licence_files": [
         "MIT-RyzentoshACPI.txt",
-        "MIT-Vermilion-SSDT.txt"
+        "MIT-Vermilion.txt"
       ],
       "source": {
         "type": "own release",
@@ -273,7 +275,7 @@
         "commit": "3a3248756440d8530c9b1bf085a98a7ea196d44c",
         "archive": "https://github.com/ownback/Ryzentosh-ACPI/releases/tag/v0.1.0",
         "archive_sha256": "SHA256SUMS asset bcdf3f62f5f7307134ed7bf8fc2b1c90766847162a2e625796307001a5b53a24",
-        "derived_from": "https://github.com/ownback/vermilion-xtx at 7b30f2b (per Ryzentosh-ACPI PROVENANCE)"
+        "derived_from": "https://github.com/ownback/vermilion-xtx at 7b30f2b, a fork of leolivm/vermilion. The SSDT files carry a per-file SPDX MIT header; the repository's top-level LICENSE table does not list efi/, so the per-file header governs. Recorded in Ryzentosh-ACPI PROVENANCE.md rows 7-8."
       },
       "paths": [
         "EFI/OC/ACPI/SSDT-CPUR-B650EI.aml",
@@ -284,10 +286,9 @@
       "id": "ryzentosh-efi-config",
       "name": "Release config.plist, kernel-patches.json, prepare-config.py",
       "version": "0.1.0-alpha",
-      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors",
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config.plist derived from OpenCore 1.0.8 Sample.plist (BSD-3-Clause, Acidanthera) with Ryzentosh settings",
       "licence_files": [
-        "BSD-3-Clause-OpenCorePkg.txt",
-        "MIT-Vermilion-SSDT.txt"
+        "BSD-3-Clause-OpenCorePkg.txt"
       ],
       "source": {
         "type": "own repo",
@@ -301,7 +302,7 @@
         "prepare-config.py",
         "LICENSE"
       ],
-      "note": "The AMD_Vanilla kernel patches (no licence published upstream) are not in the zip: kernel-patches.json pins them and prepare-config.py downloads them on the user's machine. The zip's kernel-patches.json is derived by release.py stage from the EFI repo file (pinned sha256 in inputs): the control-plane-only 'local' path is dropped and the comment rewritten; 'source' and 'edits' are unchanged. The config's generator-output MIT licence (Vermilion contributors) is to be confirmed against ownback/vermilion-xtx at 7b30f2b."
+      "note": "The AMD_Vanilla kernel patches (no licence published upstream) are not in the zip: kernel-patches.json pins them and prepare-config.py downloads them on the user's machine. The zip's kernel-patches.json is derived by release.py stage from the EFI repo file (pinned sha256 in inputs): the control-plane-only 'local' path is dropped and the comment rewritten; 'source' and 'edits' are unchanged. The AMD_Vanilla patches are not in config.plist; prepare-config.py injects them at install."
     },
     {
       "id": "release-docs",

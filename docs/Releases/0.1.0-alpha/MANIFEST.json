@@ -37,7 +37,7 @@
         "archive_sha256": "2011e8b7216ecb2645d97ea710df965947edd406846e92050b9bc4190be6d27b",
         "member": "X64/EFI/OC/OpenCore.efi, X64/EFI/OC/Drivers/OpenRuntime.efi, X64/EFI/BOOT/BOOTx64.efi"
       },
-      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent). Parts under other licences (1.0.8 source tree): Apple libDER and lzss (APSL-2.0, text shipped), helix mp3 (RPSL/RCSL), zlib, lodepng and MIT headers (texts not shipped, see LICENSES.md section 5 item 6). APSL source: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8."
+      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent). Parts under other licences (1.0.8 source tree): Apple libDER and lzss (APSL-2.0, text shipped), helix mp3 (RPSL/RCSL), zlib and lodepng (notices shipped in LICENSES/OpenCore-third-party-NOTICES.txt) and some MIT-licensed headers. APSL source: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8."
     },
     {
       "id": "openhfsplus",
@@ -199,7 +199,7 @@
       "id": "ryzentosh-acpi",
       "name": "Ryzentosh-ACPI SSDTs (SSDT-CPUR, SSDT-EC-USBX)",
       "version": "0.1.0",
-      "licence": "MIT (Ryzentosh contributors; derived from Vermilion MIT output)",
+      "licence": "MIT (Ryzentosh contributors; derived from Vermilion SSDTs, MIT per-file SPDX header, holder Vermilion contributors)",
       "source": {
         "type": "own release",
         "repo": "https://github.com/ownback/Ryzentosh-ACPI",
@@ -207,21 +207,21 @@
         "commit": "3a3248756440d8530c9b1bf085a98a7ea196d44c",
         "archive": "https://github.com/ownback/Ryzentosh-ACPI/releases/tag/v0.1.0",
         "archive_sha256": "SHA256SUMS asset bcdf3f62f5f7307134ed7bf8fc2b1c90766847162a2e625796307001a5b53a24",
-        "derived_from": "https://github.com/ownback/vermilion-xtx at 7b30f2b (per Ryzentosh-ACPI PROVENANCE)"
+        "derived_from": "https://github.com/ownback/vermilion-xtx at 7b30f2b, a fork of leolivm/vermilion. The SSDT files carry a per-file SPDX MIT header; the repository's top-level LICENSE table does not list efi/, so the per-file header governs. Recorded in Ryzentosh-ACPI PROVENANCE.md rows 7-8."
       }
     },
     {
       "id": "ryzentosh-efi-config",
       "name": "Release config.plist, kernel-patches.json, prepare-config.py",
       "version": "0.1.0-alpha",
-      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors",
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config.plist derived from OpenCore 1.0.8 Sample.plist (BSD-3-Clause, Acidanthera) with Ryzentosh settings",
       "source": {
         "type": "own repo",
         "repo": "https://github.com/ownback/Ryzentosh-EFI",
         "branch": "release/0.1-rc",
         "commit": "aa237ba0a796aa91650b2ee97c8b883a65fe3c74"
       },
-      "note": "The AMD_Vanilla kernel patches (no licence published upstream) are not in the zip: kernel-patches.json pins them and prepare-config.py downloads them on the user's machine. The zip's kernel-patches.json is derived by release.py stage from the EFI repo file (pinned sha256 in inputs): the control-plane-only 'local' path is dropped and the comment rewritten; 'source' and 'edits' are unchanged. The config's generator-output MIT licence (Vermilion contributors) is to be confirmed against ownback/vermilion-xtx at 7b30f2b."
+      "note": "The AMD_Vanilla kernel patches (no licence published upstream) are not in the zip: kernel-patches.json pins them and prepare-config.py downloads them on the user's machine. The zip's kernel-patches.json is derived by release.py stage from the EFI repo file (pinned sha256 in inputs): the control-plane-only 'local' path is dropped and the comment rewritten; 'source' and 'edits' are unchanged. The AMD_Vanilla patches are not in config.plist; prepare-config.py injects them at install."
     },
     {
       "id": "release-docs",
@@ -286,14 +286,14 @@
       "size": 1028,
       "sha256": "da5bf6ea53b8ecc23ec20f102d217ebd2f4a1c4e095ed01ff658f7268df92db4",
       "component": "ryzentosh-acpi",
-      "licence": "MIT (Ryzentosh contributors; derived from Vermilion MIT output)"
+      "licence": "MIT (Ryzentosh contributors; derived from Vermilion SSDTs, MIT per-file SPDX header, holder Vermilion contributors)"
     },
     {
       "path": "EFI/OC/ACPI/SSDT-EC-USBX-B650EI.aml",
       "size": 377,
       "sha256": "f651e3f745f2b6008ac57bbb565589b3828c6cc703c9eeed6d1c406c75897d96",
       "component": "ryzentosh-acpi",
-      "licence": "MIT (Ryzentosh contributors; derived from Vermilion MIT output)"
+      "licence": "MIT (Ryzentosh contributors; derived from Vermilion SSDTs, MIT per-file SPDX header, holder Vermilion contributors)"
     },
     {
       "path": "EFI/OC/Drivers/OpenHfsPlus.efi",
@@ -433,19 +433,19 @@
       "size": 26920,
       "sha256": "2a03d962a05eb6eaf88864d7fbabadb12c15caea849e046e0e0f746ce586e2cd",
       "component": "ryzentosh-efi-config",
-      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors"
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config.plist derived from OpenCore 1.0.8 Sample.plist (BSD-3-Clause, Acidanthera) with Ryzentosh settings"
     },
     {
       "path": "LICENSE",
       "size": 1526,
       "sha256": "045b32f45f84d62838f8d1d975553d051c041f448761b4926d7740e579fbb0e9",
       "component": "ryzentosh-efi-config",
-      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors"
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config.plist derived from OpenCore 1.0.8 Sample.plist (BSD-3-Clause, Acidanthera) with Ryzentosh settings"
     },
     {
       "path": "LICENSES.md",
-      "size": 18901,
-      "sha256": "29f3887df3e493b93afee43b39cb2aa8a0d0525fdfa3ed9600d922b76e26fa07",
+      "size": 19327,
+      "sha256": "d93ff54c7774fcc14ce91bfb86ee848b07541eb1ba8526b7ef7ab2042ab7af80",
       "component": "release-docs",
       "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
@@ -555,9 +555,16 @@
       "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
-      "path": "LICENSES/MIT-Vermilion-SSDT.txt",
+      "path": "LICENSES/MIT-Vermilion.txt",
       "size": 1079,
       "sha256": "d516be482cc1b02ad42ae2b3deb42a437b66060dd875cdf68f9dacdf8d9128d9",
+      "component": "release-docs",
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
+    },
+    {
+      "path": "LICENSES/OpenCore-third-party-NOTICES.txt",
+      "size": 6027,
+      "sha256": "67943270e20023d3e8305e7733003e3f13c8994670c04e8be1ea5ececfe8d709",
       "component": "release-docs",
       "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
@@ -587,14 +594,14 @@
       "size": 956,
       "sha256": "f0675f119a37beaddc033469be481573ab7eec14d7819ee48911f6435d8a5ce8",
       "component": "ryzentosh-efi-config",
-      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors"
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config.plist derived from OpenCore 1.0.8 Sample.plist (BSD-3-Clause, Acidanthera) with Ryzentosh settings"
     },
     {
       "path": "prepare-config.py",
       "size": 7568,
       "sha256": "f99bae9ba052a6835d0acb97593fc03c8cb3a3286ed8a853d0df9321a8f2faad",
       "component": "ryzentosh-efi-config",
-      "licence": "BSD-3-Clause (Ryzentosh-EFI); config structure BSD-3-Clause OpenCorePkg; generator output MIT Vermilion contributors"
+      "licence": "BSD-3-Clause (Ryzentosh-EFI); config.plist derived from OpenCore 1.0.8 Sample.plist (BSD-3-Clause, Acidanthera) with Ryzentosh settings"
     }
   ]
 }
