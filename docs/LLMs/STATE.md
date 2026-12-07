@@ -3,6 +3,10 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**07:4xZ Owner checklist, part 2:** display sleep **works** (turns off after idle, wakes on the mouse). iPhone Bluetooth pairing fails (both see each other); AirPods untested (flat). **AirPlay:** with the receiver set to "Everyone", the phone reaches the Mac, but each attempt ends after 15 s with "Delegate reply timed out → User denied". The Mac's "Allow?" prompt went unanswered, so the owner retries while watching the Mac. Also `_APAdvertiserUpdateSocialChannelForAWDL … kUnsupportedErr` (AWDL advertiser, driver).
+- **Owner won't redo:** per-port USB plugging (done in an old session; UTBMap came from it) and Ethernet (no cable, don't ask again). Memory saved. **PLATFORM Lead** closes the USB rows by desk evidence (board manual, CPU vs chipset ports, public EFIs for the same board, data comparison only) → a PR. **WIRELESS Lead:** AirDrop speed, BT pairing, AirPlay/AWDL findings, plus release-note wording (read-only on the bench during the soak).
+- BIOS settings (iGPU off, BAR, RAM): the owner sends them later.
+
 **07:1xZ Owner checklist on the RC (soak T+1:15), part 1:**
 - Safari, Wallet and Music all open quickly: **E-1 UI check passes**, no stall.
 - Audio over the USB Realtek card works.
