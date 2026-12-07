@@ -41,4 +41,21 @@ Why: Ryzentosh-CPU phase 2 (FINDINGS F-0002/F-0003 in ownback/Ryzentosh-CPU). ma
    - If stress-ng is missing, install it from the distro repo (pacman), then run.
 3. **Per-CCD single-thread clock** → `ccd-1t.txt`: pin a single busy loop (`taskset -c N stress-ng --cpu 1 -t 10s`, or `taskset -c N sh -c 'while :; do :; done'` with `timeout 10`) on CPU 0 and on the first CPU of the other CCD (from `topology.txt`), and record Bzy_MHz for each.
 
-Then DONE (5 lines): SVM usable or not (VM_CR.SVMDIS), the cpuidle driver and states, idle W with all C-states vs C1 only, the CCD map (which CCD has the 96 MB L3, the prefcore ranking), and peak PkgWatt under the vector load.
+## Part C (SMU mailbox check; approved under the owner's Linux grant. Read and query only)
+Goal: confirm the Raphael (family 19h model 61h) SMU mailbox before any SMU code ships. Expected (DrogaBox @ba44362 `:2199-2239`, amkillam/ryzen_smu `smu.c`): RSMU msg/arg/rsp = 0x3B10524 / 0x3B10A40 / 0x3B10570; MP1 msg/arg/rsp = 0x3B10530 / 0x3B109C4 / 0x3B1057C. Output → `smu.txt`.
+1. Read-only facts:
+   - `lscpu | grep -E '^(Model name|CPU family|Model|Stepping):'`
+   - `grep -m1 microcode /proc/cpuinfo`
+   - `cat /sys/class/dmi/id/{board_name,bios_version,bios_date}`
+   - If the iGPU (1002:164e) is enabled: `sudo dmesg | grep -i -E 'smu|amdgpu'` and the SMC line of that card's `/sys/kernel/debug/dri/N/amdgpu_firmware_info`. Skip the 7900 XTX, which reports its own SMU.
+2. `ryzen_smu` (amkillam fork, GPL; record the commit):
+   - Build and load it (DKMS or a manual `make`).
+   - `sudo xxd` each of `/sys/kernel/ryzen_smu_drv/{drv_version,codename,version,mp1_if_version,pm_table_version,pm_table_size}`.
+   - `sudo dmesg | grep -i ryzen_smu`, looking for timeouts.
+   - Save one `pm_table` read as `pm_table.bin`.
+   - Copy the `CODENAME_RAPHAEL` mailbox constants from its `smu.c` with file:line, and note which mailbox each sysfs file uses (`drv.c`).
+   - Then `sudo modprobe -r ryzen_smu`.
+   - **Never** write `smu_args`, `rsmu_cmd`, `mp1_smu_cmd` or `hsmp_smu_cmd`, and run no ryzenadj/ZenStates set commands.
+   - Pass: codename Raphael, non-zero versions, no timeouts, and the constants match the triples above.
+
+Then DONE (5 lines): (+1 line for Part C: SMU pass/fail) SVM usable or not (VM_CR.SVMDIS), the cpuidle driver and states, idle W with all C-states vs C1 only, the CCD map (which CCD has the 96 MB L3, the prefcore ranking), and peak PkgWatt under the vector load.

@@ -21,6 +21,18 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - WIRELESS PR #25: the Fable delta re-check is running, then the Lead merges it.
 - T2a (iPhone BT PAN) waits on the owner.
 
+**22:2xZ CPU#6 MERGED (e751ac7):**
+- **ADR-0004** (HVF on AMD SVM) passed Fable review; rev 4 applies the nits.
+  - §3.2 records the deviation: `hv_get_support` is decoded with bounds checks, without Lilu.
+  - **It fails closed to D.**
+  - amdhv is the A1 base, with license-auditor conditions.
+  - A2 has no client: QEMU uses HV_VM_DEFAULT too.
+  - ADR-0002 is a draft.
+- **My calls:**
+  - No upstream issue to amdhv (the MIT LICENSE covers it).
+  - O15: no custom wire budget (xnu's limits apply); a boot whose start() comes after the root mount takes D (T1 measures how often).
+- Bridge 0008 gets **Part C**: the SMU mailbox check with ryzen_smu, read and query only.
+
 ## 2026-12-07
 **23:5xZ WIRELESS #18 milestone 3: v2.4.x verdict is no rebase** (it's v2.3.x relabelled: own awdl0 queues, AWDL only on a non-DFS AP channel, so none at all on the owner's ch-100 AP). 1.1.3 stays the interim set; RB-W2 §17 is on WIRELESS PR #25 (draft).
 - **Decision (mine):** no interim updateInterfaceDataStats patch to 1.1.3. It would be a workaround (Apple never calls +0xe28), it's GPL-2.0-only code we'd have to fork, and it'd reach only ~1 MB/s. So no rustup on the bench.
