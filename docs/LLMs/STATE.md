@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**05:1xZ CPU#2 MERGED (205e641, no branch delete).** New P5 (99fb2dd) passes on the live USB+CPU tree: all-core 4958 MHz median, single-thread 5268 MHz (TSC 4400). **The CPU boosts under macOS without OS power management**, so my "no boost" reading was wrong; the ~75 W is just a light ALU load. F-0001 (Ryzentosh-CPU FINDINGS) lists the post-0.1 power-management items: idle 29 W / C-states, CPPC/X3D CCD-aware scheduling, a vector-load PPT check, EPP. The bench scratch dir is deleted. Next: 3c (EFI#36) once the EFI Lead's dry run and Fable are in.
+
 **05:1xZ USB candidate EFI#35 KEPT. Dev EFI = usb-a, staged 62bdd36c (OC.prev = cpu-a 90a53a8b).**
 - Boot 05:04:05Z. `usbmap.py verify-live` (PLATFORM rc1) ok. On the old UTBMap boot it showed 12 companion/name differences, as expected. All 5 devices (BT, Cruzer, mouse, keyboard, USB Audio) present before and after; USBToolBox/UTBMap gone; BT On, Wi-Fi up, no panic; CPU P0–P4 still PASS. The per-port stick moves go into the RC checklist (human).
 - CPU: one thread boosts to 5226 MHz without OS power management (TSC 4400). The all-core number is being measured in a 10-minute slot. P5 recalibrated in script 99fb2dd (no rc2). CPU#2 gets merged after that report.
