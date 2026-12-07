@@ -100,3 +100,34 @@ Authors are not named; claims are quoted or paraphrased from the post or comment
 
 ## Blocked sources
 - Run 1: HTTP 429 from old.reddit.com search. Run 2: no blocks.
+
+## Gap pass (2026-12-07)
+
+Run with one tab, one fetch per evaluate, 10 s spacing, 11 loads, no 429/CAPTCHA/login wall. All [C].
+
+### WIRELESS-W1 (AirDrop and DFS / channel)
+- No post found where a real Mac or iPhone is slow on AirDrop because the AP sits on a DFS channel. Searches for "AirDrop slow DFS", "5GHz channel" in r/MacOS and sitewide returned only generic slow-AirDrop threads (r/ios "Why is Airdrop so bad now?", 2026-11-16, https://old.reddit.com/r/ios/comments/1xxcx9u/why_is_airdrop_so_bad_now/; 36 comments, none mention DFS; the only router hint is a reply asking whether the router setup changed). r/MacOS "MacBook Pro WiFi issues when AWDL is on" (2023-10-21, https://old.reddit.com/r/MacOS/comments/17d3ivr/) not read. DFS-slow-AirDrop remains unsupported by Reddit evidence either way.
+- Best evidence is hackintosh-side: ForbiddenItlwm first beta (Intel AX211), 2026-11-10, 55 comments. https://old.reddit.com/r/hackintosh/comments/1xsybtl/forbiddenitlwm_native_airdrop_continuity_on_intel/
+  - Author: AirDrop ~20-25 MB/s each way, but "It needs channel 149. The Wi-Fi card's firmware opens it only after a nearby network tells it your country ... Otherwise AirDrop falls back to channel 6, which is slow and unstable." Connect takes 3-10 s, large transfers can stall.
+  - Commenters: one in a country where channel 6 is the only one that works; another on an AX201 reports the AWDL listener on channel 149 at 80 MHz and AirDrop, Handoff, Universal Clipboard working.
+  - Relevance: AWDL social/listener channels are 6 (2.4 GHz) and 149 (5 GHz UNII-3, non-DFS); regulatory-domain gating of 149 in firmware can force the slow 2.4 GHz fallback. For MT7922 this is consistent with the earlier AirportMtkWlan caveat (awdl0 follows the associated channel). [I] for the MT7922 case.
+- No thread found for "updateInterfaceDataStats" or an AWDL low-power cause of slow AirDrop.
+- Other AWDL projects seen, not read: Qualcomm WCN7850 (2026-11-15), Intel AX210 native AirDrop (2026-11-15, 13 comments), Intel AX200 Continuity Camera source (2026-11-22).
+
+### CPU-C2 (cpuidle, ACPI IOPORT 0x414/0x415)
+- Nothing found. Sitewide and r/linux searches for "acpi_idle", "cpuidle Ryzen", "IOPORT" returned no relevant post (r/VFIO not searched separately; sitewide query returned no results). The prediction (C2 = IOPORT 0x414, C3 = 0x415) stays unconfirmed by Reddit; use Linux ACPI _CST dumps or the 7900X3D DSDT instead.
+
+### CPU-SMU
+- "ZenSMU brings Ryzen Master-style CPU tuning to Linux with Zen 1 to Zen 5 support", 2026-11-30, 14 comments. https://old.reddit.com/r/linux/comments/1y98scm/zensmu_brings_ryzen_masterstyle_cpu_tuning_to/ (source article: https://videocardz.com/newz/zensmu-brings-ryzen-master-style-cpu-tuning-to-linux-with-zen-1-to-zen-5-support)
+  - Claim: "ZenSMU communicates directly with AMD's System Management Unit (SMU) through the existing ryzen_smu kernel driver ... tested on five generations of AMD Zen". Covers PBO, power/thermal limits, per-core Curve Optimizer offsets and iGPU voltage offset.
+  - A commenter notes official ryzen_smu support is "on its way from AMD", and the out-of-tree module needs Secure Boot disabled or self-signing.
+- "AMD Working On Ryzen Overclocking Driver For Linux", 2026-10-21, 19 comments. https://old.reddit.com/r/linux/comments/1xbw92m/amd_working_on_ryzen_overclocking_driver_for_linux/ (not read). Relevance: ryzen_smu mailbox use on Zen 4 is established in the wild, and an upstream kernel SMU driver is coming, which also gives a clean Linux reference for the mailbox protocol.
+
+### Tooling (RE MCPs, Claude refusals)
+- "Claude refuses anything to do with Reverse Engineer Anything", r/ClaudeCode, 2026-10-23, 338 comments readable. https://old.reddit.com/r/ClaudeCode/comments/1xdfxg6/claude_refuses_anything_to_do_with_reverse/
+  - OP: gave the REA skill a crash-dump task; Opus and Sonnet both refused, a cheaper model did the diagnosis. Replies: one user "using Opus with GhidraMCP ... all I say is that I want to understand the code ... never gotten a refusal"; another says "REA isn't even that much better than just using Ghidra via cli"; a third says refusals are a risk when users frame the task as "reverse engineering"/cracking. Others report Codex refusing N64 ROM modding "due to cybersecurity".
+  - Relevance: the framing ("understand/analyse this driver") matters; the REA skill name or "crack/bypass" phrasing may trigger refusals. For Ryzentosh (Apple kexts under licence-compatible analysis on our own machine) wording should be kept to compatibility/diagnosis.
+- Other r/ClaudeCode threads (titles only): "Rebuild any game with this IDA/Ghidra Servers" (2026-10-21, https://old.reddit.com/r/ClaudeCode/comments/1xbv79i/), "Clone ANY app with Reverse Engineer Anything (REA + Claude Code)" (2026-11-27, https://old.reddit.com/r/ClaudeCode/comments/1y6wy45/), "Claude Code vs. GLM 5.3 for Reverse Engineering on a local desktop application" (2026-10-13, https://old.reddit.com/r/ClaudeCode/comments/1x4y9gy/), "Reverse Engineering" (2026-11-01, 21 comments, https://old.reddit.com/r/ClaudeCode/comments/1xl1kh1/). Not read; no "ipsw" thread found (not searched by name). No security complaints about RE MCP servers seen in the threads read.
+
+### Blocked sources
+- None in this pass.
