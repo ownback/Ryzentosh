@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**07:4xZ Soak T+1:42, monitor off (OLED; the owner is away until the post-soak session).** Sample clean: boottime unchanged, WindowServer 199, no reports, Wi-Fi/BT up, pings 0 % loss, usbmap ok, CPU 0 failed. The klog count rose to 430 from AWDL chatter after the AirDrop/AirPlay tests ("changing" slipped past the filter). Filter fixed (abecf20), and the **sampler restarted as pid 8430** (log unchanged); new count 3. The display was turned off with `pmset displaysleepnow`. If the picture doesn't return after the monitor is powered on, that's expected on the GOP framebuffer; restart remotely at the post-soak session, never a hard reset.
+
 **08:4xZ AirPlay to the Mac WORKS (Music audio + screen mirroring), no bug.** The alert's Accept/Decline actions only appear on interaction. The owner long-clicked the lower right of the alert, usernoted logged `action: accept`, and ControlCenter "allowed to proceed / Activation succeeded" (08:36, 08:37Z). Removed from the limitations; only P2P AirPlay (AWDL advertiser -6735, WIRELESS#9) stays. Mirroring works on the GPU-neutral framebuffer.
 
 **08:4xZ WIRELESS Lead findings on the RC (read-only on the bench):**
@@ -44,7 +46,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 **06:0xZ RC SOAK STARTED. T0 = 06:00:54Z (boottime 1796623254), tree `rc-a`, staged df00102e (OC.prev = #32 5e137708). The EFI lock is held for the soak (#37).**
 - Order changed from #37: the reltest boot (shipped release bytes, picker open, owner at the screen) and the owner's reboot items (boot screen, picker, Recovery under Secure Boot, HFS+ installer, desktop time) move to **after T+24h**, together with restart/shutdown/cold boot. Fable allows "before T0 or after T+24h", and the owner is asleep.
 - Auto-updates off on the bench (AutomaticCheckEnabled/Download/Install/Critical = 0).
-- Sampler `tools/soak/rc-soak.sh` runs on the bench (`loop 1800`, pid 1364, log `~/rc-soak/samples.log`). First sample: all checks good.
+- Sampler `tools/soak/rc-soak.sh` runs on the bench (`loop 1800`, pid 1364 → 8430 since 07:4xZ, log `~/rc-soak/samples.log`). First sample: all checks good.
 - A scheduled check every 4 h reviews the samples (scheduled-task 687b2a7b), until 12-08 06:00Z.
 - **Soak revert target = #32** (restage `temp/bootargs-c`, expect 5e137708). `--rollback` would land on reltest.
 - Owner items during the soak (no reboot): Safari → Wallet → Music (first PassKit call ~21 s, known), display/display sleep, audio + BT audio + AirDrop/Handoff, the per-port USB moves (PLATFORM USB-PCHECKS).
