@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**04:5xZ PLATFORM thread repaired; tags; CPU candidate EFI#34 waits for Fable.**
+- **Cause of "workspace folder no longer exists" (owner report):** my `gh pr merge 15 --delete-branch` removed the PLATFORM Lead's worktree, so its messages from 02:02 failed. Recreated `/home/dell/Projects/worktrees/Ryzentosh-PLATFORM/ownback-4b188e52-6aeb3fe3d3e2805a` on `lead/platform-after-15` (origin/main) and resent the brief. **Rule: never merge with --delete-branch** (memory saved). GPU#52–54 may have broken the GPU Lead's worktree the same way: check before messaging it.
+- **PLATFORM v0.1.0-rc1** annotated tag pushed by the Orchestrator on 40be0e7 (zip 0a370fc7…, no GitHub Release).
+- **CPU v0.1.0-rc1** tagged by the CPU Lead (9ccab28, zip b050e5a3…). PR CPU#2 stays open until hardware P1–P8 pass. P-check `tools/pcheck/p-checks.sh` @7b7ea45 (sha c29f2371…).
+- **EFI#34 CPU candidate:** package `temp/cpu-a` (sha_tree 43d1986e…), staged expected **90a53a8b…**, ocvalidate clean. Fable short pass running since 04:51Z. Order: CPU → USB → 3c → #32 → RC.
+- ACPI: release v0.1.0 SSDTs are byte-identical to the dev EFI, so no boot needed (ACPI#8 open, parity doc).
+- The 5-hour usage limit hit the children at about 03:xxZ and reset at 04:50Z.
+
 **02:0xZ NVMe (#31) and hygiene (#33) KEPT; dev EFI = hygiene b5ba07d2; GPU-neutral = no sleep.**
 - WIRELESS captures done (bench free at 01:47Z): **#4 = router-side outage after any re-association (hardware MAC too, 112 s silence on 01:27Z), driver unlikely**. The WIRELESS Lead posts it in #4. Proof needs the owner (router client table during an outage).
 - **Sleep:** `pmset -g assertions` → `System sleep preventers: .Display_boot`. The firmware framebuffer blocks system sleep; `pmset sleepnow` + RTC wake did nothing. Sleep checks are N/A for 0.1 → known limitation in the notes.
