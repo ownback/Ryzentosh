@@ -4,7 +4,7 @@ Verified 2026-11-27 in T3 Code (Claude provider, Claude Code 2.1.328). T3 MCP to
 
 ## Threads
 
-- **Every repo is a T3 project.** Threads bind to a T3 `projectId`, not a path. The ids are in `.agents/registry/projects.yaml` (`t3_project_id`). The control plane is `995d0ba9-bf59-46e3-9202-1dd2b15b9a8b`. A new repo also gets `t3_project_create` (workspaceRoot `~/Projects/Ryzentosh/Ryzentosh-<X>`), and its id is recorded.
+- **Every repo is a T3 project.** Threads bind to a T3 `projectId`, not a path. The ids are in `.agents/registry/projects.yaml` (`t3_project_id`). The control plane is `mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9` (Dell T3). **A Project Lead is always a top-level `t3_thread_launch` thread in its own repo's project, never a `delegate_task` child of the Orchestrator** (owner, 2026-12-07). Before launching, file the scoped issue in `ownback/Ryzentosh` and put its URL in the opening message. If the work to continue isn't merged, launch from `baseRef: origin/<branch>`. A new repo also gets `t3_project_create` (workspaceRoot `~/Projects/Ryzentosh/Ryzentosh-<X>`), and its id is recorded.
 - **New project thread** (Orchestrator only): `t3_thread_launch` (or `create_threads` for several) with `projectId`, a `title` like `dGPU #14: DP link training`, `workspaceStrategy: {type: "worktree", baseRef: "origin/main", startFromOrigin: true, branch: "<type>/<issue#>-<slug>"}`, `runtimeMode: "full-access"`, and
   `modelSelection: {instanceId: "claudeAgent", model: "claude-opus-5-5", options: [{id: "effort", value: "xhigh"}, {id: "ultracode", value: false}, {id: "fastMode", value: false}]}`
   with the values taken from models.yaml. Available models: `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5`. Effort: `low|medium|high|xhigh|max|ultrathink`. The opening `message` starts with "Run /ryzentosh first." and includes the issue/PR URL and the acceptance criteria. Record the thread in `.agents/state/threads.yaml` (thread id, link, repo, issue, branch, PR, model, effort, status).
@@ -17,7 +17,7 @@ Verified 2026-11-27 in T3 Code (Claude provider, Claude Code 2.1.328). T3 MCP to
 - `gh` is authenticated as the owner (repo + workflow scopes). Repos: `ownback/Ryzentosh` (control plane) and `ownback/Ryzentosh-<X>`.
 - Every PR you create or push to: call `link_pull_request` with its URL. Use `watch_pull_request` only when asked to babysit or when a merge waits on checks. Unwatch before handing back.
 - Branch names: `<type>/<issue#>-<slug>` (e.g. `fix/12-dp-link-training`). Commits are small and imperative, and end with the attribution line from the session's system reminder.
-- Merge with squash. Delete the branch after merging. Close linked issues via `Fixes #N`.
+- Merge: merge with squash and **never** `--delete-branch`; delete the branch only after the Lead's thread is settled and its worktree removed (deleting it earlier breaks the Lead's T3 worktree). Close linked issues via `Fixes #N`.
 
 ## Pinging the owner
 

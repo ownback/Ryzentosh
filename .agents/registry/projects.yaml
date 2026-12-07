@@ -4,7 +4,7 @@ projects:
   Ryzentosh:
     repo: ownback/Ryzentosh
     path: ~/Projects/Ryzentosh
-    t3_project_id: 995d0ba9-bf59-46e3-9202-1dd2b15b9a8b
+    t3_project_id: mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9   # Dell T3 (since 2026-12-05); the Mac-era id 995d0ba9 no longer exists
     status: created
     license: BSD-3-Clause
     scope: Control plane. Policies, registry, roadmap, compatibility matrix, the /ryzentosh skill, subagents, hooks, boot-test tooling, distribution manifest.

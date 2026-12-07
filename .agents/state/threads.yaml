@@ -2,165 +2,101 @@
 # Record any deviation from models.yaml (model, effort, compaction/context settings, runtime mode) in the entry's note, with the reason.
 # status: running | waiting-test | blocked | done | settled
 threads:
+  # Rebuilt 2026-12-07 from t3_thread_list (Dell T3). Leads are top-level t3_thread_launch threads in their own project (owner 2026-12-07); reviewer/worker children are not listed.
   - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
     title: Ryzentosh Root Orchestrator
     role: root-orchestrator
     repo: ownback/Ryzentosh
-    host: Dell (Linux); Mac-only steps over `ssh ryzentosh-mac`
+    project: mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9
+    host: Dell (Linux); Mac steps over ssh to the bench
     model: claude-opus-5-5
     effort: high
     status: running
     started: 2026-11-27
-    note: "The original orchestrator thread, moved with T3 from the Mac to the Dell and resumed there 2026-12-06 (owner chose it; the interim Dell thread cb4ec455 is archived). Owns this file, the EFI lock, STATE/ROADMAP and the matrix."
+    note: "Moved from the Mac to the Dell 2026-12-06. Owns this file, the EFI lock, STATE/ROADMAP and the matrix."
 
-  - id: ce3a7d54-2e84-4f22-bce4-cdc696faec3a
-    title: Set-Up Agent Helper and Inter-Agent Comms
-    role: setup-helper
-    repo: ownback/Ryzentosh
-    model: claude-opus-5-5
-    effort: high
-    status: settled
-    settled: 2026-11-27
-    note: "Built the control plane. Handed checklist item 9 (ROADMAP) to the Root Orchestrator."
-
-  - id: mcp:launch:3063b91a04bfb2a2a26fbbb941e39032ab7b2e32f5fe1b85e3d27a8ad6127571
-    title: "dGPU #1: RB-0004a Metal driver loading chain (25G241)"  # repo now Ryzentosh-GPU; effort lowered max→high 2026-11-27 (pacing)
+  - id: mcp:launch:93e39ba6f1665a3fe31939fe2d4683eb5d6cfcf79b0bf3c043c7f426329ab035
+    title: "CPU #14: phase 2 power management + AMD-V backend"
     role: project-lead
-    profile: dgpu-architecture
-    repo: ownback/Ryzentosh-GPU
-    issue: https://github.com/ownback/Ryzentosh-dGPU/issues/1
-    branch: research/1-metal-loading-chain
-    pr: https://github.com/ownback/Ryzentosh-dGPU/pull/6   # draft, head faaa679: user-space half of Q1-Q7
+    profile: cpu-hypervisor
+    repo: ownback/Ryzentosh-CPU
+    project: mcp:9161f515-dfb0-45f2-9f5a-4832a72a6a3f
+    issue: https://github.com/ownback/Ryzentosh/issues/14
+    branch: research/14-cpu-phase2
+    pr: null
     model: claude-opus-5-5
     effort: max
     status: running
-    started: 2026-11-27
-    note: "Kernel half blocked on KDK 25G241 (owner download), asked for only when the Lead reports it."
-
-  - id: mcp:launch:837ba004603ae5a422611888b6b7aa9b08d6663c9937783db2971fe5b2f0b208
-    title: "EFI #4: E1 import live EFI as dotfiles"
-    role: project-lead
-    profile: efi-config
-    repo: ownback/Ryzentosh-EFI
-    issue: https://github.com/ownback/Ryzentosh-EFI/issues/4
-    branch: feat/4-import-live-efi
-    pr: https://github.com/ownback/Ryzentosh-EFI/pull/7
-    model: claude-opus-5-5
-    effort: high
-    status: active
-    started: 2026-11-27
-    note: "E1 merged 351b169 (PR #7 squash, accepted by hash, no test boot). Now on E-WiFi: AirportMtkWlan v2.3.3-awdl-beta1 replacing MtkWirelessWifi."
-
-  - id: mcp:launch:0def995ae9d31649fb5f00e2bd14e22e5f641da57263bb8ed1309196b2317db0
-    title: "EFI #1+#2: RB-0003a/b board-id branching and T2 features"
-    role: project-lead
-    profile: efi-config
-    repo: ownback/Ryzentosh-EFI
-    issue: [https://github.com/ownback/Ryzentosh-EFI/issues/1, https://github.com/ownback/Ryzentosh-EFI/issues/2]
-    branch: research/1-smbios-t2
-    pr: https://github.com/ownback/Ryzentosh-EFI/pull/8   # squash-merged db9dea5, issues #1/#2 closed
-    model: claude-opus-5-5
-    effort: high
-    status: settled
-    note: "Second review of the revised text requested; Orchestrator squash-merges after, then settle. RB-0003c and PLATFORM RB-0003e/f get new threads."
-    started: 2026-11-27
-
-  - id: mcp:launch:3b104fca40fde795aa27da516a9b82d595215678f20be2f67c48a894e8b0041b
-    title: "WIRELESS #3: RyzentoshWireless.kext architecture and base choice"
-    role: project-lead
-    profile: wireless
-    repo: ownback/Ryzentosh-WIRELESS
-    issue: https://github.com/ownback/Ryzentosh-WIRELESS/issues/3
-    branch: research/3-wireless-architecture
-    pr: https://github.com/ownback/Ryzentosh-WIRELESS/pull/4  # merged d386004
-    model: claude-opus-5-5
-    effort: high
-    status: active
-    note: "RB-W1 + ADR-0001 (option C, accepted) merged d386004. Filing W2–W11, then idle until W2 is launched."
-
-  - id: mcp:launch:3a9b674beb5c772f53a7e9e5b52d1a7f79c91462f535f1927b87470d5e80562d
-    title: "PLATFORM #1+#2: T2 presence + Secure Enclave features (RB-0003e/f)"
-    role: project-lead
-    profile: platform
-    repo: ownback/Ryzentosh-PLATFORM
-    issue: "https://github.com/ownback/Ryzentosh-PLATFORM/issues/1, /issues/2"
-    branch: research/1-2-t2-presence-sep
-    pr: null
-    model: claude-sonnet-5-5
-    effort: high
-    status: active
-    note: "Launched 2026-11-27 ~22:20. Evidence for PLATFORM#4 (retire RyzentoshSSE)."
-
-  - id: mcp:launch:0ab743311b0c02babe06a4d9747eeb0edc41944693dee2e94d8cfec2d649aa90
-    title: "ACPI #1: import the two live SSDTs"
-    role: project-lead
-    profile: platform
-    repo: ownback/Ryzentosh-ACPI
-    issue: https://github.com/ownback/Ryzentosh-ACPI/issues/1
-    branch: feat/1-import-live-ssdts
-    pr: null
-    model: claude-sonnet-5-5
-    effort: high
-    status: active
-    note: "Launched 2026-11-27 ~22:20. No byte change to what boots."
-
-  - id: mcp:launch:95cbefdea39886b69d13f1d27cca8a50887fe0ecee0be0afe2c1983c71db2aa0
-    title: "CPU: docs update for the new project layout"
-    role: worker
-    profile: docs-or-triage
-    repo: ownback/Ryzentosh-CPU
-    branch: docs/layout-2026-11-27
-    model: claude-haiku-5-5
-    effort: medium
-    status: settled
-    note: "Docs-only PR (owner request 2026-11-27)."
-
-  - id: mcp:launch:13f202a7a65bd8d3e2672138dbbb1d2acf63ec968fca7519eb92764a7bde91db
-    title: "POST: docs update for the new project layout"
-    role: worker
-    profile: docs-or-triage
-    repo: ownback/Ryzentosh-POST
-    branch: docs/layout-2026-11-27
-    model: claude-haiku-5-5
-    effort: medium
-    status: settled
-    note: "Docs-only PR (owner request 2026-11-27)."
-
-  - id: mcp:launch:52186421471dbff555780533ceb00b65ec966e6a336bb590fa8d4de5ce118978
-    title: "WIRELESS: AirportMtkWlan re-evaluation (v2.3.5 + open PRs)"
-    role: project-lead
-    profile: wireless
-    repo: ownback/Ryzentosh-WIRELESS
-    issue: https://github.com/ownback/Ryzentosh/issues/2
-    branch: research/airportmtk-reeval
-    pr: null
-    model: claude-opus-5-5
-    effort: high
-    status: active
-    note: "Launched 2026-12-01 ~08:10. Supersedes the idle WIRELESS #3 thread. Candidate verdict due ~12:00."
+    started: 2026-12-07
+    note: "Base: Ryzentosh-CPU main bfbbaa7 (handoff + A0 notes). Replaces the delegated CPU Lead (thread:delegated-task:…1af60493, a child of the Orchestrator: wrong launch type, owner 2026-12-07); its handoff is in Ryzentosh-CPU STATE.md. Effort max while it designs (ADR-0002/0004); drop to xhigh/high when it starts implementing."
 
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
     role: project-lead
     profile: efi-config
     repo: ownback/Ryzentosh-EFI
+    project: mcp:7d1883c2-5770-4b6a-83ee-ad1b110eabdb
     issue: https://github.com/ownback/Ryzentosh/issues/2
-    branch: feat/ewifi3-airportmtk
-    pr: null
+    pr: "EFI#37 merged cacd04d; open GPU candidates #22, #27, #28"
     model: claude-opus-5-5
     effort: high
-    status: active
-    note: "Launched 2026-12-01 ~08:10. Supersedes the idle EFI #4 thread. 2026-12-06 19:40: test-install window (owner approved O1): updates RB-TEST-INSTALL (PR #22) for the permanent layout and builds the dev EFI candidate."
+    status: waiting-test
+    started: 2026-12-01
+    note: "Release 0.1 EFI work done. Keeps #22/#27/#28 for the GPU line."
 
   - id: mcp:launch:6b2d56b21835f2ba1ea62c1fae069775dbe6070789b6090990c1a42a8c15d70c
     title: "GPU: bridge 0005 analysis and display-driver ADR (M1.0)"
     role: project-lead
     profile: dgpu-architecture
     repo: ownback/Ryzentosh-GPU
+    project: mcp:e3775935-b384-46ed-96af-9c441f6ce76c
     issue: https://github.com/ownback/Ryzentosh/issues/2
     branch: research/m1-display-adr
-    pr: null
+    pr: "GPU#19, GPU#55 open"
     model: claude-opus-5-5
     effort: xhigh
-    status: active
-    note: "Launched 2026-12-01 ~08:10. Effort xhigh instead of max (deviation, budget). Supersedes the idle dGPU #1 thread."
+    status: blocked
+    started: 2026-12-01
+    note: "Idle since 12-06 (CPU first, owner 12-07). Check its worktree (GPU#52–54 were merged with --delete-branch) before resuming; the GPU phase gets a new issue and probably a fresh Lead."
+
+  - id: mcp:launch:a1330d024853bcb07465e773a5c17826934488d912aa4d2bfd967748734b58fb
+    title: "PLATFORM: start RyzentoshPlatform.kext (USB map, RestrictEvents, NVMe)"
+    role: project-lead
+    profile: platform
+    repo: ownback/Ryzentosh-PLATFORM
+    project: mcp:03135335-640b-46df-a4ac-e812492853c6
+    pr: "PLATFORM#17 merged 07173d9"
+    model: claude-sonnet-5-5
+    effort: high
+    status: done
+    started: 2026-12-04
+    note: "Done for 0.1. Settle once its worktree is checked."
+
+  - id: mcp:launch:52186421471dbff555780533ceb00b65ec966e6a336bb590fa8d4de5ce118978
+    title: "WIRELESS: AirportMtkWlan re-evaluation (v2.3.5 + open PRs)"
+    role: project-lead
+    profile: wireless
+    repo: ownback/Ryzentosh-WIRELESS
+    project: mcp:d8afccf6-d34d-4ab8-83fe-5d9960d9fb04
+    issue: https://github.com/ownback/Ryzentosh/issues/2
+    pr: "WIRELESS#17 open"
+    model: claude-opus-5-5
+    effort: high
+    status: waiting-test
+    started: 2026-12-01
+    note: "Open follow-ups: WIRELESS #24 (AirDrop AWDL/DFS), #12 (iPhone BT), #9 (P2P AirPlay), #4 (router outage)."
+
+  - id: mcp:launch:0ab743311b0c02babe06a4d9747eeb0edc41944693dee2e94d8cfec2d649aa90
+    title: "ACPI #1: import the two live SSDTs"
+    role: project-lead
+    profile: platform
+    repo: ownback/Ryzentosh-ACPI
+    project: mcp:8929991c-5b53-475e-a2f2-5ebe67b1c561
+    issue: https://github.com/ownback/Ryzentosh-ACPI/issues/1
+    pr: "ACPI#8 open"
+    model: claude-sonnet-5-5
+    effort: high
+    status: waiting-test
+    started: 2026-11-27
+
+  # To settle (completed, superseded): EFI #1+#2 (0def995a…), EFI #4 (837ba004…), WIRELESS #3 (3b104fca…), dGPU #1 (3063b91a…), PLATFORM #1+#2 (3a9b674b…), GPU rung 1 (cdd4e453…), GPU known issues (58fa2264…), CPU/POST docs (95cbefde…, 13f202a7…), Set-Up Helper (ce3a7d54…).

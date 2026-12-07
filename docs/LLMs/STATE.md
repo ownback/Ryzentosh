@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**20:4xZ OWNER CORRECTION: Leads must be top-level threads in their own project.** The CPU Lead had been started with `delegate_task` as a child of the Orchestrator thread, under the control-plane project. The Set-Up Helper (ce3a7d54) confirmed the fix and found more drift. Applied:
+- **CPU#5 merged (squash bfbbaa7)**: the CI build of tools/pcheck, the old Lead's handoff STATE, and the A0 RE notes (`docs/LLMs/re/A0-applehv-hvf-abi.md`). Merged on bench build evidence because no CI ran.
+- Control-plane issue **#14 (CPU phase 2)** filed.
+- **New CPU Lead launched**: top-level `mcp:launch:93e39ba6…` in project mcp:9161f515, worktree `research/14-cpu-phase2` from origin/main, Opus max. The old delegated Lead and the helper are settled.
+- projects.yaml: the root `t3_project_id` is now the Dell's mcp:8db380eb (the old 995d0ba9 is gone).
+- Skill docs (SKILL.md rule 9, roles.md, pipeline.md, t3-workflow.md): Leads are always `t3_thread_launch` with the issue filed first. Merge squash, never `--delete-branch`; the branch is deleted only after the thread is settled. threads.yaml rebuilt.
+- **GitHub Actions hold since ~19:05Z UTC** on all repos (all public). One control-plane run is stuck in queued and one hit startup_failure; no runs since. The workflow YAML is valid, so the owner has to check the Actions tab, email and account flags.
+
 **20:3xZ CPU#4 MERGED (2775e28): B0 macOS baseline on rc1 without CPU PM** (F-0004): idle 28.3 W package / 48 °C; AVX-512 FMA 24T ~105 W (max 111), ~4.8 GHz all-core, 78 °C; AVX2 ~112 W; 1T 5.0–5.1 GHz. The package tops out around 112 W, well under the 162 W PPT and not thermal: likely firmware TDC/EDC or the X3D voltage cap. Bridge 0008 Part B decides whether macOS has a gap. Lesson: loads with converging operands under-report power (87 W at the same clock), so vecload iterates a chaotic map. The PR's CI rollup was empty at merge; the CPU Lead is checking that CI runs on tools/ changes. Next: ADR-0004 (A1/A2), then ADR-0002 (B1) after 0008.
 
 **20:2xZ RELEASE 0.1.0-alpha PUBLISHED: https://github.com/ownback/Ryzentosh/releases/tag/v0.1.0-alpha** (pre-release, tag on #13's squash eb65561, owner OK). Assets: zip f1bc9c10…, MANIFEST e58618a7…, NVMeFix + BrcmPatchRAM source archives, SHA256SUMS. A re-download verifies against SHA256SUMS. Fable final check: PUBLISH AFTER SMALL FIXES, fixes applied (reltest Timeout wording, helix RPSL §3(e) notice). #13's own CI didn't trigger on the last head (only the labels workflow); the same checks were run locally on fabafcc and pass, and main CI is green. Next: CPU phase 2 (B0 bench sample and A0 RE running; bridge 0008 waits for an Omarchy boot), then GPU.
