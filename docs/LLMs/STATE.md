@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**08:4xZ WIRELESS Lead findings on the RC (read-only on the bench):**
+- **AirDrop slow = driver** (WIRELESS#24). AWDL stays in Low Power (22 % duty), and IO80211 rejects the channel sequence that includes the infra channel 100 (DFS) about once a second. Untested with the AP on a non-DFS channel.
+- **iPhone BT:** pairing completes (link key, encryption, CTKD); the profile connect then fails (108/119). Possibly parity: no profile → "Not Connected". Test: Personal Hotspot over BT (WIRELESS#12).
+- **AirPlay prompt = not WIRELESS.** The `connect` category with accept/decline is registered and localized (stock bundle, `UNSettingModalAlertStyle`), but NotificationCenter draws the alert **without buttons** (owner photo 08:34Z). Discriminator: hover, and whether any other actionable notification (Reminders) shows buttons. If none do, it's NotificationCenter/WindowServer rendering → PLATFORM (maybe the GPU-less framebuffer). WIRELESS keeps the AWDL advertiser `-6735` (P2P AirPlay, #9).
+- Release-note wording for the limitations received (AirDrop, iPhone BT, AirPlay to Mac, #4).
+- Remote screenshots over ssh fail (no Screen Recording permission), so visual checks need the owner.
+
 **07:5xZ AirPlay-to-Mac = BUG (owner: "needs fixing, there is no pop-up").** Log trace: advertising and pair-verify work over infrastructure Wi-Fi. ControlCenter posts the permission request as a UserNotification (`com.apple.controlcenter.notifications.airplay`, category `connect`), and usernoted presents it as an alert. The only responses are `action: contents` (body click) or `closed`, never an accept, so after 15 s: "Delegate reply timed out → User denied" (400). Also `_APAdvertiserUpdateSocialChannelForAWDL → kUnsupportedErr`. Routed to the WIRELESS Lead as a fix target: root cause, whether E-1 (SSE removal), MacPro7,1, no-iCloud or AWDL plays in, and who owns it. For 0.1 this is a known issue unless fixed before publishing.
 
 **07:4xZ Owner checklist, part 2:** display sleep **works** (turns off after idle, wakes on the mouse). iPhone Bluetooth pairing fails (both see each other); AirPods untested (flat). **AirPlay:** with the receiver set to "Everyone", the phone reaches the Mac, but each attempt ends after 15 s with "Delegate reply timed out → User denied". The Mac's "Allow?" prompt went unanswered, so the owner retries while watching the Mac. Also `_APAdvertiserUpdateSocialChannelForAWDL … kUnsupportedErr` (AWDL advertiser, driver).
