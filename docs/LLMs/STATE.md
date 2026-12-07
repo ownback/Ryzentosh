@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**19:1xZ EFI#37 MERGED (squash cacd04d, branch kept): release config + RC overlay are on Ryzentosh-EFI main** (tree 7d282c60 and config 2a03d962 verified). The EFI Lead closes #29–#36, #30, #19 and #25 as superseded/folded; #27/#28/#22 stay open (GPU). Release-manager final build briefed (efi_commit cacd04d, the RC/reltest evidence, the limitation lines, RPSL/RCSL texts, assets + gh command; it doesn't publish). Then Fable quick check → I publish v0.1.0-alpha (owner OK given). The CPU Lead has read-only bench access for REA (approved: Apple binaries stay in gitignored temp/, never committed).
+
 **19:0xZ OWNER DECISIONS: "Publish" (publish OK for 0.1.0-alpha, given now for the final build; the MediaTek fetch default is accepted) and "work on CPU first, then GPU".** The owner also offers Linux boots on the bench for ground truth.
 - The CPU Lead is briefed for RyzentoshCPU phase 2: (A) AMD-V backend for Hypervisor.framework from RyzenHV (MIT); the first question is whether it uses Apple's XNU path or a shim (shim = workaround, needs an ADR exception, not approved by default); (B) CPU PM (F-0001: C-states, CPPC/EPP, X3D CCD-aware), with the SMU interface designed for later GPU use. First deliverable: a plan with the A/B order, the licence survey and bridge tasks.
 - Release: waiting for the EFI Lead's merge list (#30/#37) → release-manager final build → Fable quick check → publish (owner OK in hand).
