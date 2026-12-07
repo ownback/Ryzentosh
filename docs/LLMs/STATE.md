@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**21:1xZ #15 survey findings forwarded.**
+- Scout: 48 candidate rows (~75 repos), 37 clones, 6 study-only. NootedRed, its fork and MetalCyan skipped (AI-prohibited licence). Reddit blocks direct fetches; PullPush covers r/Ryzentosh up to 2026-10-12.
+- **HV, to the CPU Lead:** RyzenHV, AMDVirt and amdhv all use hv_set_traps, but all three also evict AppleHV and decode hv_get_support. **amdhv @627b9f1 (MIT) is a candidate A1 base** (14+14 traps, VZ on 26.7.3 for Zen 2). VZ needs no in-kernel APIC, so VZ moves into A1's exit criteria and A2 is QEMU/UTM only.
+- Track B: SMU AM5 mailbox addresses (DrogaBox, unverified on Zen 4) need a Linux check. F-0003 correction (HWCR bit 30, I/O 0xF2).
+- **To the EFI Lead (desk check):** the AMD_Vanilla PENRYN patch may never match (trailing space in `_cpuid_set_info `). The PAT patch makes WC mappings uncached-minus (matters for the GPU).
+
 **20:5xZ Owner request: prior-art survey.** Issue #15. Launched [Research #15] `mcp:launch:e96f21e4…`, top-level in the control-plane project, worktree `research/15-prior-art-survey`, Opus high. It sweeps Reddit (r/ryzentosh, r/hackintosh, more) and GitHub, clones into `repositories/` per licensing.md (nothing with an AI-prohibited licence), investigates per track and opens a PR with the registry and `docs/Research/PRIOR-ART-2026-12.md`. Seed: summythq/anathema, kept for a possible future Ryzentosh-ARM route (parked owner idea). CPU Lead 93e39ba6 is drafting ADR-0004. Actions is back on the control plane (6124bc1 green).
 
 **20:4xZ OWNER CORRECTION: Leads must be top-level threads in their own project.** The CPU Lead had been started with `delegate_task` as a child of the Orchestrator thread, under the control-plane project. The Set-Up Helper (ce3a7d54) confirmed the fix and found more drift. Applied:
