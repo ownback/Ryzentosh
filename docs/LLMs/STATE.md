@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**00:4xZ Owner: non-GPU release first. Plan `docs/LLMs/RELEASE-0.1.md` (0.1.0-alpha, GPU-neutral EFI).**
+- Owner: "focus on everything else that's not the GPU: ACPI, PLATFORM, CPU, EFI ... and a release out". The GPU is parked after rung 1C-b (already packaged).
+- Bench order: 1C-b → E-1 (SSE out) → USB (RyzentoshPlatform in, USBToolBox/UTBMap out) → NVMe built-in + boot-args cleanup → RyzentoshCPU v0.1 (sensors + MCE personality) → RC + 24 h soak → release-manager → owner OK → pre-release.
+- Owner-booted sessions are ready (8000eb6): the daily (`.agents/runbooks/session-daily-macos.md`) and Omarchy with the iGPU on (bridge 0007). Both add non-GPU baselines for the release. The owner pastes the messages; collect the outboxes at the next bench boot with `tools/bridge-sync`.
+- Leads briefed: EFI, PLATFORM, ACPI; a CPU Lead was started (Opus).
+
 **00:3xZ RB-0010 MERGED (ownback/Ryzentosh#11, 0c6b436): `docs/Hardware/GPU_API_MATRIX.md` + `tools/probes/`.**
 - Fable: REQUEST CHANGES (5 probe blockers) → fixed → APPROVE WITH NITS. 52/62 sampled cells matched on the first pass.
 - **Key results for the macOS plan:**

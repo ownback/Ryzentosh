@@ -4,6 +4,9 @@ Order set by the owner: dGPU first, then CPU (HV), WIRELESS/AIR and PLATFORM in 
 
 Refined 2026-11-27 by the Root Orchestrator (setup checklist item 9). Each milestone lists its sub-steps, the research brief or ADR that gates it, and an exit test. "Exit" always means measured on the owner's hardware (pipeline.md, definition of done). Briefs live in `docs/Research/briefs/`.
 
+## Release 0.1.0-alpha: the non-GPU EFI (owner priority, 2026-12-07)
+The GPU is parked after rung 1C-b. Next up are ACPI, PLATFORM, CPU and EFI, ending in a GPU-neutral alpha pre-release. Plan, order and gates: [`RELEASE-0.1.md`](RELEASE-0.1.md).
+
 ## Gates that cut across milestones
 - **G-EFI (ADR-0006, accepted 2026-11-27 as B-manual):** the BIOS boots the USB known-good first. A candidate is staged on internal `EFI/OC` and the owner boots it with F8 when pinged, so every test boot is owner-assisted and test boots are batched. Ready once the owner has switched the BIOS to USB-first and that boot's report shows `booted_from: usb` with no flags. An optional later step (agent-set firmware BootNext) needs the owner's approval.
 - **G-AMFI (ADR-0004, decided 2026-11-28: option A):** our own user-space drivers with AMFI relaxed as narrowly as possible (targeted library-validation exceptions for our signed bundles; a possible Ryzentosh-AMFI replaces AMFIPass/VermilionTrust). FairPlay/DRM stays a goal (RB-0004d finds what breaks and the middle ground).
