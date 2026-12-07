@@ -3,6 +3,15 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**06:0xZ RC SOAK STARTED. T0 = 06:00:54Z (boottime 1796623254), tree `rc-a`, staged df00102e (OC.prev = #32 5e137708). The EFI lock is held for the soak (#37).**
+- Order changed from #37: the reltest boot (shipped release bytes, picker open, owner at the screen) and the owner's reboot items (boot screen, picker, Recovery under Secure Boot, HFS+ installer, desktop time) move to **after T+24h**, together with restart/shutdown/cold boot. Fable allows "before T0 or after T+24h", and the owner is asleep.
+- Auto-updates off on the bench (AutomaticCheckEnabled/Download/Install/Critical = 0).
+- Sampler `tools/soak/rc-soak.sh` runs on the bench (`loop 1800`, pid 1364, log `~/rc-soak/samples.log`). First sample: all checks good.
+- A scheduled check every 4 h reviews the samples (scheduled-task 687b2a7b), until 12-08 06:00Z.
+- **Soak revert target = #32** (restage `temp/bootargs-c`, expect 5e137708). `--rollback` would land on reltest.
+- Owner items during the soak (no reboot): Safari → Wallet → Music (first PassKit call ~21 s, known), display/display sleep, audio + BT audio + AirDrop/Handoff, the per-port USB moves (PLATFORM USB-PCHECKS).
+- Release blocker for the release-manager: licence of the MediaTek firmware inside MtkWireless.
+
 **05:4xZ #32 boot-args KEPT. Dev EFI = bootargs-c, staged 5e137708 (OC.prev = sip-a 08dac14a). All candidate steps for 0.1 are done; next is the RC.**
 - First non-verbose boot: reboot at 05:41:07Z, boottime 05:40:59Z, ssh after ~40 s. `kern.bootargs` and `nvram boot-args` both read `pci=0x8000000`; WindowServer up, 2560×1440; SIP enabled, policy %01; all kexts loaded; Wi-Fi/BT up; USB verify-live ok; CPU p-checks 0 failed; one banner; `last reboot` shows exactly one boot since staging; no RestrictEvents warnings.
 - Next: the EFI Lead builds the RC tree (release config #30 + RC overlay, SIP on). Then I stage it, boot it and start a 24 h soak, and the owner's checklist runs during the soak.
