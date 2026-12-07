@@ -60,6 +60,21 @@ threads:
     started: 2026-12-07
     note: "Owner: 'go crazy'. It verifies every open assumption across repos (Reddit via the logged-in browser, GitHub, Apple/AMD docs) and scouts MCPs/skills/plugins. Installs nothing; I install from its vetted shortlist."
 
+  - id: mcp:launch:c3ee72db01147c5fb6d69e55ec71944a692137b6ce0f3a8fb20600f297faf59d
+    title: "WIRELESS #18: AirDrop Data mode, offchan removal, v2.4.0, iPhone BT"
+    role: project-lead
+    profile: air-continuity
+    repo: ownback/Ryzentosh-WIRELESS
+    project: mcp:d8afccf6-d34d-4ab8-83fe-5d9960d9fb04
+    issue: https://github.com/ownback/Ryzentosh/issues/18
+    branch: fix/24-awdl-data-mode
+    pr: null
+    model: claude-opus-5-5
+    effort: xhigh
+    status: running
+    started: 2026-12-07
+    note: "Supersedes the idle re-eval thread 52186421 for new work; decides the fate of WIRELESS#17. Max/xhigh count: CPU (max) + this one (xhigh) = 2."
+
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
     role: project-lead

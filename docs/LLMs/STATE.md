@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**22:4xZ WIRELESS Lead launched (#18, `mcp:launch:c3ee72db…`, Opus xhigh).**
+- **#24 AirDrop:** the likely root cause is that `updateInterfaceDataStats` is never called, so AWDL never enters Data mode (from #17 via ax210-airdrop-awdl). DFS is likely a red herring.
+- **#1:** offchan=0 is a workaround to remove.
+- Also: the AirportMtkWlan v2.4.0 diff, and BtRpaFix for #12.
+- Pacing correction: the 2–3 cap counts only Opus threads at max/xhigh. Now CPU (max) and WIRELESS (xhigh); #15 and #17 run at high.
+
 **22:3xZ Tooling: ipsw installed on the Dell** (#17 pick). blacktop/ipsw v3.1.752 (MIT; the checksum-verified release tarball, ~12 days old rather than today's v3.1.759) is at `~/.local/bin/ipsw`. Its Claude skill (docs only, reviewed, MIT, from tag v3.1.759, targets 3.1.752+) is at `~/.claude/skills/ipsw` with a `.provenance` file. Smoke test on the 25G241 KDK kernel: `macho info` works; `kernel cpp` gives nothing on a bare kernel (it needs a kernelcache/KC). lldb-mcp is still to check on the bench.
 **#17 GPU-phase facts (held for the GPU Lead):**
 - The PAT change isn't a one-step test. AMD_Vanilla PR #216: PA6 = WC alone hung a Navi 21 on 25G241 (GFX ring timeouts). A variant that also patches `pmap_set_cache_attributes` to keep RAM write-back works: VRAM WC stores 0.74 vs 0.09 GB/s. Community numbers, Zen 4 unmeasured.
