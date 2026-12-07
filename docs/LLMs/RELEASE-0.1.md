@@ -49,6 +49,13 @@ Each step that passes becomes the new dev EFI baseline: the next candidate build
 - USBToolBox (no licence) → leaves in step 2. If USB fails, there is no shippable USB map.
 - AppleMCEReporterDisabler (no licence) → leaves in step 5.
 
+## Known-limitation lines for NOTES.md (WIRELESS Lead, 2026-12-07; apply at the final build)
+- **AirDrop:** works in both directions but is slow (about 0.3 MB/s, 100 MB in about 5 minutes). The Wi-Fi driver doesn't keep AirDrop's peer-to-peer link (AWDL) in its fast mode (Ryzentosh-WIRELESS#24).
+- **iPhone over Bluetooth:** an iPhone pairs, but no Bluetooth connection stays up afterwards. AirPods and other accessories are untested in this RC (#12).
+- **AirPlay:** AirPlay to this Mac works over a shared Wi-Fi network. Accept appears when you hover over the request or click and hold it. Peer-to-peer AirPlay (no shared Wi-Fi network) isn't supported by the Wi-Fi driver (#9).
+- **Wi-Fi (#4):** after joining a network, the router can be unreachable for up to a few minutes; it recovers by itself. Seen with private and hardware addresses. The cause is suspected on the router side.
+- Owner results on the RC: Safari/Wallet/Music quick, USB audio works, display sleep works, AirPlay audio and mirroring work. Handoff is untested (needs iCloud). Ethernet is untested (no cable).
+
 ## Owner decisions (recorded; the defaults apply unless the owner says otherwise)
 - SMBIOS model: **MacPro7,1** for 0.1 (the RB-0003c re-evaluation comes later).
 - Whether the owner's daily moves to the 0.1 EFI: later, the owner's choice after the RC soak.
