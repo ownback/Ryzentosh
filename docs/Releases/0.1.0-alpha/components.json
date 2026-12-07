@@ -3,9 +3,9 @@
   "zip_root": "Ryzentosh-0.1.0-alpha",
   "inputs": {
     "efi_repo": "https://github.com/ownback/Ryzentosh-EFI",
-    "efi_branch": "release/0.1-rc (PR #37, stacked on release/0.1-skeleton, PR #30)",
-    "efi_commit": "aa237ba0a796aa91650b2ee97c8b883a65fe3c74",
-    "rc_tree": "Ryzentosh-EFI temp/rc-a, efi-stage sha_tree 1edbb245bb53657e9192c0454272c6e6ce99295330d3fddaf4627c15f10c8d7f (the tree booted for the 24 h soak; its config.plist is the rc overlay and is NOT shipped)",
+    "efi_branch": "main (Ryzentosh-EFI#37 squash-merged, after #30; was release/0.1-rc)",
+    "efi_commit": "cacd04d73383dafd4142cf2a71597c4d35aaa757",
+    "rc_tree": "Ryzentosh-EFI temp/rc-a, efi-stage sha_tree 1edbb245bb53657e9192c0454272c6e6ce99295330d3fddaf4627c15f10c8d7f (the tree booted for the soak, 12 h 27 min; its config.plist is the rc overlay and is NOT shipped)",
     "release_config": "EFI/OC/config.plist at the efi_commit, sha256 2a03d962a05eb6eaf88864d7fbabadb12c15caea849e046e0e0f746ce586e2cd (checked with: python3 -I release/overlay.py check release EFI/OC/config.plist = PASS)",
     "rc_tree_sha_tree": "1edbb245bb53657e9192c0454272c6e6ce99295330d3fddaf4627c15f10c8d7f",
     "rc_tree_sha_tree_method": "sha256 over the lines '<sha256>  <path relative to EFI/OC>\\n', sorted by path, of every file under EFI/OC (what `release.py sha-tree` prints; equals efi-stage's per-file sha_tree)",
@@ -21,7 +21,9 @@
         "BSD-3-Clause-OpenCorePkg.txt",
         "BSD-2-Clause-Patent-EDK2.txt",
         "APSL-2.0.txt",
-        "OpenCore-third-party-NOTICES.txt"
+        "OpenCore-third-party-NOTICES.txt",
+        "RPSL-1.0.txt",
+        "RCSL-RD-3.0.txt"
       ],
       "source": {
         "type": "upstream release",
@@ -37,7 +39,7 @@
         "EFI/OC/OpenCore.efi",
         "EFI/OC/Drivers/OpenRuntime.efi"
       ],
-      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent). Parts under other licences (1.0.8 source tree): Apple libDER and lzss (APSL-2.0, text shipped), helix mp3 (RPSL/RCSL), zlib and lodepng (notices shipped in LICENSES/OpenCore-third-party-NOTICES.txt) and some MIT-licensed headers. APSL source: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8."
+      "note": "BSD-3-Clause is OpenCorePkg's LICENSE.txt. The binaries also link EDK II libraries (BSD-2-Clause-Patent). Parts under other licences (1.0.8 source tree): Apple libDER and lzss (APSL-2.0, text shipped), helix mp3 (RPSL/RCSL), zlib and lodepng (notices in LICENSES/OpenCore-third-party-NOTICES.txt; RPSL 1.0 text in RPSL-1.0.txt, RCSL R&D 3.0 text in RCSL-RD-3.0.txt) and some MIT-licensed headers. APSL source: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8."
     },
     {
       "id": "openhfsplus",
@@ -215,7 +217,7 @@
         "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b"
       },
       "paths": [],
-      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries (BundlePath MtkWirelessWifi.kext / MtkWirelessBT.kext under EFI/OC/Kexts, which fetch-wireless.py checks). If the files are missing, OpenCore 1.0.8 skips the injected kexts silently with the shipped config (Misc/Debug/Target 0); with logging on, HaltLevel 0x80000000 stops the boot ('Halting on critical error'). Run fetch-wireless.py before the first boot. Not boot-tested without the kexts."
+      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries (BundlePath MtkWirelessWifi.kext / MtkWirelessBT.kext under EFI/OC/Kexts, which fetch-wireless.py checks). If the files are missing, OpenCore 1.0.8 skips the injected kexts silently with the shipped config (Misc/Debug/Target 0); with logging on, HaltLevel 0x80000000 stops the boot ('Halting on critical error'). Run fetch-wireless.py before the first boot. Tested on the bench on the release config with picker Timeout 0 (2026-12-07): macOS boots with both kexts missing, silently skipped, no halt; fetch-wireless.py --download on macOS rebuilt the tested tree byte for byte, and that tree booted with Wi-Fi and Bluetooth up."
     },
     {
       "id": "ryzentosh-platform",
@@ -293,8 +295,8 @@
       "source": {
         "type": "own repo",
         "repo": "https://github.com/ownback/Ryzentosh-EFI",
-        "branch": "release/0.1-rc",
-        "commit": "aa237ba0a796aa91650b2ee97c8b883a65fe3c74"
+        "branch": "main",
+        "commit": "cacd04d73383dafd4142cf2a71597c4d35aaa757"
       },
       "paths": [
         "EFI/OC/config.plist",
