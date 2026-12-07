@@ -3,7 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
-**21:4xZ Reddit unblocked via a logged-in browser.** The owner's Reddit account is now logged in in the T3 preview browser. Anonymous access redirects to login everywhere, and the API app route needs a CAPTCHA plus registration. The #15 survey reads old.reddit.com HTML through preview tools, read-only. First finds: the r/Ryzentosh HV posts of 2026-10-29/30 (Windows 11 in Parallels, Docker, VirtualBox on AMD), which challenge F-0002, and an iGPU Metal-on-Tahoe post (5800HS, 2026-12-07). EFI#39 (docs: PENRYN applies, PAT enabled and makes WC uncached-minus; GPU phase to test it) is noted. Bridge 0008 now also reads PAT MSR 0x277.
+**23:xxZ [Research #17] Assumption audit + tooling scout: PR up (branch `research/17-assumptions-tooling`).** Research Lead thread (claude-opus-5-5). Workers: CPU on claude-opus-5-5; GPU, WIRELESS, PLATFORM/EFI, Tooling and Reddit on claude-sonnet-5-5. Deliverables: `docs/Research/ASSUMPTIONS-2026-12.md`, `TOOLING-2026-12.md`, `assumptions-2026-12/*.md`, upstreams.yaml section "#17", PROJECT_RESEARCH rows. Nothing cloned.
+- **CPU (forwarded):** firmware `_CST` lives on `\_SB.PLTF.C0xx`, not on the SSDT-CPUR `PRxx` objects, so ADR-0002's lookup must change. C2/C3 = SystemIO 0x414/0x415. SSDT-CPUR P_BLK 0x810 is a Dortania template value and wrong here (ACPI#3). The SMU rsp/args order was swapped in STATE/#15. VERW_CLEAR=0 isn't "TSA unmitigable" (gate on microcode). 112 W = stock X3D cap. QEMU needs no A2.
+- **WIRELESS (forwarded):** #24's DFS premise refuted; likely the missing `updateInterfaceDataStats`. `amtk_awdl_offchan=0` isn't Mac behaviour (#1).
+- **EFI/GPU (forwarded):** PA6=WC alone hangs Navi 21 (AMD_Vanilla #216). PENRYN applies (P8b).
+- **Drift:** efi-state.yaml lists HfsPlus, but the release ships OpenHfsPlus.
+- **Tooling:** ipsw installed by the Orchestrator. Next candidate: lldb-mcp, after a bench availability check. IDA MCP only with a licence (owner question).
+- Reddit: one 429 while #15 swept, then 27 slow loads with no block.
 
 **21:1xZ #15 survey findings forwarded.**
 - Scout: 48 candidate rows (~75 repos), 37 clones, 6 study-only. NootedRed, its fork and MetalCyan skipped (AI-prohibited licence). Reddit blocks direct fetches; PullPush covers r/Ryzentosh up to 2026-10-12.
