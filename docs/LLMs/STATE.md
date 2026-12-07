@@ -3,6 +3,17 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**23:2xZ #17 CPU findings forwarded to the CPU Lead:**
+- **`_CST` lives on `\_SB.PLTF.C000-C017`** (ACPI0007, the "AMD CPU" SSDT), not on our SSDT-CPUR `PRxx` (only `_STA`). B1 has to read it there, or ACPI adds forwarders.
+- C-state ports: C1 FFH MWAIT, C2 SystemIO 0x414 (18 µs), C3 0x415 (350 µs).
+- SSDT-CPUR PblkAddress 0x810 is a Dortania leftover and should be 0/0 (ACPI#3).
+- **SMU mailbox correction:** RSMU cmd 0x3B10524 / rsp 0x3B10570 / args 0x3B10A40; MP1 cmd 0x3B10530 / rsp 0x3B1057C / args 0x3B109C4. Earlier notes had rsp and args swapped.
+- The VERW gate needs a microcode check (≥ 0x0A60120A).
+- **~112 W is the stock X3D voltage cap; macOS isn't losing PPT** (F-0004 answered).
+- A2's in-kernel APIC has no client.
+
+ACPI routing waits on the CPU Lead's (a)/(b) choice.
+
 **23:0xZ #16 MERGED (f7a53fe): prior-art survey done** (71 registry entries, 54 clones, PRIOR-ART-2026-12.md + per-track notes + Reddit posts table). The #15 thread is settled; its branch is kept until the worktree is gone. Reddit stays rate-limited (429 even after a 10-minute pause), so #17 uses it sparingly. I removed a ChefKiss binary (SMCRadeonSensors.kext) from the local clone `repositories/AMD-Ryzen-Hackintosh` (marker `.RYZENTOSH-CHEFKISS-REMOVED`). CPU#6 (ADR-0004 rev 2) is in its Fable re-check; I asked that the deviation (decoding `hv_get_support` instead of Lilu symbol resolution) be explicit and fail closed, with PHASE2-PLAN updated to match.
 
 **22:4xZ WIRELESS Lead launched (#18, `mcp:launch:c3ee72db…`, Opus xhigh).**
