@@ -12,6 +12,9 @@
 #   ryzentosh-priv oneshot-internal        bless the internal OpenCore as a one-time next boot (needs ADR-0006)
 #   ryzentosh-priv reboot                  restart now
 #   ryzentosh-priv dmesg                   kernel message buffer to stdout (read-only)
+#   ryzentosh-priv capture-router SECS     first 96 bytes of packets to/from the default router, ARP and DHCP on the
+#                                          Wi-Fi port for 10-900 s, as pcap on stdout (redirect: ... > file.pcap; local;
+#                                          keep stderr separate, never 2>&1)
 #   ryzentosh-priv kext status             aux KC hash and entries, loaded aux kexts, staging dirs (read-only)
 #   ryzentosh-priv kext save-stock         save the stock aux KC state once (refuses if already saved)
 #   ryzentosh-priv kext install NAME TREEHASH   install a table kext from /Users/Shared/ryzentosh-kexts/stage
@@ -339,6 +342,53 @@ wifi_privmac() {
   die 70 "no connection with the new setting; backup restored, now $(privmac_read)"
 }
 
+cr_stop() {  # runs from traps under set -e: every command must succeed
+  if [ -n "$tp" ]; then kill "$tp" 2>/dev/null || true; fi
+  if [ -n "$wp" ]; then kill "$wp" 2>/dev/null || true; fi
+}
+
+capture_router() {  # headers only, fixed filter; the pcap goes to stdout, so root never writes a caller path
+  case "$1" in ''|*[!0-9]*) die 64 "capture-router takes SECS (10-900)";; esac
+  [ ${#1} -le 3 ] && [ "$1" -ge 10 ] && [ "$1" -le 900 ] || die 64 "capture-router takes SECS (10-900)"
+  [ -t 1 ] && die 64 "capture-router writes pcap to stdout; redirect it to a file you own"
+  dev=$(networksetup -listallhardwareports | awk '/Hardware Port: Wi-Fi/{getline; print $2}')
+  case "$dev" in en[0-9]|en[0-9][0-9]) ;; *) die 66 "no Wi-Fi interface";; esac
+  rt=$(route -n get default 2>/dev/null || true)
+  gw=$(printf '%s\n' "$rt" | awk '/gateway:/{print $2; exit}')
+  gif=$(printf '%s\n' "$rt" | awk '/interface:/{print $2; exit}')
+  case "$gw" in *[!0-9.]*|.*|*.|*..*) die 66 "no IPv4 default router";; [0-9]*.[0-9]*.[0-9]*.[0-9]*) ;; *) die 66 "no IPv4 default router";; esac
+  [ "$gif" = "$dev" ] || die 66 "the default route is not on the Wi-Fi port"
+  log "capture-router $1 dev=$dev gw=$gw"
+  echo "capture-router: $dev, default router $gw, ${1} s" >&2
+  tp=''; wp=''
+  # Never leave tcpdump running: the traps stop it on every catchable exit, and a watchdog stops it after SECS
+  # even if this shell is killed outright. wait (unlike sleep) returns as soon as a trapped signal arrives.
+  trap 'cr_stop' EXIT
+  trap 'cr_stop; exit 129' HUP INT QUIT TERM
+  t0=$(date +%s)
+  # -p: no promiscuous mode; -s 96 keeps headers plus up to ~50 payload bytes (DNS names can appear; local file).
+  tcpdump -p -i "$dev" -n -s 96 -U -w - "host $gw or arp or (udp and (port 67 or port 68))" &
+  tp=$!
+  # The watchdog kills tcpdump only if the pid still has tcpdump's start time (no pid-reuse victim), and
+  # takes its sleep down with it when it is stopped early.
+  ( sp=''; trap 'if [ -n "$sp" ]; then kill "$sp" 2>/dev/null; fi; exit 0' TERM
+    id0=$(ps -o lstart= -p "$tp" 2>/dev/null) || exit 0
+    sleep "$1" & sp=$!
+    wait "$sp" || exit 0
+    if [ -n "$id0" ] && [ "$(ps -o lstart= -p "$tp" 2>/dev/null)" = "$id0" ]; then kill "$tp" 2>/dev/null; fi
+  ) >/dev/null 2>&1 </dev/null &
+  wp=$!
+  sleep 2
+  kill -0 "$tp" 2>/dev/null || die 70 "tcpdump did not start (see its message above)"
+  rc=0; wait "$tp" || rc=$?
+  kill "$wp" 2>/dev/null || true; wait "$wp" 2>/dev/null || true
+  tp=''; wp=''
+  trap - EXIT HUP INT QUIT TERM
+  el=$(( $(date +%s) - t0 ))
+  [ "$el" -ge "$1" ] || die 70 "tcpdump ended after $el of $1 s (rc=$rc); the capture is incomplete"
+  echo "capture-router: done" >&2
+}
+
 cmd="${1:-}"; arg="${2:-}"
 [ $# -le 4 ] || { echo "ryzentosh-priv: too many arguments" >&2; exit 64; }
 case "$cmd" in
@@ -365,6 +415,9 @@ case "$cmd" in
   dmesg)
     [ $# -eq 1 ] || { echo "ryzentosh-priv: dmesg takes no arguments" >&2; exit 64; }
     log "dmesg"; dmesg ;;
+  capture-router)
+    [ $# -eq 2 ] || { echo "ryzentosh-priv: capture-router takes SECS (10-900)" >&2; exit 64; }
+    capture_router "$arg" ;;
   kext)
     case "$arg" in
       status)        [ $# -eq 2 ] || exit 64; kext_status ;;
@@ -372,11 +425,11 @@ case "$cmd" in
       install)       [ $# -eq 4 ] || { echo "usage: kext install NAME TREEHASH" >&2; exit 64; }; kext_install "$3" "$4" ;;
       remove)        [ $# -eq 3 ] || { echo "usage: kext remove NAME" >&2; exit 64; }; kext_remove "$3" ;;
       restore-stock) [ $# -eq 2 ] || exit 64; kext_restore_stock ;;
-      *) sed -n '2,29p' "$0"; exit 64 ;;
+      *) sed -n '2,32p' "$0"; exit 64 ;;
     esac ;;
   wifi-privmac)
     [ $# -eq 2 ] || { echo "usage: wifi-privmac off|static|rotating|default" >&2; exit 64; }
     wifi_privmac "$arg" ;;
   *)
-    sed -n '2,29p' "$0"; exit 64 ;;
+    sed -n '2,32p' "$0"; exit 64 ;;
 esac
