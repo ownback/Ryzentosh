@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**05:3xZ 3c (EFI#36) KEPT: SIP on + Apple Secure Boot. Dev EFI = sip-a, staged 08dac14a (OC.prev = usb-a 62bdd36c).**
+- Boot 05:29:25Z: csrutil enabled, authenticated-root enabled, csr %00%00%00%00, AppleSecureBootPolicy %01, HardwareModel j160ap, boot.efi log SB:P 0x1 with the j160ap.im4m KC manifest. Aux KC hash unchanged (119bfd4b…).
+- All third-party kexts load under Secure Boot (MtkWireless, RyzentoshCPU, NVMeFix, Lilu, VirtualSMC, RestrictEvents, BlueToolFixup). Wi-Fi/BT up, USB verify-live ok, CPU p-checks 0 failed, no panic.
+- The helper's `kext install` (aux KC, ad-hoc) won't work while SIP is on. That's fine until after the RC; then the dev overlay goes to csr 0x0A03 + SecureBootModel Disabled.
+- Next: #32 boot-args rebuild on sip-a → RC (release config + overlay, SIP on) → 24 h soak with the owner's hands-on checklist (E-1 UI, per-port USB, Recovery under Secure Boot, HFS+ installer, picker).
+
 **05:1xZ CPU#2 MERGED (205e641, no branch delete).** New P5 (99fb2dd) passes on the live USB+CPU tree: all-core 4958 MHz median, single-thread 5268 MHz (TSC 4400). **The CPU boosts under macOS without OS power management**, so my "no boost" reading was wrong; the ~75 W is just a light ALU load. F-0001 (Ryzentosh-CPU FINDINGS) lists the post-0.1 power-management items: idle 29 W / C-states, CPPC/X3D CCD-aware scheduling, a vector-load PPT check, EPP. The bench scratch dir is deleted. Next: 3c (EFI#36) once the EFI Lead's dry run and Fable are in.
 
 **05:1xZ USB candidate EFI#35 KEPT. Dev EFI = usb-a, staged 62bdd36c (OC.prev = cpu-a 90a53a8b).**
