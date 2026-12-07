@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
+**22:4xZ (real UTC) CPU#7 MERGED (123e7da), docs only:** the r/Ryzentosh field reports are folded into ADR-0004 §2/§7/§12 and F-0002.
+- UTM needs `kern.hv_support` (A1).
+- Parallels needs AMFI off, which breaks DRM; the native path avoids that.
+- amdhv's author's client list includes VirtualBox 7.2.22, a possible A2 client.
+- New **T15**: speed against Linux KVM on the same machine (CPU-bound within 10%; a gap above 2× must be explained). The KVM half is a later bridge task.
+- After the T3 restart I sent the CPU Lead my decisions again (amdhv: no issue; O15 a/b; SMU = bridge 0008 Part C), and I'm waiting on its `_CST` (a)/(b) choice and the PblkAddress answer.
+
 **21:55Z (real UTC) correction:** the entries labelled 20:5xZ through 00:3xZ, including the "2026-12-08" header, were stamped about 2 hours fast. Everything happened on 2026-12-07 before 21:55Z. Status at 21:55Z:
 - **CPU Lead:** working through ADR-0004 rev 2 and ADR-0002 on CPU#6 (draft, updated 21:40), with 4 of my messages queued.
 - **WIRELESS PR #25:** in its final Fable re-check.
