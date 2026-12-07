@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**18:5xZ POST-SOAK SESSION DONE, EFI LOCK RELEASED. Dev EFI = postrc, staged 425f0c29 (OC.prev = rc-rel-fetched 5368108a).**
+- Reltest: `rc-rel-nowifi` (39e89156) passed shutdown + cold boot. **Recovery reached under Secure Boot** (owner). macOS boots without the MtkWireless kexts (silently skipped, no halt). The owner ran `stage-wifi.sh` offline → 5368108a; the 18:41:30Z boot had 9 kexts, Wi-Fi up, SIP on, policy %01.
+- Postrc boot 18:47:48Z: csrutil Custom, csr %03%0a%00%00, policy %00, 9 kexts, Wi-Fi/BT up, usbmap ok, CPU 0 failed, 0 panics. The helper's aux KC kext install works again for development.
+- Not tested: BOOTx64 stick boot (no spare stick), efibootmgr command, HFS+ installer.
+- Next: the EFI Lead posts the results in #37 and names the PRs to merge (#30, #37) → release-manager final build (efi_commit, CHECKSUMS, NOTES limitation lines, soak 12h27, RPSL/RCSL texts) → Fable quick check → owner OK → pre-release.
+
 **18:3xZ RC SOAK ENDED (owner, early) at T+12h27 (18:28:26Z), 29 samples, all clean** (boottime 1796623254 constant, WindowServer 199, 0 reports/panics, Wi-Fi/BT/usbmap/CPU OK). Sampler stopped, scheduled check 687b2a7b deleted.
 - **Owner scope for the post-soak session:** no spare stick (BOOTx64 stick boot stays untested), no BIOS photos. The owner does restart/shutdown/cold boot/Recovery, then the release files without and with Wi-Fi, then back to development.
 - **fetch-wireless.py --download on macOS reproduces rc-rel byte for byte** (ff7646b9).
