@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- RB-0010 browser GPU report. Read-only: queries WebGL 1/2, WebGPU, WebXR and Canvas 2D and prints
+     the result as text. No network, no storage, no identity (no adapter UUIDs; renderer strings only).
+     Open it from disk in Safari, Chrome and Firefox, then copy the text box into the evidence log. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU API report</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 13px/1.4 ui-monospace, Menlo, monospace; margin: 16px; }
+  pre { white-space: pre-wrap; word-break: break-word; }
+</style>
+</head>
+<body>
+<p>RB-0010 browser GPU report. Copy everything below.</p>
+<pre id="out">running…</pre>
+<script>
+(async () => {
+  const lines = [];
+  const out = document.getElementById('out');
+  // Write after every line so a hang (e.g. requestAdapter) still leaves the earlier results visible.
+  const log = (k, v) => {
+    lines.push(v === undefined ? k : `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+    out.textContent = lines.join('\n');
+  };
+  const within = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out after ${ms} ms`)), ms))]);
+  log('probe', 'RB-0010 web-gpu-report v2');
+  log('userAgent', navigator.userAgent);
+  log('date_utc', new Date().toISOString().slice(0, 16) + 'Z');
+  log('isSecureContext', window.isSecureContext);
+
+  for (const kind of ['webgl', 'webgl2']) {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext(kind);
+      if (!gl) { log(kind, 'unavailable'); continue; }
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      log(`${kind}.version`, gl.getParameter(gl.VERSION));
+      log(`${kind}.shading`, gl.getParameter(gl.SHADING_LANGUAGE_VERSION));
+      log(`${kind}.vendor`, dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR));
+      log(`${kind}.renderer`, dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+      log(`${kind}.maxTextureSize`, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      log(`${kind}.extensions`, (gl.getSupportedExtensions() || []).length + ' ' + (gl.getSupportedExtensions() || []).join(' '));
+      // A context that refuses software rendering: null here hints at a software/fallback renderer
+      // even where the renderer string is masked (Safari).
+      const strict = document.createElement('canvas').getContext(kind, { failIfMajorPerformanceCaveat: true });
+      log(`${kind}.failIfMajorPerformanceCaveat`, strict ? 'context created (no major performance caveat reported)' : 'null (software or blocklisted renderer)');
+    } catch (e) { log(kind, 'error ' + e); }
+  }
+
+  if (!('gpu' in navigator)) {
+    log('webgpu', 'navigator.gpu absent');
+  } else {
+    for (const pref of [undefined, 'high-performance', 'low-power']) {
+      try {
+        const a = await within(navigator.gpu.requestAdapter(pref ? { powerPreference: pref } : {}), 10000, 'requestAdapter');
+        const tag = `webgpu[${pref || 'default'}]`;
+        if (!a) { log(tag, 'requestAdapter returned null'); continue; }
+        const info = a.info || (a.requestAdapterInfo ? await within(a.requestAdapterInfo(), 5000, 'requestAdapterInfo') : {});
+        log(`${tag}.info`, { vendor: info.vendor, architecture: info.architecture, device: info.device, description: info.description });
+        log(`${tag}.isFallbackAdapter`, a.isFallbackAdapter ?? (info.isFallbackAdapter ?? 'n/a'));
+        log(`${tag}.features`, [...a.features].sort().join(' '));
+        const L = {};
+        for (const k in a.limits) L[k] = a.limits[k];
+        log(`${tag}.limits`, L);
+        try {
+          const d = await within(a.requestDevice(), 10000, 'requestDevice');
+          d.pushErrorScope('validation');
+          const m = d.createShaderModule({ code: '@compute @workgroup_size(1) fn main() {}' });
+          await within(d.createComputePipelineAsync({ layout: 'auto', compute: { module: m, entryPoint: 'main' } }), 10000, 'createComputePipelineAsync');
+          const err = await within(d.popErrorScope(), 5000, 'popErrorScope');
+          log(`${tag}.device`, err ? 'validation error ' + err.message : 'ok (compute pipeline created)');
+          d.destroy();
+        } catch (e) { log(`${tag}.device`, 'error ' + e); }
+      } catch (e) { log(`webgpu[${pref || 'default'}]`, 'error ' + e); }
+    }
+  }
+
+  if (navigator.xr) {
+    for (const mode of ['immersive-vr', 'immersive-ar', 'inline']) {
+      try { log(`webxr.${mode}`, await within(navigator.xr.isSessionSupported(mode), 5000, 'isSessionSupported')); }
+      catch (e) { log(`webxr.${mode}`, 'error ' + e); }
+    }
+  } else log('webxr', 'navigator.xr absent');
+
+  try {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d', { colorSpace: 'display-p3' });
+    log('canvas2d.colorSpace', ctx && ctx.getContextAttributes ? ctx.getContextAttributes().colorSpace : 'n/a');
+    log('offscreenCanvas', typeof OffscreenCanvas !== 'undefined');
+  } catch (e) { log('canvas2d', 'error ' + e); }
+  log('screen.colorGamut.p3', matchMedia('(color-gamut: p3)').matches);
+  log('screen.dynamicRange.high', matchMedia('(dynamic-range: high)').matches);
+  log('devicePixelRatio', window.devicePixelRatio);
+
+  log('done', true);
+  out.dataset.done = '1';
+})();
+</script>
+</body>
+</html>

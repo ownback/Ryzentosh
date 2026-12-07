@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**2026-12-07 00:3xZ RB-0010 worker (GPU API matrix, PR ownback/Ryzentosh#11, branch `research/gpu-api-matrix` @ c2fcaa7, claude-opus-5-5/high): Fable REQUEST CHANGES addressed; re-check APPROVE WITH NITS, nits folded in; report sent to the Orchestrator.**
+- Fable (claude-fable-5-2/high) on b3553a3: REQUEST CHANGES. 52 of 62 cells OK; Metal 4 conclusion holds; 5 probe blockers (home-path leak, Vulkan extensions not per device, EDID never read, wrong ip_discovery names, 10-bit y4m).
+- c2fcaa7 fixes everything: per-GPU Vulkan extensions, per-render-node ffmpeg round trips, a watchdog on each macOS area, VP9/AV1 supplemental registration, HEVC Main10, a display/EDR area, full scrub (MAC and private IPv4), tag corrections, Windows [I] cells → [U] (lead), owner-summary wording.
+- Smoke-tested on the Dell (Intel only). Bench (read-only, niced): v2 binary rebuilt `-Wall -Wextra` clean in `~/tmp-rb0010-probe`; all areas exit 0.
+- Bench leftovers: `~/tmp-rb0010` (RE tools), `~/tmp-rb0010-probe` (probe + prebuilt v2 binary for the daily), one `dyld_info` crash log.
+- Fable re-check of c2fcaa7: **APPROVE WITH NITS**. The should-fix (headless `--browser` truncation → prints INCOMPLETE; U6 uses a manual window) and nits 2–4, 6, 7, 9, 10 are fixed in the follow-up commit. Left as nits: two scrub edge cases (adjacent IPs, `10.x` four-part versions), grep/sed block buffering on Ctrl-C, orphaned watchdog `sleep`.
+- Next: the Orchestrator merges and runs the probes. Probe runs (daily macOS, Omarchy dGPU/root/browser, iGPU session, bench Safari) are listed in the PR body. Don't merge; the Orchestrator merges.
+
 **00:1xZ Helper v5 merged and installed (includes v4); RB-0010 resumed.**
 - **ownback/Ryzentosh#10 merged** (85b5e04), helper sha256 **42afdbb2…762d**, installed on the bench at 00:13Z from a fresh clone (stored password).
   - `capture-router SECS`: pcap to stdout; filter router + ARP + DHCP; `-p`; pid-checked watchdog; rc 70 on start failure or early end.
