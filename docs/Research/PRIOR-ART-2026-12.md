@@ -58,7 +58,7 @@ Read-only survey. Nothing was built or run, and every hardware claim below is th
 
 ## Logged-in Reddit pass (November–December 2026)
 
-The owner's Reddit account was logged in to the T3 preview browser. We read old.reddit.com HTML through it, read only: no votes, posts, comments, joins or messages, and the inbox and profile were never opened. Pages were spaced 2.5–3 s apart until Reddit returned 429, then 10 s apart. Method, routes and every post read are in [reddit.md](prior-art-2026-12/reddit.md). The licence gate applied to every linked repo.
+The owner's Reddit account was logged in to the T3 preview browser. We read old.reddit.com HTML through it, read only: no votes, posts, comments, joins or messages, and the inbox and profile were never opened. Pages were spaced 2.5–3 s apart until Reddit returned 429. We then paused 10 minutes and stopped when the retry also got 429. Method, routes and every post read are in [reddit.md](prior-art-2026-12/reddit.md). The licence gate applied to every linked repo.
 
 **CPU-HV: F-0002 holds.** Parallels on AMD still needs app patching, and that is now confirmed on our build.
 - r/Ryzentosh 1xiafzq (2026-10-29, the RyzenHV author): Parallels with Windows 11 on a 5800H under Sequoia runs through "kext + userland shim". It needs the boot-args `rhv_enable_svm=1 rhv_allow_users=1 amfi_get_out_of_my_way=0x1` "so the shim can load into the signed apps", and the author has "to patch each program individually".
@@ -259,7 +259,7 @@ Hand-offs for the **EFI Lead:**
 
 ## Limits of this survey
 
-- **Reddit, first pass: anonymous access was blocked. Second pass: a logged-in browser, read only.** The second pass reached r/Ryzentosh (new listing back to 2026-10-12), r/hackintosh and r/macOSVMs (keyword searches, past year), and read 59 threads with their comments. r/osx86's search returns 404, and r/hackintoshers returned no results. Reddit started returning 429 during the pass, so it slowed to 10 s per page. Every route is logged in [reddit.md](prior-art-2026-12/reddit.md). First pass:
+- **Reddit, first pass: anonymous access was blocked. Second pass: a logged-in browser, read only.** The second pass reached r/Ryzentosh (new listing back to 2026-10-12), r/hackintosh and r/macOSVMs (keyword searches, past year), and read 45 threads with their comments. r/osx86's search returns 404, and r/hackintoshers returned no results. Reddit started returning 429 during the pass. After a 10-minute pause it still returned 429, so 7 low-value threads stay listing only. Every route is logged in [reddit.md](prior-art-2026-12/reddit.md). First pass:
   - Direct `.json`/RSS on www, old and api.reddit.com returned 403, 302 or 429, and WebFetch refuses reddit.com.
   - WebSearch `site:reddit.com/r/...` returned no Reddit hits.
   - Public Redlib mirrors sit behind Anubis bot challenges, and we did not try to get around them. Archive.org CDX had almost nothing.
@@ -289,4 +289,7 @@ Hand-offs for the **EFI Lead:**
   - **GPU:** settle the Metal base class question in RB-0004a. Adopt the dgpu-oracle question list. (The Cobalt64 provenance check is done: clean.)
   - **WIRELESS:** port `BTLEAdvFixup` with SPDX headers and a PROVENANCE entry after re-verifying it on 25G241.
   - **Tests:** evaluate the WTLHackintoshTest probes as acceptance oracles.
-  - **Owner, optional:** a logged-in look at r/ryzentosh for November–December 2026 posts.
+  - **GPU (new):** decide in an ADR whether the Raphael iGPU row may sit under Apple's X6000 stack (RaphaelGPU route) or needs its own accelerator. Either way, take RaphaelGPU's measured Raphael deltas as facts to verify.
+  - **WIRELESS (new):** diff our base against AirportMtkWlan v2.4.0.
+  - **EFI/PLATFORM (new):** note the AM5 brick anecdote (1x45wgk); keep the USB rollback and the EFI lock as they are.
+- **Logged-in Reddit pass:** done (Oct–Dec 2026, read only, 45 threads). 7 threads stay listing only because of 429s. The tab is closed, and Reddit was handed to #17.

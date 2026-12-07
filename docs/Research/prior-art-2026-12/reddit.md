@@ -3,7 +3,7 @@
 Read only. Nothing was posted, voted on, joined or messaged. Work was done on 2026-12-07.
 
 - **First pass:** anonymous. Requests were spaced at least 1 s apart, and 3 s apart for PullPush.
-- **Second pass:** the owner's account, logged in to the T3 preview browser by the Orchestrator. Pages were spaced 2.5–3 s apart, and 10 s apart after Reddit returned 429, with a 10-minute pause on each 429. The inbox and profile were never opened.
+- **Second pass:** the owner's account, logged in to the T3 preview browser by the Orchestrator. Pages were spaced 2.5–3 s apart. After Reddit returned 429 we paused 10 minutes, and stopped when the retry also got 429. The inbox and profile were never opened.
 
 ## Access routes tried
 
@@ -18,7 +18,7 @@ Read only. Nothing was posted, voted on, joined or messaged. Work was done on 20
 | archive.org Wayback / CDX for `old.reddit.com/r/ryzentosh/top` and `www.reddit.com/r/Ryzentosh/*` | no snapshots of the listing, and a CDX prefix query returned almost nothing (503/504 partials) |
 | **PullPush API** (`api.pullpush.io/reddit/search/{submission,comment}`) | **Worked** for r/Ryzentosh (the name is case-sensitive: `Ryzentosh`), r/macOSVMs, r/hackintosh and r/osx86. Its index **ends on 2026-10-12**. Some queries returned 500/503 and were not retried. 468 unique posts and comments were read. |
 | Public Telegram mirror of r/hackintosh (`t.me/s/r_hackintosh`, keyword search) | **Worked** (scout). Titles and redd.it ids only, no dates. |
-| **Logged-in old.reddit.com in the T3 preview browser** (second pass): `fetch` + DOMParser on `/r/<sub>/new/`, `/r/<sub>/search?q=…&restrict_sr=on&sort=new&t=year`, `/comments/<id>/?limit=500` | **Worked.** The `.json` endpoints return HTML when logged in, so pages were parsed instead. r/Ryzentosh: the new listing back to 2026-10-12. r/hackintosh: 9 searches (hypervisor, SVM, ryzen metal, RDNA, navi 31, 7900 XTX, MT7922, AWDL, macOS 27 AMD). r/macOSVMs: 3 searches (hypervisor, AMD, metal). **r/osx86 search: 404. r/hackintoshers: 0 results.** 283 search hits (205 unique posts since 2026-10-15) and about 52 threads were read with all comments. Reddit started returning **429** partway through (shared account and IP with Research #17); 7 thread reads were then retried at 10 s spacing. |
+| **Logged-in old.reddit.com in the T3 preview browser** (second pass): `fetch` + DOMParser on `/r/<sub>/new/`, `/r/<sub>/search?q=…&restrict_sr=on&sort=new&t=year`, `/comments/<id>/?limit=500` | **Worked.** The `.json` endpoints return HTML when logged in, so pages were parsed instead. r/Ryzentosh: the new listing back to 2026-10-12. r/hackintosh: 9 searches (hypervisor, SVM, ryzen metal, RDNA, navi 31, 7900 XTX, MT7922, AWDL, macOS 27 AMD). r/macOSVMs: 3 searches (hypervisor, AMD, metal). **r/osx86 search: 404. r/hackintoshers: 0 results.** 283 search hits (205 unique posts since 2026-10-15) were listed, and 45 threads were read with all comments. Reddit started returning **429** partway through, because the account and IP are shared with Research #17. After a 10-minute pause, one retry got 429 again. The last 7 threads (1y84utl, 1xbxl5p, 1xwgqxk, 1y17su2, 1xibucz, 1ydfhsh, 1xadwee) were left as listing only. Their repos were already found through GitHub. |
 
 **Gap closed by the second pass:** the first pass could not reach the October–November 2026 hypervisor PoC posts, because they fall after PullPush's cutoff. The logged-in pass read them (see below). r/hackintoshers is reachable but returned nothing for our queries.
 
