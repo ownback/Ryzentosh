@@ -3,6 +3,9 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**07:0xZ #12 MERGED (649d584, squash, branch kept).** The 0.1.0-alpha draft (notes, MANIFEST, LICENSES incl. Lilu/OpenCore/OpenHfsPlus notices, matrix, `tools/release/`, `fetch-wireless.py`) is on main. Round-4 zip 99e854d6… (47 files plus the manifest); the final build rebuilds it with `inputs.efi_commit` bumped. On main I also fixed CI: dropped a home path from STATE (2e364f9; older commits still hold it, and history stays unrewritten unless the owner asks), allowed upstream `/Users/runner` paths, and moved the SPDX line of `tools/probes/macos-gpu-probe.m` to the top (64da43b).
+- Open before publishing: `efibootmgr` boot-entry verification; BOOTx64 stick boot; no-kext boot on reltest bytes only, then fetch+boot; the full RPSL/RCSL texts (the OC tag only links them); the BIOS settings list; the owner checklist; the soak end (~12-08 06:00Z); the owner's OK.
+
 **06:5xZ #12 round 3 in (head 70b7b90, zip 929c0097…, 46 files plus the manifest).** All Fable must-fix and should-fix items are done; ocvalidate is clean with and without the kexts. Round 4 (the OpenCore RPSL/RCSL, zlib and lodepng notice texts; the Vermilion MIT attribution confirmed through per-file SPDX; config.plist attributed to Sample.plist BSD-3) goes out, then the merge. Soak T+0:47: 3 samples, all clean, bench lock held (root-orchestrator, EFI#37).
 
 **06:4xZ Fable review of #12: READY AFTER SMALL FIXES.** The package reproduces byte for byte (zip b110db23…, 3.13 MB, 45 files plus the manifest), all upstream pins and provenance check out, and privacy is clean. One fix round is out to the release-manager: missing-kext wording, BIOS 4005 prerequisite, install how-to and shared-ESP warning, Secure Boot failure modes, Lilu/OpenHfsPlus/APSL/OpenCore notices, overstated claims, release.py hardening.
