@@ -3,6 +3,11 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**23:5xZ WIRELESS #18 milestone 3: v2.4.x verdict is no rebase** (it's v2.3.x relabelled: own awdl0 queues, AWDL only on a non-DFS AP channel, so none at all on the owner's ch-100 AP). 1.1.3 stays the interim set; RB-W2 §17 is on WIRELESS PR #25 (draft).
+- **Decision (mine):** no interim updateInterfaceDataStats patch to 1.1.3. It would be a workaround (Apple never calls +0xe28), it's GPL-2.0-only code we'd have to fork, and it'd reach only ~1 MB/s. So no rustup on the bench.
+- Next: #12 iPhone BT, then the W6 RE of where the Family counts AWDL traffic on a driver-owned Skywalk queue.
+- Release-note wording: "AirDrop works but is slow (~0.3 MB/s) until the native AWDL data path (W6)".
+
 **23:5xZ #19 MERGED (1e7e4df): assumption audit + tooling scout done.**
 - ASSUMPTIONS-2026-12.md (49 items with verdicts), TOOLING-2026-12.md, per-track notes, 21 registry entries.
 - I resolved the append conflicts against #16 and deduped `vermilion-upstream`.
