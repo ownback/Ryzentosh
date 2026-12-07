@@ -21,15 +21,19 @@ The EFI for the release (`docs/Releases/0.1.0-alpha/`). One machine, one macOS b
 | Internal NVMe reported as built-in | yes | ✅ `diskutil` Internal, IOPolledInterface; P1–P4, P6 PASS; sleep part N/A | EFI#31 boot 01:57Z |
 | CPU sensors | SMC `TC0P` etc. | 🟡 `TCXc` temperature and `PCPT` package power correct, tracking load (P0–P5 PASS). **`TC0P` absent**: some apps show no CPU temperature | EFI#34 boot 04:55Z; CPU#2 merged (205e641) |
 | CPU boost and power management | XCPM / CPU PM | 🟡 boosts without OS power management: 5268 MHz single thread, 4958 MHz all-core median. Idle about 29 W; C-states, CPPC/X3D CCD scheduling, EPP not done | Ryzentosh-CPU P5 99fb2dd, F-0001 |
-| Machine-check reporter (AMD) | n/a | ✅ `AppleIntelMCE*` absent, MCE block attached; preventive (panic never reproduced on 25G241); the real MCE test is after 0.1 | EFI#34 |
+| Machine-check reporter (AMD) | n/a | 🟡 `AppleIntelMCE*` absent and the MCE block attached. Preventive: the panic it guards against was never reproduced on 25G241; the real MCE test is after 0.1 | EFI#34 |
 | ACPI (24 processors, EC, USBX) | firmware | ✅ both SSDTs from Ryzentosh-ACPI v0.1.0, byte-identical to the previously live tables | ACPI Lead cmp 2026-12-07 |
 | Wi-Fi (MT7922) | Apple/Broadcom | 🟡 MtkWireless 1.1.3 (third party, fetched by the user with `fetch-wireless.py`, not in the zip) associates and carries traffic; **#4: a router-side outage after re-association** (112 s silence, same with the hardware MAC). Throughput numbers are from 1.1.1 (94 / 42 Mbps down / up) | WIRELESS#4 captures 01:27Z; every RC sample Wi-Fi up; EFI#10 baseline |
-| Bluetooth | yes | 🟡 controller on, `bluetoothd` accepts it (BlueToolFixup + MtkWirelessBT, the latter fetched by the user). AirPods played in the 1.1.1 test; iPhone pairing did not work then | RC samples; EFI#10 baseline |
+| Bluetooth | yes | 🟡 controller on, `bluetoothd` accepts it (BlueToolFixup + MtkWirelessBT, the latter fetched by the user). AirPods played in the 1.1.1 test; **iPhone pairing failed then and was not retested on 1.1.3** | RC samples; EFI#10 baseline |
 | AirDrop | yes | 🟡 discovery both ways, **no transfer** (1.1.1 evidence; not retested on 1.1.3; WIRELESS#1) | EFI#10 baseline |
-| Handoff, Universal Clipboard, AirPlay receive | yes | ✅ Handoff and AirPlay receive on 1.1.1; Universal Clipboard 10/10 both ways on 1.1.3 | owner tests 2026-11-27 |
+| Handoff, Universal Clipboard, AirPlay receive | yes | 🟡 worked in the 2026-11-27 tests (Handoff and AirPlay receive on 1.1.1; Universal Clipboard 10/10 both ways on 1.1.3). **Not retested on 0.1** (different kext set, SIP and Secure Boot on) | owner tests 2026-11-27 |
 | Ethernet (I225-V) | n/a | ⏳ not evidenced in the 0.1 checks (it stays up with `pci=0x8000000`, the boot-arg's justification) | EFI#33 |
 | Audio (USB and analog), Bluetooth audio | yes | ⏳ the USB audio device enumerates; playback is an owner check during the soak | RC checklist |
 | Wallet / Apple Pay / PassKit | yes (with Secure Enclave) | 🟡 the first PassKit call per boot waits about 21 s (`passd` retries once); the answer is "no", as before. Touch ID, Apple Pay and SEP attestation stay ⛔ (never faked, ADR-0003) | EFI#29 e1-check: PASS WITH COST |
+| Install path: boot from a USB stick through `EFI/BOOT/BOOTx64.efi` | n/a | ⏳ never booted (the bench boots `OpenCore.efi` from a firmware entry); the file is the unmodified OpenCorePkg 1.0.8 binary | open item in NOTES.md |
+| Install path: firmware boot entry made with `efibootmgr` | n/a | ⏳ not yet verified on the reference machine | open item in NOTES.md |
+| Install path: boot without the two MtkWireless kexts (before `fetch-wireless.py`) | n/a | ⏳ not boot-tested. From the 1.0.8 source and `ocvalidate`: skipped silently with the shipped config (logging off); with logging on, `HaltLevel` stops the boot. To be tried only on release (`reltest`) bytes | LICENSES.md section 3 |
+| Install path: `fetch-wireless.py`, then first boot | n/a | ⏳ the script ran only on a Linux scratch folder; the result equals the soaked kexts byte for byte | `release.py manifest` pins |
 | Panic log in NVRAM | yes | 🔴 not saved: `DisableVariableWrite` blocks it (EFI#6); a panic reboots and leaves nothing | EFI#32, EFI#36 |
 | AMD kernel patches | n/a | 🟡 not in the zip (no upstream licence): the user runs `prepare-config.py`; tested equal to efi-stage | EFI#30 test 2026-12-07 |
 

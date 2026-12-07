@@ -5,20 +5,27 @@
 
 The Ryzentosh 0.1.0-alpha zip does not contain MtkWirelessWifi.kext or MtkWirelessBT.kext. They are third-party
 (Dino-VN/MtkWireless 1.1.3, GPL-2.0-only and GPL-3.0-only) and embed MediaTek firmware that is only redistributable under
-MediaTek's own licence, so the zip leaves redistribution to the upstream project. config.plist already lists both kexts;
-without these files OpenCore logs "Plist ... is missing for injected kext" and skips them, and the Mac has no Wi-Fi or
-Bluetooth.
+MediaTek's own licence, so the zip leaves redistribution to the upstream project. config.plist already lists both kexts
+in Kernel/Add. Run this BEFORE the first boot, on the unzipped folder, before copying anything to an EFI partition.
+
+If the kexts are missing, OpenCore 1.0.8 skips them: with the shipped config (Misc/Debug/Target 0) silently, and the Mac
+has no Wi-Fi or Bluetooth. WARNING: if you turn on OpenCore logging while the two kexts are missing (Target with bit 0
+set), the shipped HaltLevel 0x80000000 makes OpenCore stop with "Halting on critical error". Run this script first, or
+disable the two Kernel/Add entries.
 
   python3 fetch-wireless.py EFI/OC/Kexts --download
   python3 fetch-wireless.py EFI/OC/Kexts --zip MtkWireless-1.1.3-RELEASE.zip     # a copy you downloaded yourself
 
 It downloads the upstream release zip, checks its SHA-256, checks the SHA-256 of every file it copies, and writes
-the two kexts into the folder you name. It refuses to overwrite anything.
+the two kexts into the folder you name. It refuses to overwrite anything. It also reads the config.plist next to the Kexts
+folder (EFI/OC/config.plist, or --config) and refuses if that config's Kernel/Add entries for the two kexts do not name
+exactly the paths this script installs (BundlePath, ExecutablePath, PlistPath).
 Source: https://github.com/Dino-VN/MtkWireless/tree/v1.1.3 (commit 424f976f85b606f6b73b05e9a1f3db6c9c0fa30c).
 """
 import argparse
 import hashlib
 import io
+import plistlib
 import sys
 import urllib.request
 import zipfile
@@ -38,6 +45,31 @@ PINS = {
 }
 
 
+# what the shipped config.plist's Kernel/Add must say for each kext: bundle -> (ExecutablePath, PlistPath)
+EXPECT = {
+    "MtkWirelessWifi.kext": ("Contents/MacOS/MtkWirelessWifi", "Contents/Info.plist"),
+    "MtkWirelessBT.kext": ("Contents/MacOS/MtkWirelessBT", "Contents/Info.plist"),
+}
+
+
+def check_config(path):
+    """Return a list of problems; an empty list means config.plist's Kernel/Add matches what we install."""
+    try:
+        cfg = plistlib.loads(Path(path).read_bytes())
+    except OSError as e:
+        return ["cannot read %s (%s); pass --config" % (path, e)]
+    add = {e.get("BundlePath"): e for e in cfg.get("Kernel", {}).get("Add", [])}
+    bad = []
+    for bundle, (exe, plist) in EXPECT.items():
+        e = add.get(bundle)
+        if e is None:
+            bad.append("Kernel/Add has no entry with BundlePath %s" % bundle)
+        elif (e.get("ExecutablePath"), e.get("PlistPath")) != (exe, plist):
+            bad.append("Kernel/Add %s names %r / %r, this script installs %r / %r"
+                       % (bundle, e.get("ExecutablePath"), e.get("PlistPath"), exe, plist))
+    return bad
+
+
 def die(msg):
     sys.exit("fetch-wireless: " + msg)
 
@@ -47,10 +79,16 @@ def main():
     ap.add_argument("kexts_dir", help="EFI/OC/Kexts of the unzipped release")
     ap.add_argument("--download", action="store_true", help="download the upstream release zip")
     ap.add_argument("--zip", help="a local copy of MtkWireless-1.1.3-RELEASE.zip (checked against the pinned SHA-256)")
+    ap.add_argument("--config", help="config.plist to check (default: ../config.plist next to the Kexts folder)")
     a = ap.parse_args()
+    if a.zip and a.download:
+        die("give --download or --zip, not both")
     dest = Path(a.kexts_dir)
     if not dest.is_dir():
         die("%s is not a folder" % dest)
+    problems = check_config(a.config or dest.resolve().parent / "config.plist")
+    if problems:
+        die("config.plist does not match what this script installs:\n  " + "\n  ".join(problems))
     if a.zip:
         data = Path(a.zip).read_bytes()
     elif a.download:
