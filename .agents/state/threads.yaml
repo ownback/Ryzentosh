@@ -30,6 +30,21 @@ threads:
     started: 2026-12-07
     note: "Base: Ryzentosh-CPU main bfbbaa7 (handoff + A0 notes). Replaces the delegated CPU Lead (thread:delegated-task:…1af60493, a child of the Orchestrator: wrong launch type, owner 2026-12-07); its handoff is in Ryzentosh-CPU STATE.md. Effort max while it designs (ADR-0002/0004); drop to xhigh/high when it starts implementing."
 
+  - id: mcp:launch:e96f21e46aaa8a9dd8b2651915172ac84fb249a399794d11dbcc509565af90a3
+    title: "Research #15: prior-art survey (Reddit + GitHub)"
+    role: project-lead
+    profile: research
+    repo: ownback/Ryzentosh
+    project: mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9
+    issue: https://github.com/ownback/Ryzentosh/issues/15
+    branch: research/15-prior-art-survey
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: running
+    started: 2026-12-07
+    note: "Owner request. Scout (sonnet) → clones in repositories/ per licensing.md → investigators per track → registry + PRIOR-ART-2026-12.md. Seed: summythq/anathema (possible future Ryzentosh-ARM route)."
+
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
     role: project-lead

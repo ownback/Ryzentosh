@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**20:5xZ Owner request: prior-art survey.** Issue #15. Launched [Research #15] `mcp:launch:e96f21e4…`, top-level in the control-plane project, worktree `research/15-prior-art-survey`, Opus high. It sweeps Reddit (r/ryzentosh, r/hackintosh, more) and GitHub, clones into `repositories/` per licensing.md (nothing with an AI-prohibited licence), investigates per track and opens a PR with the registry and `docs/Research/PRIOR-ART-2026-12.md`. Seed: summythq/anathema, kept for a possible future Ryzentosh-ARM route (parked owner idea). CPU Lead 93e39ba6 is drafting ADR-0004. Actions is back on the control plane (6124bc1 green).
+
 **20:4xZ OWNER CORRECTION: Leads must be top-level threads in their own project.** The CPU Lead had been started with `delegate_task` as a child of the Orchestrator thread, under the control-plane project. The Set-Up Helper (ce3a7d54) confirmed the fix and found more drift. Applied:
 - **CPU#5 merged (squash bfbbaa7)**: the CI build of tools/pcheck, the old Lead's handoff STATE, and the A0 RE notes (`docs/LLMs/re/A0-applehv-hvf-abi.md`). Merged on bench build evidence because no CI ran.
 - Control-plane issue **#14 (CPU phase 2)** filed.
