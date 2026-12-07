@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**23:5xZ #19 MERGED (1e7e4df): assumption audit + tooling scout done.**
+- ASSUMPTIONS-2026-12.md (49 items with verdicts), TOOLING-2026-12.md, per-track notes, 21 registry entries.
+- I resolved the append conflicts against #16 and deduped `vermilion-upstream`.
+- The efi-state `current_boot` block is marked as the old USB daily tree. The dev EFI ships OpenHfsPlus.
+- The #17 thread is settled.
+- Tooling next: lldb-mcp (check on the bench whether Xcode ships it). IDA MCP only if the owner has an IDA licence (question asked).
+
 **23:3xZ WIRELESS #18 milestone 2.**
 - offchan=0 is already gone from the dev/release EFI (EFI#37). Only the USB daily (b2b2252) still has it, so it's recorded as pending in efi-state.yaml for the next USB promotion.
 - New requirement R-AWDL-HOME: 1.1.3 rejects every AWDL sequence that contains a DFS channel.
