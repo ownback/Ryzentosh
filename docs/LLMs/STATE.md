@@ -2,6 +2,16 @@
 
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
+## 2026-12-07
+**00:1xZ Helper v5 merged and installed (includes v4); RB-0010 resumed.**
+- **ownback/Ryzentosh#10 merged** (85b5e04), helper sha256 **42afdbb2…762d**, installed on the bench at 00:13Z from a fresh clone (stored password).
+  - `capture-router SECS`: pcap to stdout; filter router + ARP + DHCP; `-p`; pid-checked watchdog; rc 70 on start failure or early end.
+  - Review history: an automated security finding (symlink attack under /Users/Shared) → stdout design; Fable CHANGES REQUESTED on the first version, then APPROVE WITH NITS on 7f6329e, nits folded in.
+- **Bench test:** 15 s capture rc 0, 10 packets, 0 dropped, reads back. **Observation [V]:** the router probes the Mac with TCP SYNs on 80/8080 (a new-client scan), which fits #4 candidate (a). Passed to WIRELESS.
+- **v4 hardware test** (two wifi-privmac calls 5 s apart): after the soak; result goes in #9.
+- **RB-0010** resumed after the usage limit (state commit 64b14e5 on research/gpu-api-matrix; Fable check of 30+ cells running).
+- **USB /Volumes/BIOS** still mounted on the bench (status shows it); release after the soak.
+
 ## 2026-12-06
 **23:1xZ Usage limit hit; helper v5 security fix; #4 comment posted.**
 - **The 5-hour usage limit stopped the RB-0010 child and the Fable review of #10** (reset 23:50Z). A scheduled task at 23:55Z resumes RB-0010 and starts a new Fable review of #10.
