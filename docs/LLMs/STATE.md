@@ -3,6 +3,11 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**05:1xZ USB candidate EFI#35 KEPT. Dev EFI = usb-a, staged 62bdd36c (OC.prev = cpu-a 90a53a8b).**
+- Boot 05:04:05Z. `usbmap.py verify-live` (PLATFORM rc1) ok. On the old UTBMap boot it showed 12 companion/name differences, as expected. All 5 devices (BT, Cruzer, mouse, keyboard, USB Audio) present before and after; USBToolBox/UTBMap gone; BT On, Wi-Fi up, no panic; CPU P0–P4 still PASS. The per-port stick moves go into the RC checklist (human).
+- CPU: one thread boosts to 5226 MHz without OS power management (TSC 4400). The all-core number is being measured in a 10-minute slot. P5 recalibrated in script 99fb2dd (no rc2). CPU#2 gets merged after that report.
+- **3c (EFI#36, csr 0 + SecureBootModel Default):** decided to test the release values; the RC runs with SIP on; after the RC the bench overlay goes back to csr 0x0A03 for kext development. Failure means the bench stays down until the owner does F8 → USB, then rollback.
+
 **05:0xZ CPU candidate EFI#34 KEPT. Dev EFI = cpu-a, staged 90a53a8b (OC.prev = hygiene b5ba07d2).**
 - Fable short pass "ready". Boot 04:55:58Z. p-checks (CPU 7b7ea45): P0–P4 PASS: both kexts loaded, SMCProcessorAMD/AppleMCEReporterDisabler gone, SMCKeys PCPT TCXc (sp78/spa5, 0x81), MCE block attached, AppleIntelMCE* absent, idle 58 °C / 29.7 W.
 - **P5 load: 3 FAILs on thresholds only.** 24× yes gives PCPT 72 W and TCXc +1.4 °C, and the readings fall back to 29 W. The keys track the load. Likely the CPU doesn't boost under macOS (xcpm.mode 0, no CPU PM). The CPU Lead is verifying with an independent number and recalibrating P5; logged as a post-0.1 performance finding.

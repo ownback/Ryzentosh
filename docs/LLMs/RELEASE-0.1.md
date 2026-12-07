@@ -27,7 +27,7 @@ Removed in 0.1 (workarounds or replaced): RyzentoshSSE, USBToolBox, UTBMap, SMCP
 ## Order on the bench (one EFI change at a time, under the lock, each with a dry run, Fable and rollback)
 Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/boot-args step.
 1. ~~E-1: RyzentoshSSE removed~~ **done, kept** (EFI#29, live cdbb9206, 01:08Z boot). e1-check PASS WITH COST: the first PassKit call per boot waits ~21 s (passd retries once, 29.6 s), the result is the same as with the stand-in, and there are no crashes or panics. The human UI/desktop-stall check moves to the RC.
-2. USB: RyzentoshPlatform.kext v0.1.0-rc1 in, USBToolBox + UTBMap out.
+2. ~~USB~~ **done, kept** (EFI#35, live 62bdd36c, 05:04Z boot, run after CPU): RyzentoshPlatform v0.1.0-rc1 in, USBToolBox + UTBMap out; verify-live ok, all devices present. The per-port checks need a human, so they're in the RC.
 3. ~~NVMe built-in (EFI#31)~~ **done, kept** (live e088b613, 01:57Z boot): P1–P4 and P6 PASS, Device Location Internal; P5 sleep N/A.
 4. ~~Hygiene (EFI#33)~~ **done, kept** (live b5ba07d2, 02:01Z boot): ResizeAppleGpuBars 0 (BAR 1 GB → 256 MB at the same base, desktop unchanged); AMFIPass and `ipc_control_port_options=0` out with 0 AMFI denials; `phxdebug` out; HfsPlus → OpenHfsPlus (the HFS+ installer and picker checks are RC items).
 5. ~~RyzentoshCPU.kext v0.1~~ **done, kept** (EFI#34, live 90a53a8b, 04:55Z boot; run before USB because USB's tag was late): keys TCXc/PCPT correct, MCE blocked, AppleACPICPU now Apple-published. The load thresholds are being recalibrated: the CPU reaches only ~72 W under macOS (no CPU PM).
