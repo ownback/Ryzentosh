@@ -3,6 +3,14 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**02:0xZ NVMe (#31) and hygiene (#33) KEPT; dev EFI = hygiene b5ba07d2; GPU-neutral = no sleep.**
+- WIRELESS captures done (bench free at 01:47Z): **#4 = router-side outage after any re-association (hardware MAC too, 112 s silence on 01:27Z), driver unlikely**. The WIRELESS Lead posts it in #4. Proof needs the owner (router client table during an outage).
+- **Sleep:** `pmset -g assertions` → `System sleep preventers: .Display_boot`. The firmware framebuffer blocks system sleep; `pmset sleepnow` + RTC wake did nothing. Sleep checks are N/A for 0.1 → known limitation in the notes.
+- **#31 NVMe built-in** (boot 01:57:41Z, live e088b613): P1–P4 and P6 PASS (diskutil Internal, IOPolledInterface), P5 N/A. Kept.
+- **#33 hygiene** (boot 02:01:57Z, staged b5ba07d2, ocvalidate OK): BAR0 1 GB → 256 MB at the same base 0xC80000000, BAR2 → 2 MB, desktop 2560×1440; AMFIPass gone, 0 AMFI denials; boot-args `-v keepsyms=1 debug=0x100 pci=0x8000000`; Electron app OK; Wi-Fi/BT up; no panic. Kept. **Lock free; OC.prev = e088b613.**
+- Info: a shutdown_stall report on every helper reboot (pre-existing).
+- Next: USB (PLATFORM tag v0.1.0-rc1 not pushed yet, pinged) → CPU (CPU#2, Fable re-check) → 3c SIP/SecureBoot → #32 boot-args → RC.
+
 **01:2xZ E-1 KEPT, v4 verified, PLATFORM#15 merged; the bench is with WIRELESS for captures.**
 - **Helper v4 hardware test** (00:59Z, static then off 5 s apart): the race happened ("static, expected off, writing again" at 01:00:33) and v4 fixed it, ending "off", rc 0. Posted in #9.
 - **E-1 (EFI#29, RyzentoshSSE removed):**

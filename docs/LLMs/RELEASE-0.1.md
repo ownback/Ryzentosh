@@ -28,8 +28,8 @@ Removed in 0.1 (workarounds or replaced): RyzentoshSSE, USBToolBox, UTBMap, SMCP
 Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/boot-args step.
 1. ~~E-1: RyzentoshSSE removed~~ **done, kept** (EFI#29, live cdbb9206, 01:08Z boot). e1-check PASS WITH COST: the first PassKit call per boot waits ~21 s (passd retries once, 29.6 s), the result is the same as with the stand-in, and there are no crashes or panics. The human UI/desktop-stall check moves to the RC.
 2. USB: RyzentoshPlatform.kext v0.1.0-rc1 in, USBToolBox + UTBMap out.
-3. NVMe built-in (EFI#31). Three sleep/wake cycles on the baseline too.
-4. Hygiene (EFI#33): ResizeAppleGpuBars 0; AMFIPass and `ipc_control_port_options=0` out; `phxdebug` out; HfsPlus → OpenHfsPlus.
+3. ~~NVMe built-in (EFI#31)~~ **done, kept** (live e088b613, 01:57Z boot): P1–P4 and P6 PASS, Device Location Internal; P5 sleep N/A.
+4. ~~Hygiene (EFI#33)~~ **done, kept** (live b5ba07d2, 02:01Z boot): ResizeAppleGpuBars 0 (BAR 1 GB → 256 MB at the same base, desktop unchanged); AMFIPass and `ipc_control_port_options=0` out with 0 AMFI denials; `phxdebug` out; HfsPlus → OpenHfsPlus (the HFS+ installer and picker checks are RC items).
 5. RyzentoshCPU.kext v0.1 (CPU#2) in, SMCProcessorAMD + AppleMCEReporterDisabler out.
 6. SIP enabled (csr 0) + SecureBootModel Default (3c), if the kext set links under Apple Secure Boot.
 7. Boot-args cleanup (EFI#32): `-v keepsyms=1 debug=0x100` go last, because the on-screen panic is the only panic evidence while `DisableVariableWrite` blocks the NVRAM panic log. `pci=0x8000000` stays (justified in EFI#33: 10-bit tags on GPP7 silence the MT7922 and I225-V).
@@ -37,6 +37,9 @@ Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/
 9. release-manager: manifest, checksums, notes, licences, matrix rows. **Owner OK**, then the pre-release. Component tags (PLATFORM, CPU, ACPI) are git tags only until then: no public downloads.
 
 Each step that passes becomes the new dev EFI baseline: the next candidate builds on it, and the rollback target moves forward.
+
+## Known limitation found on the bench
+- **No system sleep in the GPU-neutral 0.1.** With only the firmware framebuffer (no GPU driver), macOS reports `System sleep preventers: .Display_boot` and never sleeps (verified 2026-12-07 on E-1, NVMe and hygiene; `pmset sleepnow` does nothing). Sleep/wake checks are N/A until a GPU driver exists. A real Mac always has a GPU driver, so this goes in the release notes, not a workaround.
 
 ## Licence blockers for a public zip (EFI Lead, 2026-12-07)
 - HfsPlus.efi (Apple proprietary) → OpenHfsPlus.efi (step 4).
