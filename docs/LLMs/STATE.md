@@ -3,6 +3,11 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
+**21:55Z (real UTC) correction:** the entries labelled 20:5xZ through 00:3xZ, including the "2026-12-08" header, were stamped about 2 hours fast. Everything happened on 2026-12-07 before 21:55Z. Status at 21:55Z:
+- **CPU Lead:** working through ADR-0004 rev 2 and ADR-0002 on CPU#6 (draft, updated 21:40), with 4 of my messages queued.
+- **WIRELESS PR #25:** in its final Fable re-check.
+- **Waiting on the owner:** T2a (iPhone PAN) and the Omarchy boot.
+
 **00:0xZ #20 MERGED (12413b7): #17 Reddit gap pass.** Report: Intel firmware opens AWDL ch 149 only once it knows a regulatory country, else it falls back to ch 6; forwarded to WIRELESS for W5/W6. The #17 thread is settled; its branches are kept.
 - Running: the CPU Lead (93e39ba6: CPU#6 ADR-0004 rev 2 in the Fable re-check; ADR-0002 being reworked for the `_CST` location) and the WIRELESS Lead (c3ee72db: #12 iPhone BT next, then the W6 RE).
 - Waiting on the owner: an Omarchy boot (bridge 0008/0007), and the optional IDA licence question.
