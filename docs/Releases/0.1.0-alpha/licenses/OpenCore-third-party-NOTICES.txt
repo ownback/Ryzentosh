@@ -11,7 +11,8 @@ Source: Library/OcMp3Lib/helix/ (the licence block below is the header of Librar
 Library/OcMp3Lib/helix/README.md says "Licensed under RCSL/RPSL" and names upstream https://github.com/ultraembedded/libhelix-mp3)
 https://github.com/acidanthera/OpenCorePkg/blob/1.0.8/Library/OcMp3Lib/helix/bitstream.c
 Note: the tag carries this licence block and a pointer to the RPSL and RCSL texts at helixcommunity.org; it does not carry
-the RPSL/RCSL texts themselves.
+the RPSL/RCSL texts themselves. They are in RPSL-1.0.txt and RCSL-RD-3.0.txt next to this file (the RCSL copy is version 3.0,
+not the 1.0 the header names; see the header of that file).
 -------------------------------------------------------------------------------
 /* ***** BEGIN LICENSE BLOCK ***** 
  * Version: RCSL 1.0/RPSL 1.0 

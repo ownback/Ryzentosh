@@ -39,7 +39,7 @@ PRIVACY = [  # patterns that must not appear in any text file of the zip, nor in
 BINARY_PRIVACY = PRIVACY[:2]  # binaries: only paths (upstream CI paths `/Users/runner/...` are expected)
 # third-party authors' addresses inside verbatim upstream copyright texts (LICENSES/*); not ours
 PRIVACY_ALLOW = {"yaroshchuk2000@gmail.com", "gsomlo@gmail.com", "aquynh@gmail.com", "jloup@gzip.org",
-                 "madler@alumni.caltech.edu"}
+                 "madler@alumni.caltech.edu", "press@helixcommunity.org"}
 KERNEL_PATCHES_COMMENT = (
     "Pins the AMD_Vanilla kernel patches. AMD-OSX/AMD_Vanilla publishes no licence, so they are not in this zip: "
     "prepare-config.py downloads patches.plist at this commit, checks its SHA-256, sets the core count (edits) and puts "
@@ -282,6 +282,7 @@ def cmd_source(a):
         if p1.wait() or p2.returncode:
             die("git archive failed (bad repo or revision?)")
         tmp.close()
+        os.chmod(tmp.name, 0o644)
         os.replace(tmp.name, a.out)
     finally:
         tmp.close()

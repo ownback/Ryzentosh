@@ -15,10 +15,10 @@ Nothing here uploads, tags or publishes. `tools/release/release.py` only reads l
 ## The build, in order
 All commands run from the control-plane checkout with `python3 -I`. Inputs are pinned in `components.json` (`inputs`).
 
-1. **Freeze the inputs.** The soak must have passed. Ryzentosh-EFI PR #37 merged (or its final commit chosen) and its commit written into `components.json` `inputs.efi_commit`; the RC tree `temp/rc-a` must still have `sha_tree` `1edbb245bb53657e9192c0454272c6e6ce99295330d3fddaf4627c15f10c8d7f` (the tree that ran the soak). If anything in the tree or the config changed after the soak, the release is a new RC, not this one.
+1. **Freeze the inputs.** Done for 0.1.0-alpha: Ryzentosh-EFI PR #37 is squash-merged as `cacd04d73383dafd4142cf2a71597c4d35aaa757` (tree `7d282c60…`, `EFI/OC/config.plist` sha256 `2a03d962…`), written into `components.json` `inputs.efi_commit`. The soak ran 12 h 27 min (the owner ended it early), and the release bytes were booted afterwards. Check out the EFI repo at that commit (for example `git archive cacd04d… | tar -x -C EFI-AT-COMMIT`) and pass it as `--efi-repo`. The RC tree `temp/rc-a` must still have `sha_tree` `1edbb245bb53657e9192c0454272c6e6ce99295330d3fddaf4627c15f10c8d7f` (the tree that ran the soak). If anything in the tree or the config changed after the soak, the release is a new RC, not this one.
 2. **Stage.**
    ```
-   python3 -I tools/release/release.py stage --out STAGE --rc-tree Ryzentosh-EFI/temp/rc-a --efi-repo Ryzentosh-EFI \
+   python3 -I tools/release/release.py stage --out STAGE --components docs/Releases/0.1.0-alpha/components.json --rc-tree Ryzentosh-EFI/temp/rc-a --efi-repo EFI-AT-COMMIT \
        --oc-zip OpenCore-1.0.8-RELEASE.zip --docs docs/Releases/0.1.0-alpha \
        --config-sha256 2a03d962a05eb6eaf88864d7fbabadb12c15caea849e046e0e0f746ce586e2cd
    ```
@@ -33,15 +33,15 @@ All commands run from the control-plane checkout with `python3 -I`. Inputs are p
 ## What a user can check
 `grep ' Ryzentosh-0.1.0-alpha.zip$' SHA256SUMS | shasum -a 256 -c` on the downloaded zip (a plain `shasum -c SHA256SUMS` fails on assets you did not download). After unzipping, every file's SHA-256 is in `MANIFEST.json`, together with its source (upstream release URL and archive SHA-256, or repo and commit) and licence.
 
-## Dry run (2026-12-07, not final)
-Built from the RC tree `1edbb245…`, the release config `2a03d962…` of EFI commit `aa237ba0…`, and this PR's docs. zip stored size about 3.13 MB (the MtkWireless kexts are no longer inside). The zip SHA-256 changes with any edit to the release docs, so it is **not recorded here**; the dry run only proves the commands work and that two builds are byte-identical. Source archives (inputs are fixed, so these will not change):
+## The 0.1.0-alpha build (2026-12-07)
+Built from the RC tree `1edbb245…`, the release config `2a03d962…` of EFI commit `cacd04d7…`, and the docs of the release PR. The zip is about 3.2 MB stored (the MtkWireless kexts are not inside). The zip SHA-256 changes with any edit to the staged docs, so it is **not recorded in this file**: it is in `SHA256SUMS` and in the release description. Two builds were byte-identical and `verify` passed on the unzipped copy. Source archives (their inputs are fixed):
 
 | Archive | SHA-256 (GNU gzip) |
 |---|---|
 | `NVMeFix-1.1.3-source.tar.gz` | `85ea27703dbdd2b73ea2ab329bdd28c4e17ea365aa519d11dc5f30487292551d` |
 | `BrcmPatchRAM-2.7.2-source.tar.gz` | `41bd78f9581a9a98fa9aa45fdf99a1c8b6744659e5be2e734a5ae41eb240aba7` |
 
-## Known gaps in the plan
-- `BOOTx64.efi` (shipped unmodified, hash-checked against the official OpenCorePkg zip, not boot-tested in the soak) and the fetch step (`fetch-wireless.py --download` run only on a Linux scratch folder, not on macOS or after a real install) are open items in `NOTES.md`.
-- If the owner overrules the MediaTek decision and wants the kexts in the zip, see the last bullet of `LICENSES.md` section 3.
-- `components.json` pins the EFI repo at commit `aa237ba0…` (PR #37 head today). If #37 changes, update `inputs.efi_commit`, then re-run steps 2–4.
+## Known gaps
+- `BOOTx64.efi` (shipped unmodified, hash-checked against the official OpenCorePkg zip) was never boot-tested: no spare USB stick on the bench. The `efibootmgr` command in `NOTES.md` install step 7 was not verified on the reference machine. A macOS installer on an HFS+ volume was not tried. All three are stated in `NOTES.md`.
+- `fetch-wireless.py --download` was run on macOS and rebuilt the tested tree byte for byte; it is only as stable as GitHub keeping upstream's pinned release asset.
+- `components.json` pins the EFI repo at commit `cacd04d7…`. If anything in the staged tree changes, re-run steps 2-7: the zip hash changes.
