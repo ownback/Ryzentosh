@@ -3,13 +3,52 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
-**23:xxZ [Research #17] Assumption audit + tooling scout: PR up (branch `research/17-assumptions-tooling`).** Research Lead thread (claude-opus-5-5). Workers: CPU on claude-opus-5-5; GPU, WIRELESS, PLATFORM/EFI, Tooling and Reddit on claude-sonnet-5-5. Deliverables: `docs/Research/ASSUMPTIONS-2026-12.md`, `TOOLING-2026-12.md`, `assumptions-2026-12/*.md`, upstreams.yaml section "#17", PROJECT_RESEARCH rows. Nothing cloned.
-- **CPU (forwarded):** firmware `_CST` lives on `\_SB.PLTF.C0xx`, not on the SSDT-CPUR `PRxx` objects, so ADR-0002's lookup must change. C2/C3 = SystemIO 0x414/0x415. SSDT-CPUR P_BLK 0x810 is a Dortania template value and wrong here (ACPI#3). The SMU rsp/args order was swapped in STATE/#15. VERW_CLEAR=0 isn't "TSA unmitigable" (gate on microcode). 112 W = stock X3D cap. QEMU needs no A2.
-- **WIRELESS (forwarded):** #24's DFS premise refuted; likely the missing `updateInterfaceDataStats`. `amtk_awdl_offchan=0` isn't Mac behaviour (#1).
-- **EFI/GPU (forwarded):** PA6=WC alone hangs Navi 21 (AMD_Vanilla #216). PENRYN applies (P8b).
-- **Drift:** efi-state.yaml lists HfsPlus, but the release ships OpenHfsPlus.
-- **Tooling:** ipsw installed by the Orchestrator. Next candidate: lldb-mcp, after a bench availability check. IDA MCP only with a licence (owner question).
-- Reddit: one 429 while #15 swept, then 27 slow loads with no block.
+**23:3xZ WIRELESS #18 milestone 2.**
+- offchan=0 is already gone from the dev/release EFI (EFI#37). Only the USB daily (b2b2252) still has it, so it's recorded as pending in efi-state.yaml for the next USB promotion.
+- New requirement R-AWDL-HOME: 1.1.3 rejects every AWDL sequence that contains a DFS channel.
+- WIRELESS#17 folded into fix/24-awdl-data-mode (ADR-0002 accepted, option 3), pushed 8e979ea.
+- The v2.4.x verdict is running.
+
+**23:2xZ #17 CPU findings forwarded to the CPU Lead:**
+- **`_CST` lives on `\_SB.PLTF.C000-C017`** (ACPI0007, the "AMD CPU" SSDT), not on our SSDT-CPUR `PRxx` (only `_STA`). B1 has to read it there, or ACPI adds forwarders.
+- C-state ports: C1 FFH MWAIT, C2 SystemIO 0x414 (18 µs), C3 0x415 (350 µs).
+- SSDT-CPUR PblkAddress 0x810 is a Dortania leftover and should be 0/0 (ACPI#3).
+- **SMU mailbox correction:** RSMU cmd 0x3B10524 / rsp 0x3B10570 / args 0x3B10A40; MP1 cmd 0x3B10530 / rsp 0x3B1057C / args 0x3B109C4. Earlier notes had rsp and args swapped.
+- The VERW gate needs a microcode check (≥ 0x0A60120A).
+- **~112 W is the stock X3D voltage cap; macOS isn't losing PPT** (F-0004 answered).
+- A2's in-kernel APIC has no client.
+
+ACPI routing waits on the CPU Lead's (a)/(b) choice.
+
+**23:0xZ #16 MERGED (f7a53fe): prior-art survey done** (71 registry entries, 54 clones, PRIOR-ART-2026-12.md + per-track notes + Reddit posts table). The #15 thread is settled; its branch is kept until the worktree is gone. Reddit stays rate-limited (429 even after a 10-minute pause), so #17 uses it sparingly. I removed a ChefKiss binary (SMCRadeonSensors.kext) from the local clone `repositories/AMD-Ryzen-Hackintosh` (marker `.RYZENTOSH-CHEFKISS-REMOVED`). CPU#6 (ADR-0004 rev 2) is in its Fable re-check; I asked that the deviation (decoding `hv_get_support` instead of Lilu symbol resolution) be explicit and fail closed, with PHASE2-PLAN updated to match.
+
+**22:4xZ WIRELESS Lead launched (#18, `mcp:launch:c3ee72db…`, Opus xhigh).**
+- **#24 AirDrop:** the likely root cause is that `updateInterfaceDataStats` is never called, so AWDL never enters Data mode (from #17 via ax210-airdrop-awdl). DFS is likely a red herring.
+- **#1:** offchan=0 is a workaround to remove.
+- Also: the AirportMtkWlan v2.4.0 diff, and BtRpaFix for #12.
+- Pacing correction: the 2–3 cap counts only Opus threads at max/xhigh. Now CPU (max) and WIRELESS (xhigh); #15 and #17 run at high.
+
+**22:3xZ Tooling: ipsw installed on the Dell** (#17 pick). blacktop/ipsw v3.1.752 (MIT; the checksum-verified release tarball, ~12 days old rather than today's v3.1.759) is at `~/.local/bin/ipsw`. Its Claude skill (docs only, reviewed, MIT, from tag v3.1.759, targets 3.1.752+) is at `~/.claude/skills/ipsw` with a `.provenance` file. Smoke test on the 25G241 KDK kernel: `macho info` works; `kernel cpp` gives nothing on a bare kernel (it needs a kernelcache/KC). lldb-mcp is still to check on the bench.
+**#17 GPU-phase facts (held for the GPU Lead):**
+- The PAT change isn't a one-step test. AMD_Vanilla PR #216: PA6 = WC alone hung a Navi 21 on 25G241 (GFX ring timeouts). A variant that also patches `pmap_set_cache_attributes` to keep RAM write-back works: VRAM WC stores 0.74 vs 0.09 GB/s. Community numbers, Zen 4 unmeasured.
+- Confirmed:
+  - G1: Metal 4 is Apple-silicon only.
+  - G2: the 25G241 X6000 IDs stop at Navi 21/23.
+  - G3: the x86 bundles use MTLIOAccelDevice.
+  - G5: /Library/GPUBundles is searched first.
+
+**22:1xZ #15 GPU/WIRELESS flags. Held for when those Leads restart (Opus cap: CPU, #15 and #17 are running):**
+- **GPU phase input:**
+  - icex/macos-raphael-igpu "RaphaelGPU" (BSD-3): Apple's Navi2x stack on the gfx1036 Raphael iGPU, default build 25G241. It claims Metal, HW enc/dec, HDMI and audio. Facts: Navi2x parameter-cache oversubscription deadlocks Raphael; the VRAM free cache only empties on sleep. It patches Apple kexts via byte patterns: a parity question.
+  - Rembrandt ports: 660m-Metal (GPL-2), Radeonized (MIT).
+  - RDNA4 9070XT (MIT); VCN decoders (MIT); RedNavi at milestone 6.
+  - leolivm/vermilion upstream: study-only; a 7900 XTX user reports freezes and reboots.
+- **WIRELESS:** Arxusion/AirportMtkWlan v2.4.0 (2026-12-02) claims native Wi-Fi 6, BT Continuity and two-way AirDrop on RZ616 on Tahoe. The WIRELESS Lead should diff it against our base (#24 AirDrop, #12 BT). Also laobamac/SimpleMtkBtFw (GPL-3).
+- **Safety note:** r/Ryzentosh 1x45wgk, an R7 7700 + B650M that froze on restart and then never POSTed (RMA, cause unproven). Keep "never hard reset / never NVRAM reset" as is.
+
+**22:0xZ Owner: "go crazy".** Launched **Research #17** (`mcp:launch:e218d7d6…`, issue #17, Opus high): an assumption audit across all repos, plus a tooling scout (MCPs/skills/plugins; shortlist only, I install after vetting). #15 (PR #16) is still on its five-subreddit sweep. Cobalt64 provenance came back clean (license-auditor). The HV Reddit read confirms F-0002 (Parallels = build-locked shim + AMFI off, which breaks DRM); amdhv's VZ works natively as of 11-21. Both forwarded to the CPU Lead.
+
+**21:4xZ Reddit unblocked via a logged-in browser.** The owner's Reddit account is now logged in in the T3 preview browser. Anonymous access redirects to login everywhere, and the API app route needs a CAPTCHA plus registration. The #15 survey reads old.reddit.com HTML through preview tools, read-only. First finds: the r/Ryzentosh HV posts of 2026-10-29/30 (Windows 11 in Parallels, Docker, VirtualBox on AMD), which challenge F-0002, and an iGPU Metal-on-Tahoe post (5800HS, 2026-12-07). EFI#39 (docs: PENRYN applies, PAT enabled and makes WC uncached-minus; GPU phase to test it) is noted. Bridge 0008 now also reads PAT MSR 0x277.
 
 **21:1xZ #15 survey findings forwarded.**
 - Scout: 48 candidate rows (~75 repos), 37 clones, 6 study-only. NootedRed, its fork and MetalCyan skipped (AI-prohibited licence). Reddit blocks direct fetches; PullPush covers r/Ryzentosh up to 2026-10-12.

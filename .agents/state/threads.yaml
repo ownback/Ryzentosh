@@ -38,12 +38,42 @@ threads:
     project: mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9
     issue: https://github.com/ownback/Ryzentosh/issues/15
     branch: research/15-prior-art-survey
+    pr: "https://github.com/ownback/Ryzentosh/pull/16 (merged f7a53fe)"
+    model: claude-opus-5-5
+    effort: high
+    status: settled
+    started: 2026-12-07
+    note: "Owner request. Scout (sonnet) → clones in repositories/ per licensing.md → investigators per track → registry + PRIOR-ART-2026-12.md. Seed: summythq/anathema (possible future Ryzentosh-ARM route)."
+
+  - id: mcp:launch:e218d7d6307cd899cde241b42549b4e5a8ba743d9beef67e306c4ac3dc980850
+    title: "Research #17: assumption audit + tooling scout"
+    role: project-lead
+    profile: research
+    repo: ownback/Ryzentosh
+    project: mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9
+    issue: https://github.com/ownback/Ryzentosh/issues/17
+    branch: research/17-assumptions-tooling
     pr: null
     model: claude-opus-5-5
     effort: high
     status: running
     started: 2026-12-07
-    note: "Owner request. Scout (sonnet) → clones in repositories/ per licensing.md → investigators per track → registry + PRIOR-ART-2026-12.md. Seed: summythq/anathema (possible future Ryzentosh-ARM route)."
+    note: "Owner: 'go crazy'. It verifies every open assumption across repos (Reddit via the logged-in browser, GitHub, Apple/AMD docs) and scouts MCPs/skills/plugins. Installs nothing; I install from its vetted shortlist."
+
+  - id: mcp:launch:c3ee72db01147c5fb6d69e55ec71944a692137b6ce0f3a8fb20600f297faf59d
+    title: "WIRELESS #18: AirDrop Data mode, offchan removal, v2.4.0, iPhone BT"
+    role: project-lead
+    profile: air-continuity
+    repo: ownback/Ryzentosh-WIRELESS
+    project: mcp:d8afccf6-d34d-4ab8-83fe-5d9960d9fb04
+    issue: https://github.com/ownback/Ryzentosh/issues/18
+    branch: fix/24-awdl-data-mode
+    pr: null
+    model: claude-opus-5-5
+    effort: xhigh
+    status: running
+    started: 2026-12-07
+    note: "Supersedes the idle re-eval thread 52186421 for new work; decides the fate of WIRELESS#17. Max/xhigh count: CPU (max) + this one (xhigh) = 2."
 
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
