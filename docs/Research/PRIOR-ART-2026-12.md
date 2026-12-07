@@ -29,7 +29,8 @@ Read-only survey. Nothing was built or run, and every hardware claim below is th
    - anathema's review shows that the AMD_Vanilla-style PAT patch turns every write-combining mapping (framebuffer, GPU BARs) into UC-.
    - Both are worth checking against our config.
 4. **GPU:**
-   - **No public project has real Metal on RDNA2/3/4 through an Apple-native path.** Community RDNA3/3.5/4 work exists:
+   - **New from the logged-in Reddit pass: Apple's own Navi2x stack runs on RDNA2 iGPUs.** [icex/macos-raphael-igpu](https://github.com/icex/macos-raphael-igpu) (RaphaelGPU, BSD-3) runs AMDRadeonX6000 Metal, HWLibs and VCN on the **Raphael/Granite Ridge iGPU, which is ours**, on **26.7.1 / 25G241, our build**, as a QEMU/VFIO guest. Rembrandt (680M/660M) projects do the same with the Navi 23 stack. Physical display works under passthrough, but nobody has tested it bare metal. The method patches Apple's kexts at runtime, so it is a parity question, not a ready answer. See the GPU section.
+   - **No public project has real Metal on a discrete RDNA3/4 card through an Apple-native path.** Community RDNA3/3.5/4 work exists:
      - RedNavi, already in our registry.
      - The 890M driver behind ga403wm-hackintosh.
      - 780m-hackintosh. Its 780M line stops at stage 3 (PSP, SMU, GFX, SDMA, MES, compute fence), with no display or Metal. Its Navi 48 path hooks Apple's Navi21 X6000 accelerator and translates gfx10.3 commands to gfx11/12, which is a shim.
@@ -51,7 +52,49 @@ Read-only survey. Nothing was built or run, and every hardware claim below is th
 **Counts:**
 - 40 new shallow clones in `repositories/`: 37 from the scout, including SMCProcessorAMD (already registered, now cloned), and 3 added later (metal2vulkan, reims-vgpu, 780m-hackintosh).
 - 6 of them carry a STUDY-ONLY marker.
-- 52 new registry entries: 39 cloned, 13 list-only or prohibited. **Reddit was mostly unreachable**; see the limits section.
+- 52 new registry entries: 39 cloned, 13 list-only or prohibited.
+- **Logged-in Reddit pass (added later the same day):** 14 more clones and 19 more registry entries (14 cloned, 5 list-only). The total is 54 clones and 71 entries.
+- Reddit was unreachable anonymously. It was read later through a logged-in browser, read only; see [Logged-in Reddit pass](#logged-in-reddit-pass-novemberdecember-2026) and the limits section.
+
+## Logged-in Reddit pass (November–December 2026)
+
+The owner's Reddit account was logged in to the T3 preview browser. We read old.reddit.com HTML through it, read only: no votes, posts, comments, joins or messages, and the inbox and profile were never opened. Pages were spaced 2.5–3 s apart until Reddit returned 429, then 10 s apart. Method, routes and every post read are in [reddit.md](prior-art-2026-12/reddit.md). The licence gate applied to every linked repo.
+
+**CPU-HV: F-0002 holds.** Parallels on AMD still needs app patching, and that is now confirmed on our build.
+- r/Ryzentosh 1xiafzq (2026-10-29, the RyzenHV author): Parallels with Windows 11 on a 5800H under Sequoia runs through "kext + userland shim". It needs the boot-args `rhv_enable_svm=1 rhv_allow_users=1 amfi_get_out_of_my_way=0x1` "so the shim can load into the signed apps", and the author has "to patch each program individually".
+- 1xjh342 (2026-10-30): Docker Desktop and VirtualBox 7 run natively, but "Parallels needs a small patch".
+- **On our build:** a commenter on Tahoe 26.7.1 25G241 (5900XT, RX 6800 XT, MacPro7,1) ran Parallels 26.5.0 (57613) with Windows 11, 8 vCPUs and 3D on "highest". That was RyzenHV 0.3.0 in shim mode, and "the Parallels patches only match build 57613".
+- **Zen 4:** a 7700X + RX 6800 on Tahoe 26.7.2 runs the Android emulator under RyzenHV "with several tweaks".
+- `amfi_get_out_of_my_way` breaks DRM (Netflix). That is a concrete cost of the workaround.
+- 1xioa07 (2026-11-21, the amdhv author): Virtualization.framework now "runs natively". Tested: Docker Desktop 4.100, Kiri, Colima, VirtualBox 7.2.22, the Android emulator and QEMU hvf. This supports amdhv as the A1 base.
+
+**GPU** (facts only; ranked in the GPU section):
+- **RaphaelGPU** ([icex/macos-raphael-igpu](https://github.com/icex/macos-raphael-igpu) @500d51d, BSD-3, r/macOSVMs 1wi1wj9) is a Lilu plugin. It loads Apple's AMDRadeonX6000 framebuffer, HWLibs and MTLDriver on the Raphael iGPU (GC 10.3.6, DCN 3.1.5).
+  - The guest runs 26.7.1 25G241 under QEMU/VFIO. Claimed working: Metal compute and render (283 GFLOP/s FP32, about 2,800 fps offscreen, with readback checks), VCN H.264/HEVC encode and decode, IOSurface sharing, and HDMI output with audio.
+  - Physical output is only partly qualified, and there is no bare-metal run.
+- **The Rembrandt line (RDNA2 680M/660M) uses the same pattern with the Navi 23 stack:**
+  - [caoshiyuan0211-blip/macos-kvm-680m](https://github.com/caoshiyuan0211-blip/macos-kvm-680m) (KVM).
+  - [winmax2-2022-6800u-hackintosh](https://github.com/caoshiyuan0211-blip/winmax2-2022-6800u-hackintosh) (RembrandtGfx, bare metal).
+  - [rthh21/660m-Metal](https://github.com/rthh21/660m-Metal) (all GPL-2.0).
+  - [FranciumOS-org/Radeonized](https://github.com/FranciumOS-org/Radeonized) (MIT, its own framebuffer, Metal 3 on Tahoe 26.7, about 22k Geekbench Metal).
+  - None is NootedRed-derived; 660m-Metal names NootedRed only in a conflict warning.
+- **Navi 31:** the "7900 XT on 26.7.1" posts (1xo7wna, 1xqojwb) are [leolivm/vermilion](https://github.com/leolivm/vermilion), the upstream of our study-only vermilion-xtx. A 7900 XTX user there reports that benchmarks freeze and reboot the machine. r/Ryzentosh users ask how to fix "no full Metal" and a black screen on 7900 XT under Tahoe (1y9m21j, 1y7lf5s, 1ybccz5). Nobody has a clean Navi 31 driver.
+- **RDNA3/3.5 iGPU:** nullarc-760m (a NullArc fork, study-only) and an 880M port with no repo. NullNaviHack (Navi 33, "derived from Cobalt64/NullArc") is 404. RedNavi reached WindowServer on Metal (milestone 6, 2026-11-08).
+- **RDNA4:** [ekremx25/9070XT-9060XT-Hackintosh-macOS](https://github.com/ekremx25/9070XT-9060XT-Hackintosh-macOS) (MIT, from scratch), AMDRadeonRDNA4 (already known) on a 9600X, and [wh0ami7/vcn-video-decoders](https://github.com/wh0ami7/vcn-video-decoders) (MIT, VCN AV1/VP9 VideoToolbox plug-ins for Navi 21).
+- 1yeywui (a 5800HS with Metal on Tahoe 26.7.3) is NootedRed. The only fact taken from it: on Tahoe, 12 of 20 GPU reset reports were in VTMTSComputeFunction (VideoToolbox), and the poster says "Tahoe dropped AppleHDA".
+
+**WIRELESS:**
+- [Arxusion/AirportMtkWlan](https://github.com/Arxusion/AirportMtkWlan) v2.4.0 (2026-12-02, r/hackintosh 1yb0iph) claims native Wi-Fi 6, BT Continuity and two-way AirDrop for MT7921/MT7922 and **RZ616 (14c3:0616)** on Tahoe, with no OCLP root patches. It is the base of Ryzentosh-WIRELESS.
+- An RZ616 "fully working on Tahoe 26.7.2" report (1xqtaa2, R7 7700). In 1xexbn9, RZ616 attached to an MT7922 driver once its ID was added, and BT used [laobamac/SimpleMtkBtFw](https://github.com/laobamac/SimpleMtkBtFw) (GPL-3.0).
+- ForbiddenItlwm's continuity-camera fork (wh0ami7, 1y2mbju) and WCN7850-macOS (a native awdl0 on another chip) are AWDL references.
+
+**Safety (EFI/PLATFORM Leads):** r/Ryzentosh 1x45wgk (2026-10-12). An R7 7700 on a TUF B650M froze during a restart from Sequoia "after tinkering", then would not POST and was RMA'd. The cause is unproven, and it is one anecdote. It still argues for keeping the USB rollback and the EFI lock discipline exactly as they are.
+
+**macOS 27 / ARM (parked):**
+- macOS 27.2 boots on a 5950X + RX 6700 XT through [0xfel1x/Stela-Navi22](https://github.com/0xfel1x/Stela-Navi22) (GPL-2.0), a fork of tylertms/Stela (no licence, "translation-based Apple Silicon layer for x86-64 PCs"). It is slow.
+- Others: "macOS 27 on AMD via Stambha" (1y84utl), and an RX 9070 XT with Metal on 27 (1xuqd00).
+- [OverlordDev/rebar](https://github.com/OverlordDev/rebar) (MIT) is an arm64 → x86_64 JIT by the RyzenHV author.
+- All of these stay parked, for the reasons in the macOS 27 section.
 
 ## Ranked per track, with hand-offs for Leads
 
@@ -116,6 +159,16 @@ Hand-offs for the **CPU Lead:**
 | 9 | [LvxlongSir/Hackintosh-AMD-dGPU-Metal-AI](https://github.com/LvxlongSir/Hackintosh-AMD-dGPU-Metal-AI) @c8d639c | RX 6900 XT compute on Apple's stack (MPS notes) | MIT |
 | 10 | [widmonstertony/macos-amd-dx12-research](https://github.com/widmonstertony/macos-amd-dx12-research) @9e14ce2 | D3D12 → Vulkan → Metal on Apple's AMD stack | custom · study-only |
 
+**Added by the logged-in Reddit pass: Apple's AMD stack on RDNA2 iGPUs.** These matter for the Raphael iGPU (gfx1036) row of Ryzentosh-GPU and for RB-0004c.
+
+| Rank | Repo @ commit | What it gives us | Licence |
+|---|---|---|---|
+| 1 | [icex/macos-raphael-igpu](https://github.com/icex/macos-raphael-igpu) @500d51d | Apple's AMDRadeonX6000 stack on **our iGPU** on **25G241**, as a VFIO guest: Metal, VCN, HDMI and audio. Raphael-vs-Navi2x deltas, measured | BSD-3 (Lilu, SDK, firmware and Linux notices per file) |
+| 2 | [FranciumOS-org/Radeonized](https://github.com/FranciumOS-org/Radeonized) @6e659b4 | Rembrandt with its own framebuffer (`RBAMDFramebuffer`) under Apple's Metal driver; fix for the second (OpenGL) driver image's tiling; registers cite Linux headers | MIT |
+| 3 | [rthh21/660m-Metal](https://github.com/rthh21/660m-Metal) @d5937e5, [winmax2-2022-6800u-hackintosh](https://github.com/caoshiyuan0211-blip/winmax2-2022-6800u-hackintosh) @87a01b5, [macos-kvm-680m](https://github.com/caoshiyuan0211-blip/macos-kvm-680m) @9f93bc8 | RembrandtGfx line: Navi 23 stack on 680M/660M, bare metal and KVM; VBIOS read from ACPI VFCT | GPL-2.0 |
+| 4 | [wh0ami7/vcn-video-decoders](https://github.com/wh0ami7/vcn-video-decoders) @7943211 | How Apple's VideoToolbox plug-ins reach VCN through X6000/X6800 HWLibs; AV1/VP9 add-on | MIT |
+| 5 | [ekremx25/9070XT-9060XT-Hackintosh-macOS](https://github.com/ekremx25/9070XT-9060XT-Hackintosh-macOS) @d48b87f | RDNA4 driver from scratch (Metal, VCN, S3); SIP relaxed for `/Library/GPUBundles` | MIT |
+
 Hand-offs for the **GPU Lead** (facts, cite repo + commit + path):
 - **Display flip contract:** ga403wm-hackintosh `docs/FRAME-PATH.md` §5 covers what Apple's IOAccelDisplayPipe and IOFramebuffer expect, and how AMDRadeonX6000 completes a flip (`'vbl '`, `'txni'`, `'fstr'`).
 - **Bring-up order:** ga403wm-hackintosh `docs/890M-COBALT64-PORT-RESEARCH.md` and `docs/890M-LINUX-DUMP.md` give the PSP → DMUB → SMU → DCN order, VFCT with no ROM BAR, and IOAcceleratorFamily2 layout generation from the kernel collection (`tools/ioaccel_gen_header.py`). 780m-hackintosh covers the same for RDNA3; see gpu-metal-frontends.md.
@@ -140,7 +193,17 @@ Hand-offs for the **GPU Lead** (facts, cite repo + commit + path):
   - MES 11: KIQ, then SCH queues (`mes_v11_0.cpp`), then a PM4 fence test (`compute_v11.cpp`).
   - These are ordering facts only. Re-derive register values from IP discovery for GC 11.0.0.
 - **Risk if we ever sit under Apple's X6000 upper layer:** Apple's GART flush polls GFX10 offsets and hangs silently on gfx11 (780m `src/apple/AppleHardwareHook.hpp`). Navi 31 would need a gfx10.3 → gfx11 translation layer underneath, which is the shim to avoid. 780m `xlat11_provenance.h` counts the deltas: of 63 seed registers, 31 are identical, 2 moved, 12 repacked, 11 absent and 7 legacy. Raphael (GC 10.3.6) already speaks gfx10.3.
-- **Licence check needed:** 780m-hackintosh forks Cobalt64. The provenance of the X6000 "TTL hook" approach (does it descend from ChefKiss work?) was not examined, and Cobalt64 sits in our registry as `reuse: copy`. **License-auditor:** check Cobalt64's provenance before anyone cites the hook design.
+- **Raphael iGPU under Apple's stack (from RaphaelGPU @500d51d; facts only, verify each on our machine):**
+  - Apple's Metal driver configures Navi2x-sized parameter-cache oversubscription. On Raphael's 256-line parameter cache this deadlocks attribute-heavy draws and causes GPU restart storms, which also wedge VCN. RaphaelGPU clears the setting in every Metal client (`findings/research/tahoe-gfx-deadlock-20261014.md`).
+  - The accelerator keeps freed VRAM in a cache that only the sleep path empties. Without sleep it reached 3.2 GB and allocations failed (README, 2026-10-15).
+  - The DCN 3.1.5 vs Apple DCN 3.02 register and field map is in `docs/ROADMAP.md` (M6) and `src/DcnTranslation*.hpp`.
+  - Patch sites are located by pattern in the loaded images, with no per-build UUID or address list (`src/KernelSiteLocator.hpp`, `UserSiteCatalog.hpp`).
+  - **Parity:** this patches Apple's kexts and Metal driver at runtime. A real Mac never runs X6000 on gfx1036, so for us it is research evidence (what Apple's stack expects from a Navi2x-like part), not a shipping design. Whether the iGPU row may use Apple's X6000 stack at all needs an ADR.
+- **Licence check, answered 2026-12-07:** 780m-hackintosh forks Cobalt64, so the license-auditor checked Cobalt64 by signals only, without reading any ChefKiss code. Verdict: **clean**.
+  - It is not a fork, and a tree-name comparison against NootRX and NootedRed found no overlap.
+  - Its credits are RDNA4FB (BSD-3), lemonade-sdk/mac-amdgpu (MIT), and Mesa and Linux amdgpu (reference only).
+  - The X6000 TTL hook looks like its own work.
+  - The registry keeps `reuse: copy`, per file with notices. For Ryzentosh-GPU it stays facts-only (clean-room).
 
 ### WIRELESS (Ryzentosh-WIRELESS, GPL-3.0-only, MT7922)
 
@@ -157,6 +220,7 @@ Hand-offs for the **WIRELESS Lead:**
 - **AWDL through Apple's stack:** ForbiddenItlwm `docs/HOW-IT-WORKS.md`, `AWDLBuildGuard.cpp` and `tools/abi/audit_vtable.py` (568 slots on 25G241). Study-only: reimplement from the doc.
 - **MT7922 porting checklist:** ax210 `docs/porting-to-other-wifi-chips.md` and `docs/reference/io80211-driver-contract.md` (MIT).
 - **MediaTek BT HCI quirks:** mt7925-awdl `docs/FINDINGS.md` milestones 14–16 and 22 cover the control endpoint, the missing type byte, extended advertising only, and the 16-byte interrupt-IN. Don't adopt its userspace AirDrop receiver (a workaround).
+- **Diff against AirportMtkWlan v2.4.0** (2026-12-02): Wi-Fi 6, BT Continuity (AirportMtkBtFw + AirportMtkBtPatcher) and two-way AirDrop on RZ616 with no OCLP root patches. It is our base, so check what landed upstream since our pin. SimpleMtkBtFw (GPL-3.0) is the other MediaTek BT firmware loader.
 - **macOS 27 context:** liberator's "only RTL8922AE works on 27" is engineering status, not a MediaTek limit in macOS. Its 27 route is Linux rtw89 in a userspace daemon behind a BAR/DMA bridge kext; mt7921/mt7925 link but are blocked on BAR 0 and never ran. On 27, with no Wi-Fi driver present, `bluetoothd` can block in `CWWiFiClient interfaces`.
 
 ### PLATFORM and tests
@@ -195,7 +259,7 @@ Hand-offs for the **EFI Lead:**
 
 ## Limits of this survey
 
-- **Reddit was mostly unreachable.** Every route tried is logged in [reddit.md](prior-art-2026-12/reddit.md):
+- **Reddit, first pass: anonymous access was blocked. Second pass: a logged-in browser, read only.** The second pass reached r/Ryzentosh (new listing back to 2026-10-12), r/hackintosh and r/macOSVMs (keyword searches, past year), and read 59 threads with their comments. r/osx86's search returns 404, and r/hackintoshers returned no results. Reddit started returning 429 during the pass, so it slowed to 10 s per page. Every route is logged in [reddit.md](prior-art-2026-12/reddit.md). First pass:
   - Direct `.json`/RSS on www, old and api.reddit.com returned 403, 302 or 429, and WebFetch refuses reddit.com.
   - WebSearch `site:reddit.com/r/...` returned no Reddit hits.
   - Public Redlib mirrors sit behind Anubis bot challenges, and we did not try to get around them. Archive.org CDX had almost nothing.
@@ -203,7 +267,6 @@ Hand-offs for the **EFI Lead:**
     - The PullPush API for r/Ryzentosh, r/macOSVMs and r/osx86. Its index **ends on 2026-10-12**, so the late-October and November hypervisor PoC posts aren't in it.
     - The public Telegram mirror of r/hackintosh (t.me/s/r_hackintosh). It has titles and redd.it ids but no dates.
   - The RyzenHV announcement ("Hypervisor.framework on AMD Ryzen Hackintosh: Docker Desktop and Windows in Parallels now run", https://redd.it/1xionyr) is the hypervisor PoC post we could identify. AMDVirt and amdhv were found through GitHub.
-  - **Owner action, optional:** a logged-in look at r/ryzentosh new/top (Nov–Dec 2026) for further PoCs and comment threads.
 - **GitHub recall:** `gh search repos` ran about 90 queries. Multi-word queries often return nothing, and `gh search code` was not used much because of rate limits.
 - **Claims:** no repo was built or run. The CPU-HV claims about VZ on 26.7.3 come from amdhv's own records and need our own bench test before ADR-0004 relies on them.
 - **Not opened:** `repositories/nvidia-macos-driver` and `repositories/mt7925-macos` (already registered) hold the driver code behind ga403wm-hackintosh's 890M driver and mt7925-awdl's driver side. A GPU or WIRELESS Lead can open them, within those repos' registry status.
@@ -223,7 +286,7 @@ Hand-offs for the **EFI Lead:**
 - **Already flagged to the Orchestrator:** the CPU-HV/PM findings (amdhv as A1 base, VZ ≠ A2, the SMU addresses, F-0003) and the PENRYN/PAT patch findings, for the CPU and EFI Leads.
 - **Open follow-ups:** these belong to the Leads; this PR changes no code.
   - **CPU:** licence-audit amdhv before taking it as the A1 base. Run the codesign dump of the VZ XPC entitlements, `HV_FAULT` in `hv_error.h`, and the `_CST`/SMU checks on the Linux bridge. Check the PENRYN entry in our patches.plist.
-  - **GPU:** settle the Metal base class question in RB-0004a. Adopt the dgpu-oracle question list. **License-auditor:** check Cobalt64's provenance.
+  - **GPU:** settle the Metal base class question in RB-0004a. Adopt the dgpu-oracle question list. (The Cobalt64 provenance check is done: clean.)
   - **WIRELESS:** port `BTLEAdvFixup` with SPDX headers and a PROVENANCE entry after re-verifying it on 25G241.
   - **Tests:** evaluate the WTLHackintoshTest probes as acceptance oracles.
   - **Owner, optional:** a logged-in look at r/ryzentosh for November–December 2026 posts.
