@@ -3,6 +3,15 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**22:3xZ Tooling: ipsw installed on the Dell** (#17 pick). blacktop/ipsw v3.1.752 (MIT; the checksum-verified release tarball, ~12 days old rather than today's v3.1.759) is at `~/.local/bin/ipsw`. Its Claude skill (docs only, reviewed, MIT, from tag v3.1.759, targets 3.1.752+) is at `~/.claude/skills/ipsw` with a `.provenance` file. Smoke test on the 25G241 KDK kernel: `macho info` works; `kernel cpp` gives nothing on a bare kernel (it needs a kernelcache/KC). lldb-mcp is still to check on the bench.
+**#17 GPU-phase facts (held for the GPU Lead):**
+- The PAT change isn't a one-step test. AMD_Vanilla PR #216: PA6 = WC alone hung a Navi 21 on 25G241 (GFX ring timeouts). A variant that also patches `pmap_set_cache_attributes` to keep RAM write-back works: VRAM WC stores 0.74 vs 0.09 GB/s. Community numbers, Zen 4 unmeasured.
+- Confirmed:
+  - G1: Metal 4 is Apple-silicon only.
+  - G2: the 25G241 X6000 IDs stop at Navi 21/23.
+  - G3: the x86 bundles use MTLIOAccelDevice.
+  - G5: /Library/GPUBundles is searched first.
+
 **22:1xZ #15 GPU/WIRELESS flags. Held for when those Leads restart (Opus cap: CPU, #15 and #17 are running):**
 - **GPU phase input:**
   - icex/macos-raphael-igpu "RaphaelGPU" (BSD-3): Apple's Navi2x stack on the gfx1036 Raphael iGPU, default build 25G241. It claims Metal, HW enc/dec, HDMI and audio. Facts: Navi2x parameter-cache oversubscription deadlocks Raphael; the VRAM free cache only empties on sleep. It patches Apple kexts via byte patterns: a parity question.
