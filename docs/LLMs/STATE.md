@@ -3,6 +3,10 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**19:0xZ OWNER DECISIONS: "Publish" (publish OK for 0.1.0-alpha, given now for the final build; the MediaTek fetch default is accepted) and "work on CPU first, then GPU".** The owner also offers Linux boots on the bench for ground truth.
+- The CPU Lead is briefed for RyzentoshCPU phase 2: (A) AMD-V backend for Hypervisor.framework from RyzenHV (MIT); the first question is whether it uses Apple's XNU path or a shim (shim = workaround, needs an ADR exception, not approved by default); (B) CPU PM (F-0001: C-states, CPPC/EPP, X3D CCD-aware), with the SMU interface designed for later GPU use. First deliverable: a plan with the A/B order, the licence survey and bridge tasks.
+- Release: waiting for the EFI Lead's merge list (#30/#37) → release-manager final build → Fable quick check → publish (owner OK in hand).
+
 **18:5xZ POST-SOAK SESSION DONE, EFI LOCK RELEASED. Dev EFI = postrc, staged 425f0c29 (OC.prev = rc-rel-fetched 5368108a).**
 - Reltest: `rc-rel-nowifi` (39e89156) passed shutdown + cold boot. **Recovery reached under Secure Boot** (owner). macOS boots without the MtkWireless kexts (silently skipped, no halt). The owner ran `stage-wifi.sh` offline → 5368108a; the 18:41:30Z boot had 9 kexts, Wi-Fi up, SIP on, policy %01.
 - Postrc boot 18:47:48Z: csrutil Custom, csr %03%0a%00%00, policy %00, 9 kexts, Wi-Fi/BT up, usbmap ok, CPU 0 failed, 0 panics. The helper's aux KC kext install works again for development.

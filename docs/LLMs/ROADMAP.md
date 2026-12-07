@@ -45,6 +45,8 @@ IOAccelerator families, command submission (GFX/compute/SDMA rings, MES), GPU VM
 ## M4: Media and DRM
 VideoToolbox decode/encode on VCN 4. T2 media service for real on VCN 4 (RB-0003g). FairPlay: RB-0004d (what disables it here) and RB-0003b/f (T2 dependence) set the requirements; the delivery path must keep AMFI intact (G-AMFI). This milestone never bypasses DRM: it meets the conditions a real Mac meets.
 
+## Order after 0.1 (owner, 2026-12-07): CPU first (RyzentoshCPU phase 2: Hypervisor.framework AMD-V backend + CPU PM), then the GPU (M1 onward).
+
 ## M5 (parallel after M1): CPU, Wireless, Platform, ACPI
 - **ACPI (Ryzentosh-ACPI, new 2026-11-27):** move the two SSDTs from Ryzentosh-EFI (sources + justification), then one SSDT per purpose as evidence demands: sleep/wake sources, dGPU power-down (with M1.5), Mac devices. Target layout: `docs/Architecture/EFI-END-STATE.md`.
 - **SMBIOS and T2 services (ADR-0003, policy accepted 2026-11-27: provide each T2 service for real, never forge Apple-provisioned keys):** RB-0003a/b now (Ryzentosh-EFI), then RB-0003c (model), RB-0003d (Secure Boot, EFI), RB-0003e/f/h (presence reporting, Secure Enclave features, audio/storage; PLATFORM). Any model change is one EFI PR.
