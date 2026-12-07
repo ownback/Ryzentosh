@@ -3,6 +3,8 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**21:4xZ Reddit unblocked via a logged-in browser.** The owner's Reddit account is now logged in in the T3 preview browser. Anonymous access redirects to login everywhere, and the API app route needs a CAPTCHA plus registration. The #15 survey reads old.reddit.com HTML through preview tools, read-only. First finds: the r/Ryzentosh HV posts of 2026-10-29/30 (Windows 11 in Parallels, Docker, VirtualBox on AMD), which challenge F-0002, and an iGPU Metal-on-Tahoe post (5800HS, 2026-12-07). EFI#39 (docs: PENRYN applies, PAT enabled and makes WC uncached-minus; GPU phase to test it) is noted. Bridge 0008 now also reads PAT MSR 0x277.
+
 **21:1xZ #15 survey findings forwarded.**
 - Scout: 48 candidate rows (~75 repos), 37 clones, 6 study-only. NootedRed, its fork and MetalCyan skipped (AI-prohibited licence). Reddit blocks direct fetches; PullPush covers r/Ryzentosh up to 2026-10-12.
 - **HV, to the CPU Lead:** RyzenHV, AMDVirt and amdhv all use hv_set_traps, but all three also evict AppleHV and decode hv_get_support. **amdhv @627b9f1 (MIT) is a candidate A1 base** (14+14 traps, VZ on 26.7.3 for Zen 2). VZ needs no in-kernel APIC, so VZ moves into A1's exit criteria and A2 is QEMU/UTM only.

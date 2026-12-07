@@ -18,6 +18,7 @@ Why: Ryzentosh-CPU phase 2 (FINDINGS F-0002/F-0003 in ownback/Ryzentosh-CPU). ma
    - CPPC: 0xC00102B0 (CAP1), 0xC00102B1 (ENABLE), 0xC00102B2 (CAP2), 0xC00102B3 (REQ).
    - P-states: 0xC0010061 (limit), 0xC0010062 (control), 0xC0010063 (status), 0xC0010064 … 0xC001006B (definitions 0–7).
    - Other: 0xC0010015 (HWCR), 0xC0010073 (C-state base address), 0xC0010292, 0xC0010293, 0xC0010294, 0xC0010296 (power and C-state config), 0xC0010299 (RAPL units).
+   - PAT: 0x277 (firmware PAT; decides whether AMD_Vanilla's "Fix PAT" patch is needed, see Ryzentosh-EFI#39). Also `cat /sys/kernel/debug/x86/pat_memtype_list 2>/dev/null | head -40` with sudo.
 6. **ACPI** → `acpi/`:
    - `sudo acpidump -b` in a temp dir, then `iasl -d *.dat`.
    - Copy into the outbox **only** the `.dsl` files that contain `_CST`, `_CPC`, `_PSD`, `_PSS`, `_PCT`, `_LPI` or a `Processor`/`ACPI0007` device, plus `FACP.dsl` and `APIC.dsl`.
