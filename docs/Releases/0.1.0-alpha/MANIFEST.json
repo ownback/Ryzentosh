@@ -146,54 +146,22 @@
         "member": "BlueToolFixup.kext"
       },
       "source_offer": "source archive shipped as a release asset (GPL-2.0 section 3)",
-      "note": "BlueToolFixup.cpp has no licence header of its own; the repository's LICENSE (GPL-2.0) applies."
+      "note": "BlueToolFixup.cpp has no licence header of its own; the repository's LICENSE (GPL-2.0) applies. It stays in the zip: it is what lets bluetoothd accept the MediaTek controller once MtkWirelessBT is installed."
     },
     {
-      "id": "mtkwireless-wifi",
-      "name": "MtkWirelessWifi (MT7922 Wi-Fi)",
+      "id": "mtkwireless-fetched",
+      "name": "MtkWirelessWifi + MtkWirelessBT (MediaTek MT7922 Wi-Fi/Bluetooth), NOT in the zip: fetched by the user with fetch-wireless.py",
       "version": "1.1.3",
-      "licence": "GPL-2.0-only (the MediaTek firmware images inside are under LICENCE.mediatek, see mediatek-firmware)",
+      "licence": "Wi-Fi GPL-2.0-only; Bluetooth GPL-3.0-only (bundles google-libsbc, Apache-2.0); the MediaTek firmware images embedded in both are under LICENCE.mediatek (linux-firmware), see LICENSES.md section 3",
       "source": {
         "type": "upstream release",
         "repo": "https://github.com/Dino-VN/MtkWireless",
         "tag": "v1.1.3",
         "commit": "424f976f85b606f6b73b05e9a1f3db6c9c0fa30c",
         "archive": "https://github.com/Dino-VN/MtkWireless/releases/download/v1.1.3/MtkWireless-1.1.3-RELEASE.zip",
-        "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b",
-        "member": "MtkWirelessWifi.kext"
+        "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b"
       },
-      "source_offer": "source archive shipped as a release asset (GPL-2.0 section 3)"
-    },
-    {
-      "id": "mtkwireless-bt",
-      "name": "MtkWirelessBT (MT7922 Bluetooth firmware loader)",
-      "version": "1.1.3",
-      "licence": "GPL-3.0-only (bundles google-libsbc, Apache-2.0; MediaTek firmware under LICENCE.mediatek)",
-      "source": {
-        "type": "upstream release",
-        "repo": "https://github.com/Dino-VN/MtkWireless",
-        "tag": "v1.1.3",
-        "commit": "424f976f85b606f6b73b05e9a1f3db6c9c0fa30c",
-        "archive": "https://github.com/Dino-VN/MtkWireless/releases/download/v1.1.3/MtkWireless-1.1.3-RELEASE.zip",
-        "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b",
-        "member": "MtkWirelessBT.kext"
-      },
-      "source_offer": "source archive shipped as a release asset (GPL-3.0 section 6)"
-    },
-    {
-      "id": "mediatek-firmware",
-      "name": "MediaTek MT7922/MT7921 firmware images embedded (zlib, .incbin) in both MtkWireless kexts",
-      "version": "see firmware table in LICENSES.md",
-      "licence": "LicenseRef-LICENCE.mediatek (linux-firmware: \"Redistributable\")",
-      "source": {
-        "type": "linux-firmware",
-        "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git",
-        "note": "Seven files in MtkWireless v1.1.3 firmware/, each byte-identical to a published linux-firmware revision; commits are in LICENSES.md"
-      },
-      "embedded_in": [
-        "EFI/OC/Kexts/MtkWirelessWifi.kext/Contents/MacOS/MtkWirelessWifi",
-        "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/MacOS/MtkWirelessBT"
-      ]
+      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries; OpenCore skips injected kexts whose files are missing."
     },
     {
       "id": "ryzentosh-platform",
@@ -252,9 +220,9 @@
     },
     {
       "id": "release-docs",
-      "name": "Release notes, licence index and licence texts",
+      "name": "Release notes, licence index, licence texts and fetch-wireless.py",
       "version": "0.1.0-alpha",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence",
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence",
       "source": {
         "type": "control plane",
         "repo": "https://github.com/ownback/Ryzentosh",
@@ -262,6 +230,44 @@
       }
     }
   ],
+  "fetched_at_install": {
+    "tool": "fetch-wireless.py",
+    "archive": "https://github.com/Dino-VN/MtkWireless/releases/download/v1.1.3/MtkWireless-1.1.3-RELEASE.zip",
+    "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b",
+    "files": [
+      {
+        "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/Info.plist",
+        "sha256": "3b753e1c623952f77425102dfeec4e6c2ee52098f8c5188a9d992f40f6612676",
+        "component": "mtkwireless-fetched"
+      },
+      {
+        "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/MacOS/MtkWirelessBT",
+        "sha256": "745088f189cc4a1ae29c3987ad7bb947f194f02a60c762f19745b2cbdba1c8c3",
+        "component": "mtkwireless-fetched"
+      },
+      {
+        "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/Resources/google-libsbc-LICENSE.txt",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "component": "mtkwireless-fetched"
+      },
+      {
+        "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/Resources/google-libsbc-NOTICE.txt",
+        "sha256": "0d35853326ead63533d124c9cf3c4098dd718bc5f82aa76386fff2dd39b120d9",
+        "component": "mtkwireless-fetched"
+      },
+      {
+        "path": "EFI/OC/Kexts/MtkWirelessWifi.kext/Contents/Info.plist",
+        "sha256": "f811e70604d416ab7abf63c7eba250d61556d098ca7a7852e9b798632607191a",
+        "component": "mtkwireless-fetched"
+      },
+      {
+        "path": "EFI/OC/Kexts/MtkWirelessWifi.kext/Contents/MacOS/MtkWirelessWifi",
+        "sha256": "e7ec7308231027fda4c368e6f83bf067ffc02fee8677da53fca21f29b08a397d",
+        "component": "mtkwireless-fetched"
+      }
+    ],
+    "note": "Not in the zip. The user's copy must match these hashes; the script checks them."
+  },
   "files": [
     {
       "path": "EFI/BOOT/BOOTx64.efi",
@@ -325,48 +331,6 @@
       "sha256": "ff98508b40a1eb5fb477029db8886412520f8e39965279ea331c99e3d2e3b274",
       "component": "lilu",
       "licence": "BSD-3-Clause AND APSL-2.0 (xnu qsort in kern_qsort.cpp)"
-    },
-    {
-      "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/Info.plist",
-      "size": 23194,
-      "sha256": "3b753e1c623952f77425102dfeec4e6c2ee52098f8c5188a9d992f40f6612676",
-      "component": "mtkwireless-bt",
-      "licence": "GPL-3.0-only (bundles google-libsbc, Apache-2.0; MediaTek firmware under LICENCE.mediatek)"
-    },
-    {
-      "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/MacOS/MtkWirelessBT",
-      "size": 1902744,
-      "sha256": "745088f189cc4a1ae29c3987ad7bb947f194f02a60c762f19745b2cbdba1c8c3",
-      "component": "mtkwireless-bt",
-      "licence": "GPL-3.0-only (bundles google-libsbc, Apache-2.0; MediaTek firmware under LICENCE.mediatek)"
-    },
-    {
-      "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/Resources/google-libsbc-LICENSE.txt",
-      "size": 11358,
-      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-      "component": "mtkwireless-bt",
-      "licence": "GPL-3.0-only (bundles google-libsbc, Apache-2.0; MediaTek firmware under LICENCE.mediatek)"
-    },
-    {
-      "path": "EFI/OC/Kexts/MtkWirelessBT.kext/Contents/Resources/google-libsbc-NOTICE.txt",
-      "size": 1096,
-      "sha256": "0d35853326ead63533d124c9cf3c4098dd718bc5f82aa76386fff2dd39b120d9",
-      "component": "mtkwireless-bt",
-      "licence": "GPL-3.0-only (bundles google-libsbc, Apache-2.0; MediaTek firmware under LICENCE.mediatek)"
-    },
-    {
-      "path": "EFI/OC/Kexts/MtkWirelessWifi.kext/Contents/Info.plist",
-      "size": 2865,
-      "sha256": "f811e70604d416ab7abf63c7eba250d61556d098ca7a7852e9b798632607191a",
-      "component": "mtkwireless-wifi",
-      "licence": "GPL-2.0-only (the MediaTek firmware images inside are under LICENCE.mediatek, see mediatek-firmware)"
-    },
-    {
-      "path": "EFI/OC/Kexts/MtkWirelessWifi.kext/Contents/MacOS/MtkWirelessWifi",
-      "size": 3139224,
-      "sha256": "e7ec7308231027fda4c368e6f83bf067ffc02fee8677da53fca21f29b08a397d",
-      "component": "mtkwireless-wifi",
-      "licence": "GPL-2.0-only (the MediaTek firmware images inside are under LICENCE.mediatek, see mediatek-firmware)"
     },
     {
       "path": "EFI/OC/Kexts/NVMeFix.kext/Contents/Info.plist",
@@ -475,143 +439,136 @@
     },
     {
       "path": "LICENSES.md",
-      "size": 15102,
-      "sha256": "53ba0dde0bd94b2e6a3b109356e4490d8590cd8356b4c63281c88557e6dadb56",
+      "size": 15617,
+      "sha256": "33ac91086fa5a861f62b8bcad3d41e979a0e286d14c5ea8ad431ba00d37a62f3",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/APSL-2.0.txt",
       "size": 20285,
       "sha256": "2d0c12edaaf8d31fec6796fef99291b12e833b6bef28100975120a53d209e06d",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-2-Clause-Patent-EDK2.txt",
       "size": 2732,
       "sha256": "50ce20c9cfdb0e19ee34fe0a51fc0afe961f743697b068359ab2f862b494df80",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-Lilu-SDK-in-RyzentoshCPU.txt",
       "size": 1483,
       "sha256": "74c3ca48189b796b0d262866e67de8efba77a71516667ce68dc3a8f13c2a3c57",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-Lilu.txt",
       "size": 1483,
       "sha256": "74c3ca48189b796b0d262866e67de8efba77a71516667ce68dc3a8f13c2a3c57",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-NVMeFix.txt",
       "size": 20694,
       "sha256": "128310a94b293ed30e4f20124ac0e3e45020f00570f18272bd874a419e172d54",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-OpenCorePkg.txt",
       "size": 1601,
       "sha256": "4ca709aac88e7b297e794f464d6557203b23a4e92e792b579bb968fef2bce4c4",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-RestrictEvents.txt",
       "size": 1479,
       "sha256": "e6a427bf43f8210c082a6527a7ca5d2b5a0d22309d9828ffcdf0614d352e758f",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-RyzentoshPlatform.txt",
       "size": 1526,
       "sha256": "045b32f45f84d62838f8d1d975553d051c041f448761b4926d7740e579fbb0e9",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-VirtualSMC-SDK-in-RyzentoshCPU.txt",
       "size": 1479,
       "sha256": "5bceff635b9952d36af4e784ee02158cdddb6001584439cbd8a3520eb46a28e8",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/BSD-3-Clause-VirtualSMC.txt",
       "size": 1479,
       "sha256": "5bceff635b9952d36af4e784ee02158cdddb6001584439cbd8a3520eb46a28e8",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/GPL-2.0-BrcmPatchRAM.txt",
       "size": 18027,
       "sha256": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/GPL-2.0-only.txt",
       "size": 18091,
       "sha256": "6e0626204cc5750f26076ed2d62726675c4bb08732b8a6c62199a7688e6a1a65",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
-    },
-    {
-      "path": "LICENSES/GPL-3.0-only.txt",
-      "size": 35149,
-      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
-      "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
-    },
-    {
-      "path": "LICENSES/LICENCE.mediatek",
-      "size": 561,
-      "sha256": "a90d3f66704d85889945fec5525ea77622549da83aced1aac99828383f8f1805",
-      "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/MIT-RyzentoshACPI.txt",
       "size": 1096,
       "sha256": "d7a2d6cebe857380eebd631d063a1810dddb81e49ce8471152d445a3a0fa81ba",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/MIT-RyzentoshCPU.txt",
       "size": 1096,
       "sha256": "d7a2d6cebe857380eebd631d063a1810dddb81e49ce8471152d445a3a0fa81ba",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/MIT-Vermilion-SSDT.txt",
       "size": 1079,
       "sha256": "d516be482cc1b02ad42ae2b3deb42a437b66060dd875cdf68f9dacdf8d9128d9",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "LICENSES/OpenHfsPlus-fsw-NOTICES.txt",
       "size": 6045,
       "sha256": "befad70bd642603c36e42da88d7f3dff5960a6819c931989b66c014808f46d8d",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "NOTES.md",
-      "size": 12172,
-      "sha256": "2b86a604a39c48937b8d662ad8f6ce548b829c456a4ca216e10b3d9edda4e2cb",
+      "size": 15501,
+      "sha256": "7aaddf2ac5ce5ab95f8d67453eda57e84d7add6ae1f94e670c4688e8ef58f25b",
       "component": "release-docs",
-      "licence": "BSD-3-Clause for NOTES.md and LICENSES.md; each file under LICENSES/ keeps its own licence"
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
+    },
+    {
+      "path": "fetch-wireless.py",
+      "size": 4533,
+      "sha256": "fbabf7014f60af0ce9b3be73a871978a8f7f27cf9b4b84bab4fe6720e9370459",
+      "component": "release-docs",
+      "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
     {
       "path": "kernel-patches.json",

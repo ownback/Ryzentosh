@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 ZIP_TIME = (2026, 12, 7, 0, 0, 0)  # fixed: the zip must not depend on the build time
-EXEC = {"prepare-config.py"}
+EXEC = {"prepare-config.py", "fetch-wireless.py"}
 PRIVACY = [  # patterns that must not appear in any text file of the zip
     (re.compile(r"/home/[a-z][\w.-]*"), "home path"),
     (re.compile(r"/Users/(?!runner\b)[A-Za-z][\w.-]*"), "user path"),
@@ -81,12 +81,15 @@ def cmd_stage(a):
         dst = out / "EFI" / rel
         if rel == "OC/config.plist":
             continue  # the rc overlay config is bench-only; the release config replaces it
+        if rel.startswith("OC/Kexts/MtkWireless"):
+            continue  # not redistributed: the user fetches these with fetch-wireless.py (LICENSES.md section 3)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(rc / "EFI" / rel, dst)
     shutil.copyfile(efi / "EFI/OC/config.plist", out / "EFI/OC/config.plist")
     shutil.copyfile(efi / "kernel-patches.json", out / "kernel-patches.json")
     shutil.copyfile(efi / "release/prepare-config.py", out / "prepare-config.py")
     shutil.copyfile(efi / "LICENSE", out / "LICENSE")
+    shutil.copyfile(Path(__file__).with_name("fetch-wireless.py"), out / "fetch-wireless.py")
     with zipfile.ZipFile(a.oc_zip) as z:
         if sha256(a.oc_zip) != "2011e8b7216ecb2645d97ea710df965947edd406846e92050b9bc4190be6d27b":
             die("OpenCore zip sha256 mismatch")
@@ -132,11 +135,29 @@ def check_config(path):
     return errs
 
 
+def fetched_files(rc_tree):
+    """The files fetch-wireless.py installs: pinned in the script, cross-checked against the soaked RC tree."""
+    import runpy
+    mod = runpy.run_path(str(Path(__file__).with_name("fetch-wireless.py")))
+    out, errs = [], []
+    for rel, (want, _) in sorted(mod["PINS"].items()):
+        if rc_tree:
+            got = sha256(Path(rc_tree) / "EFI/OC/Kexts" / rel)
+            if got != want:
+                errs.append("fetch-wireless.py pin for %s is not the RC tree's file" % rel)
+        out.append({"path": "EFI/OC/Kexts/" + rel, "sha256": want, "component": "mtkwireless-fetched"})
+    return mod["URL"], mod["ZIP_SHA256"], out, errs
+
+
 def cmd_manifest(a):
     comps = load_components(a.components)
     root = Path(a.stage)
     rels = [r for r in files_of(root) if r != "MANIFEST.json"]
     errs = check_config(root / "EFI/OC/config.plist") + privacy_scan(root, rels)
+    furl, fzip, ffiles, ferrs = fetched_files(a.rc_tree)
+    errs += ferrs
+    if any("MtkWireless" in r for r in rels):
+        errs.append("a MtkWireless file is inside the zip tree; it must be fetched, not shipped")
     entries = []
     for rel in rels:
         c = component_of(comps, rel)
@@ -161,6 +182,8 @@ def cmd_manifest(a):
         "note": "MANIFEST.json lists every other file of the zip. Its own sha256 is in SHA256SUMS.",
         "components": [{k: c[k] for k in c if k in ("id", "name", "version", "licence", "source", "embedded_in", "source_offer", "note")}
                        for c in comps["components"]],
+        "fetched_at_install": {"tool": "fetch-wireless.py", "archive": furl, "archive_sha256": fzip, "files": ffiles,
+                               "note": "Not in the zip. The user's copy must match these hashes; the script checks them."},
         "files": entries,
     }
     Path(a.out).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
@@ -225,6 +248,7 @@ def main():
     m.add_argument("--stage", required=True)
     m.add_argument("--components", required=True)
     m.add_argument("--out", required=True)
+    m.add_argument("--rc-tree", help="Ryzentosh-EFI temp/rc-a: cross-checks the pins in fetch-wireless.py")
     m.set_defaults(f=cmd_manifest)
     v = sp.add_parser("verify")
     v.add_argument("--stage", required=True)
