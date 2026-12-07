@@ -3,6 +3,12 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**23:3xZ WIRELESS #18 milestone 2.**
+- offchan=0 is already gone from the dev/release EFI (EFI#37). Only the USB daily (b2b2252) still has it, so it's recorded as pending in efi-state.yaml for the next USB promotion.
+- New requirement R-AWDL-HOME: 1.1.3 rejects every AWDL sequence that contains a DFS channel.
+- WIRELESS#17 folded into fix/24-awdl-data-mode (ADR-0002 accepted, option 3), pushed 8e979ea.
+- The v2.4.x verdict is running.
+
 **23:2xZ #17 CPU findings forwarded to the CPU Lead:**
 - **`_CST` lives on `\_SB.PLTF.C000-C017`** (ACPI0007, the "AMD CPU" SSDT), not on our SSDT-CPUR `PRxx` (only `_STA`). B1 has to read it there, or ACPI adds forwarders.
 - C-state ports: C1 FFH MWAIT, C2 SystemIO 0x414 (18 µs), C3 0x415 (350 µs).

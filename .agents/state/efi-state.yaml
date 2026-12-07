@@ -9,6 +9,7 @@ known_good:
   promoted: 2026-11-28 00:19 from internal = Ryzentosh-EFI b2b2252 (PR #13, MtkWireless 1.1.3); soak waived by the owner; previous tree in USB EFI/OC.prev + backups-local/usb-known-good/20261128-001910
   boot_tested: true  # 2026-11-27 20:14, first USB-first boot (logs-local/boot-20261127-201549): booted_from usb, no panics/crashes, same 15 kexts, 1440p@240
   role_note: "DAILY BOOT (owner 2026-12-05): the owner boots the daily Macintosh HD from this USB with F8. Internal EFI/OC is BIOS boot #1 and is the work/candidate EFI. USB tree = Ryzentosh-EFI b2b2252; differs from C′ (PR #18 d802e4f) only by the amtk_awdl_offchan=0 boot-arg (Mac thread check 2026-12-05)."
+  pending_on_next_promotion: "Drop boot-arg amtk_awdl_offchan=0 (WIRELESS#1: a workaround; the RC without it ran 45 min of AirDrop with no deauth or beacon loss, WIRELESS Lead 2026-12-07). Note that the daily still runs Vermilion for the dGPU; the GPU-neutral 0.1 config would lose that, so a promotion has to be planned with the GPU phase."
 candidate:   # since 2026-12-06: the PERMANENT DEV EFI (BIOS boot #1, autostarts the dev install "Ryzentosh"; owner-approved layout)
   dev_efi:
     source: Ryzentosh-EFI PR #25 head d079c0c (sha_tree f1ca76dc682d98f1768b372d131044a45c9c74491102c5c5bb3c98c178d3bc53)
