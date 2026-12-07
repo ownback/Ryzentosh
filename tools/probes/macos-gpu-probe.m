@@ -1,18 +1,25 @@
 // RB-0010 macOS GPU API probe: Metal (families, features, MSL versions, mesh/RT pipeline builds, MetalFX,
-// Metal 4 presence), VideoToolbox (hardware decode/encode per codec), OpenGL (CGL) and OpenCL.
+// Metal 4 presence), VideoToolbox (hardware decode/encode per codec), OpenGL (CGL), OpenCL and display
+// (refresh range, EDR headroom).
 //
-// Read-only: creates in-process GPU objects and frees them; writes nothing to disk; no identity output
-// (no registryID, no UUIDs, no serials). Built and run by tools/probes/macos-gpu-probe.sh.
+// Read-only: creates in-process GPU objects and frees them; no identity output (no registryID, no UUIDs,
+// no serials, no display serials). The probe writes no files itself, but Metal may fill its per-user
+// shader cache and an abort leaves a crash report. Built and run by tools/probes/macos-gpu-probe.sh,
+// which runs each area in its own process under a watchdog.
+// Status: built -Wall clean on the bench (25G241), but the bench had 0 Metal devices, so the Metal
+// paths (mesh/RT MSL, dispatch, Metal 4 factories) have not executed yet.
 //
 //   clang -fobjc-arc -O1 -Wno-deprecated-declarations macos-gpu-probe.m -o macos-gpu-probe \
 //     -framework Foundation -framework Metal -framework VideoToolbox -framework CoreMedia \
-//     -framework CoreVideo -framework OpenGL -framework OpenCL
-//   ./macos-gpu-probe            # everything except the Metal 4 calls
-//   ./macos-gpu-probe --metal4   # Metal 4 object creation only (run last: may abort on non-Metal-4 GPUs)
+//     -framework CoreVideo -framework OpenGL -framework OpenCL -framework AppKit
+//   ./macos-gpu-probe --metal | --vt | --gl | --cl | --display   # one area
+//   ./macos-gpu-probe --metal4   # Metal 4 object creation only (may abort on non-Metal-4 GPUs)
+//   ./macos-gpu-probe            # metal, vt, gl, cl, display in one process (prefer the script)
 //
 // SPDX-License-Identifier: MIT (Ryzentosh control plane)
 
 #import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import <CoreMedia/CoreMedia.h>
@@ -101,7 +108,8 @@ static void probeMetalDevice(id<MTLDevice> d, NSUInteger idx) {
         "supportsRenderDynamicLibraries", "supports32BitFloatFiltering", "supports32BitMSAA",
         "supportsBCTextureCompression", "supportsPullModelInterpolation", "supportsShaderBarycentricCoordinates",
         "supportsQueryTextureLOD", "areRasterOrderGroupsSupported", "areProgrammableSamplePositionsSupported",
-        "isDepth24Stencil8PixelFormatSupported", "supportsPlacementSparse"};
+        "isDepth24Stencil8PixelFormatSupported", "supportsPlacementSparse",
+        "supportsMeshShaders" /* private; the AMD driver's flag that §9.2 relies on */};
     for (size_t i = 0; i < sizeof bools / sizeof *bools; i++) out(@"  %s: %@", bools[i], boolProp(d, bools[i]));
     out(@"  sparseTileSizeInBytes: %@", uintProp(d, "sparseTileSizeInBytes"));
     NSMutableArray *fams = [NSMutableArray array];
@@ -211,6 +219,12 @@ static void probeMetal4(void) {
 }
 
 static void probeVideoToolbox(void) {
+    // VP9 and AV1 are supplemental decoders: they report "no" until registered.
+    if (@available(macOS 11.0, *)) {
+        VTRegisterSupplementalVideoDecoderIfAvailable('vp09');
+        VTRegisterSupplementalVideoDecoderIfAvailable('av01');
+        out(@"vt.supplementalDecoders: registered vp09 av01 (if available)");
+    }
     const uint32_t dec[] = {'avc1', 'hvc1', 'vp09', 'av01', 'apcn', 'ap4h', 'aprn', 'mp4v', 'mp2v', 'jpeg'};
     for (size_t i = 0; i < sizeof dec / sizeof *dec; i++) {
         char b[5]; fourcc(dec[i], b);
@@ -227,22 +241,29 @@ static void probeVideoToolbox(void) {
         }
         CFRelease(list);
     }
-    // Hardware-required encode sessions: 1280x720, 3 frames.
-    const uint32_t enc[] = {'avc1', 'hvc1', 'av01', 'apcn'};
+    // Hardware-required encode sessions: 1280x720, 3 frames; hvc1 also as HEVC Main10 from a 10-bit buffer.
+    const uint32_t enc[] = {'avc1', 'hvc1', 'av01', 'apcn', 'hvc1'};
     for (size_t i = 0; i < sizeof enc / sizeof *enc; i++) {
-        char b[5]; fourcc(enc[i], b);
+        const BOOL ten = (i == 4);
+        char b[16]; fourcc(enc[i], b);
+        if (ten) strcpy(b, "hvc1-main10");
         NSDictionary *spec = @{(__bridge NSString *)kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: @YES};
         VTCompressionSessionRef s = NULL;
         OSStatus st = VTCompressionSessionCreate(NULL, 1280, 720, enc[i], (__bridge CFDictionaryRef)spec, NULL, NULL,
                                                  NULL, NULL, &s);
         if (st != noErr || !s) { out(@"vt.hwEncodeSession.%s: create status %d", b, (int)st); continue; }
+        if (ten) {
+            OSStatus ps = VTSessionSetProperty(s, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main10_AutoLevel);
+            out(@"vt.hwEncodeSession.%s: set Main10 profile status %d", b, (int)ps);
+        }
         CVPixelBufferRef pb = NULL;
-        CVPixelBufferCreate(NULL, 1280, 720, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+        CVPixelBufferCreate(NULL, 1280, 720, ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+                                                 : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                             (__bridge CFDictionaryRef)@{(__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{}}, &pb);
         __block int frames = 0; OSStatus last = noErr;
         for (int f = 0; f < 3 && pb; f++) {
             last = VTCompressionSessionEncodeFrameWithOutputHandler(s, pb, CMTimeMake(f, 30), kCMTimeInvalid, NULL, NULL,
-                ^(OSStatus status, VTEncodeInfoFlags flags, CMSampleBufferRef sb) { if (status == noErr && sb) frames++; });
+                ^(OSStatus status, VTEncodeInfoFlags flags, CMSampleBufferRef sb) { (void)flags; if (status == noErr && sb) frames++; });
             if (last != noErr) break;
         }
         VTCompressionSessionCompleteFrames(s, kCMTimeInvalid);
@@ -307,18 +328,60 @@ static void probeOpenCL(void) {
     }
 }
 
+// Displays: mode, refresh, VRR interval range and EDR headroom. Needs the GUI session (over ssh the
+// screen list can be empty); no display serial or vendor/model ids are printed.
+static void probeDisplay(void) {
+    CGDirectDisplayID ids[16]; uint32_t n = 0;
+    if (CGGetActiveDisplayList(16, ids, &n) != kCGErrorSuccess) n = 0;
+    out(@"display.activeCount: %u", n);
+    for (uint32_t i = 0; i < n; i++) {
+        CGDisplayModeRef m = CGDisplayCopyDisplayMode(ids[i]);
+        out(@"display[%u]: builtin %d main %d mode %zux%zu (pixels %zux%zu) refresh %.2f Hz", i,
+            CGDisplayIsBuiltin(ids[i]), CGDisplayIsMain(ids[i]), m ? CGDisplayModeGetWidth(m) : 0,
+            m ? CGDisplayModeGetHeight(m) : 0, m ? CGDisplayModeGetPixelWidth(m) : 0,
+            m ? CGDisplayModeGetPixelHeight(m) : 0, m ? CGDisplayModeGetRefreshRate(m) : 0.0);
+        if (m) CGDisplayModeRelease(m);
+    }
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    out(@"nsscreen.count: %lu", (unsigned long)screens.count);
+    for (NSUInteger i = 0; i < screens.count; i++) {
+        NSScreen *s = screens[i];
+        out(@"nsscreen[%lu]: maxPotentialEDR %@ maxEDR %@ maxReferenceEDR %@ refreshInterval min %@ max %@ granularity %@ maxFPS %@",
+            (unsigned long)i,
+            [s respondsToSelector:@selector(maximumPotentialExtendedDynamicRangeColorComponentValue)] ? @(s.maximumPotentialExtendedDynamicRangeColorComponentValue) : @"n/a",
+            [s respondsToSelector:@selector(maximumExtendedDynamicRangeColorComponentValue)] ? @(s.maximumExtendedDynamicRangeColorComponentValue) : @"n/a",
+            [s respondsToSelector:@selector(maximumReferenceExtendedDynamicRangeColorComponentValue)] ? @(s.maximumReferenceExtendedDynamicRangeColorComponentValue) : @"n/a",
+            [s respondsToSelector:@selector(minimumRefreshInterval)] ? @(s.minimumRefreshInterval) : @"n/a",
+            [s respondsToSelector:@selector(maximumRefreshInterval)] ? @(s.maximumRefreshInterval) : @"n/a",
+            [s respondsToSelector:@selector(displayUpdateGranularity)] ? @(s.displayUpdateGranularity) : @"n/a",
+            [s respondsToSelector:@selector(maximumFramesPerSecond)] ? @(s.maximumFramesPerSecond) : @"n/a");
+    }
+}
+
+static void probeMetal(void) {
+    NSArray<id<MTLDevice>> *devs = MTLCopyAllDevices();
+    out(@"metal.deviceCount: %lu", (unsigned long)devs.count);
+    id<MTLDevice> def = MTLCreateSystemDefaultDevice();
+    out(@"metal.systemDefault: %@", def ? def.name : @"nil");
+    for (NSUInteger i = 0; i < devs.count; i++) probeMetalDevice(devs[i], i);
+}
+
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        if (argc > 1 && strcmp(argv[1], "--metal4") == 0) { probeMetal4(); return 0; }
-        out(@"probe: RB-0010 macos-gpu-probe v1");
-        NSArray<id<MTLDevice>> *devs = MTLCopyAllDevices();
-        out(@"metal.deviceCount: %lu", (unsigned long)devs.count);
-        id<MTLDevice> def = MTLCreateSystemDefaultDevice();
-        out(@"metal.systemDefault: %@", def ? def.name : @"nil");
-        for (NSUInteger i = 0; i < devs.count; i++) probeMetalDevice(devs[i], i);
+        const char *a = argc > 1 ? argv[1] : "";
+        if (!strcmp(a, "--metal4")) { probeMetal4(); return 0; }
+        if (!strcmp(a, "--metal")) { probeMetal(); return 0; }
+        if (!strcmp(a, "--vt")) { probeVideoToolbox(); return 0; }
+        if (!strcmp(a, "--gl")) { probeOpenGL(); return 0; }
+        if (!strcmp(a, "--cl")) { probeOpenCL(); return 0; }
+        if (!strcmp(a, "--display")) { probeDisplay(); return 0; }
+        if (*a) { fprintf(stderr, "unknown option %s\n", a); return 2; }
+        out(@"probe: RB-0010 macos-gpu-probe v2");
+        probeMetal();
         probeVideoToolbox();
         probeOpenGL();
         probeOpenCL();
+        probeDisplay();
     }
     return 0;
 }
