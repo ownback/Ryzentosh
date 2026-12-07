@@ -40,7 +40,7 @@ sample() {
     echo "mem-pressure: $(memory_pressure 2>/dev/null | grep -oE 'free percentage: [0-9]+%')"
     echo "swap: $(sysctl -n vm.swapusage)"
     echo "disk-free: $(df -h / | awk 'NR==2{print $4}')"
-    echo "klog-errors-30m: $(/usr/bin/log show --last 30m --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS[c] "IONVMe" OR eventMessage CONTAINS[c] "IOPCI" OR eventMessage CONTAINS[c] "MtkWireless" OR eventMessage CONTAINS[c] "hang" OR eventMessage CONTAINS[c] "timeout")' 2>/dev/null | grep -viE 'change|log show' | grep -ciE 'error|fail|timeout|reset|hang')"
+    echo "klog-errors-30m: $(/usr/bin/log show --last 30m --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS[c] "IONVMe" OR eventMessage CONTAINS[c] "IOPCI" OR eventMessage CONTAINS[c] "MtkWireless" OR eventMessage CONTAINS[c] "hang" OR eventMessage CONTAINS[c] "timeout")' 2>/dev/null | grep -viE 'chang(e|ing)|log show|awdl' | grep -ciE 'error|fail|timeout|reset|hang')"
   } >> "$OUT/samples.log" 2>&1
 }
 
