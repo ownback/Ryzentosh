@@ -36,7 +36,7 @@ current_boot:
   boot_args: "-v keepsyms=1 debug=0x100 pci=0x8000000 amtk_awdl_offchan=0 ipc_control_port_options=0 phxdebug=1"
   kexts: [AMFIPass, AppleMCEReporterDisabler, BlueToolFixup, Lilu, MtkWirelessBT, MtkWirelessWifi, NVMeFix, RestrictEvents, RyzentoshSSE, SMCProcessorAMD, USBToolBox, UTBMap, VermilionAudio, VermilionBoot, VermilionTrust, VirtualSMC]
   ssdts: [SSDT-CPUR-B650EI, SSDT-EC-USBX-B650EI]
-  drivers: [HfsPlus, OpenRuntime]
+  drivers: [OpenHfsPlus, OpenRuntime]
   leftover_boot_args: [debug=0x100]   # kept in E1 (panic halts on screen = evidence); dropped after EFI#6 proves panic-log persistence. phxdebug=1 stays until G-Switchover/E4; amtk_awdl_offchan=0 until WIRELESS#1. Keep -v keepsyms=1 while developing
   live_workarounds:
     - /Library/LaunchDaemons/local.phxboot.plist runs ~/gpu/phxboot-navi31.sh at boot (GPU power-up by script). Remove together with its replacement.
