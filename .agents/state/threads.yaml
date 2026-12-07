@@ -45,6 +45,21 @@ threads:
     started: 2026-12-07
     note: "Owner request. Scout (sonnet) → clones in repositories/ per licensing.md → investigators per track → registry + PRIOR-ART-2026-12.md. Seed: summythq/anathema (possible future Ryzentosh-ARM route)."
 
+  - id: mcp:launch:e218d7d6307cd899cde241b42549b4e5a8ba743d9beef67e306c4ac3dc980850
+    title: "Research #17: assumption audit + tooling scout"
+    role: project-lead
+    profile: research
+    repo: ownback/Ryzentosh
+    project: mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9
+    issue: https://github.com/ownback/Ryzentosh/issues/17
+    branch: research/17-assumptions-tooling
+    pr: null
+    model: claude-opus-5-5
+    effort: high
+    status: running
+    started: 2026-12-07
+    note: "Owner: 'go crazy'. It verifies every open assumption across repos (Reddit via the logged-in browser, GitHub, Apple/AMD docs) and scouts MCPs/skills/plugins. Installs nothing; I install from its vetted shortlist."
+
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
     role: project-lead
