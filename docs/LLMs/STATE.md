@@ -7,7 +7,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - Owner: "focus on everything else that's not the GPU: ACPI, PLATFORM, CPU, EFI ... and a release out". The GPU is parked after rung 1C-b (already packaged).
 - Bench order: 1C-b → E-1 (SSE out) → USB (RyzentoshPlatform in, USBToolBox/UTBMap out) → NVMe built-in + boot-args cleanup → RyzentoshCPU v0.1 (sensors + MCE personality) → RC + 24 h soak → release-manager → owner OK → pre-release.
 - Owner-booted sessions are ready (8000eb6): the daily (`.agents/runbooks/session-daily-macos.md`) and Omarchy with the iGPU on (bridge 0007). Both add non-GPU baselines for the release. The owner pastes the messages; collect the outboxes at the next bench boot with `tools/bridge-sync`.
-- Leads briefed: EFI, PLATFORM, ACPI; a CPU Lead was started (Opus).
+- Leads briefed 00:5xZ: EFI (bb5969…: E-1, USB, NVMe+boot-args candidates, release config skeleton), PLATFORM (kext v0.1.0-rc1 tag + P-checks, NVMe property), ACPI (v0.1.x assets + sha match, #5 via 0007). New CPU Lead = delegated child thread `thread:delegated-task:…1af60493…` (Opus high): RyzentoshCPU v0.1 design → PR → Fable → v0.1.0-rc1.
 
 **00:3xZ RB-0010 MERGED (ownback/Ryzentosh#11, 0c6b436): `docs/Hardware/GPU_API_MATRIX.md` + `tools/probes/`.**
 - Fable: REQUEST CHANGES (5 probe blockers) → fixed → APPROVE WITH NITS. 52/62 sampled cells matched on the first pass.
