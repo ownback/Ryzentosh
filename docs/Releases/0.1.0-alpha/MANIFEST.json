@@ -165,7 +165,7 @@
         "archive": "https://github.com/Dino-VN/MtkWireless/releases/download/v1.1.3/MtkWireless-1.1.3-RELEASE.zip",
         "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b"
       },
-      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries (BundlePath MtkWirelessWifi.kext / MtkWirelessBT.kext under EFI/OC/Kexts, which fetch-wireless.py checks). If the files are missing, OpenCore 1.0.8 skips the injected kexts silently with the shipped config (Misc/Debug/Target 0); with logging on, HaltLevel 0x80000000 stops the boot ('Halting on critical error'). Run fetch-wireless.py before the first boot. Tested on the bench on release bytes (2026-12-07): macOS boots with both kexts missing, silently skipped, no halt; fetch-wireless.py --download on macOS rebuilt the tested tree byte for byte, and that tree booted with Wi-Fi and Bluetooth up."
+      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries (BundlePath MtkWirelessWifi.kext / MtkWirelessBT.kext under EFI/OC/Kexts, which fetch-wireless.py checks). If the files are missing, OpenCore 1.0.8 skips the injected kexts silently with the shipped config (Misc/Debug/Target 0); with logging on, HaltLevel 0x80000000 stops the boot ('Halting on critical error'). Run fetch-wireless.py before the first boot. Tested on the bench on the release config with picker Timeout 0 (2026-12-07): macOS boots with both kexts missing, silently skipped, no halt; fetch-wireless.py --download on macOS rebuilt the tested tree byte for byte, and that tree booted with Wi-Fi and Bluetooth up."
     },
     {
       "id": "ryzentosh-platform",
@@ -444,8 +444,8 @@
     },
     {
       "path": "LICENSES.md",
-      "size": 19918,
-      "sha256": "8474a9209431d3481278b206ed3c488dd1f898427b51ad95587a9389ed8669c0",
+      "size": 20220,
+      "sha256": "0ccf41cc5b906660bbbb3396472dcf6c1859c67b59fd18ec49701b08a93c873f",
       "component": "release-docs",
       "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
@@ -563,8 +563,8 @@
     },
     {
       "path": "LICENSES/OpenCore-third-party-NOTICES.txt",
-      "size": 6181,
-      "sha256": "15904d1993de6efae91e328afea12d3d27bce9c6b7f7514afa52a3bfadcc253e",
+      "size": 6413,
+      "sha256": "b9318daa140878492df21777ddec5a59129f8944edaeddfb13501bffb5c60362",
       "component": "release-docs",
       "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },
@@ -591,8 +591,8 @@
     },
     {
       "path": "NOTES.md",
-      "size": 22855,
-      "sha256": "2a77669aa000fb72ebc96f0d2ba6322062c26621680f2073a329a1e6233605a4",
+      "size": 23288,
+      "sha256": "49d1c4341804b893ed58c6d4e2baeedf84ab9a4e4c97f64a14ab307de5299d8d",
       "component": "release-docs",
       "licence": "BSD-3-Clause for NOTES.md, LICENSES.md and fetch-wireless.py; each file under LICENSES/ keeps its own licence"
     },

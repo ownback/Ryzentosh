@@ -49,6 +49,9 @@ not the 1.0 the header names; see the header of that file).
  *  
  * ***** END LICENSE BLOCK ***** */
 
+Helix DNA Client technology included. Copyright © RealNetworks, Inc., 1995-2002. All rights reserved.
+(RPSL 1.0 section 3(e). Source of the Helix code: https://github.com/acidanthera/OpenCorePkg/tree/1.0.8/Library/OcMp3Lib/helix)
+
 -------------------------------------------------------------------------------
 2. zlib 1.2.13 (OpenCore's compression library): zlib licence
 Source: Library/OcCompressionLib/zlib/zlib.h

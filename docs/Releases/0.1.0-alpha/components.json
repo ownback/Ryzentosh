@@ -217,7 +217,7 @@
         "archive_sha256": "1e6a2403a58ea630521b77f9d054e67d9a078f6188d9d1eee532a78d0ddaf65b"
       },
       "paths": [],
-      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries (BundlePath MtkWirelessWifi.kext / MtkWirelessBT.kext under EFI/OC/Kexts, which fetch-wireless.py checks). If the files are missing, OpenCore 1.0.8 skips the injected kexts silently with the shipped config (Misc/Debug/Target 0); with logging on, HaltLevel 0x80000000 stops the boot ('Halting on critical error'). Run fetch-wireless.py before the first boot. Tested on the bench on release bytes (2026-12-07): macOS boots with both kexts missing, silently skipped, no halt; fetch-wireless.py --download on macOS rebuilt the tested tree byte for byte, and that tree booted with Wi-Fi and Bluetooth up."
+      "note": "The kext files are byte-identical to the ones in the soaked RC tree (checked 2026-12-07). config.plist keeps their Kernel/Add entries (BundlePath MtkWirelessWifi.kext / MtkWirelessBT.kext under EFI/OC/Kexts, which fetch-wireless.py checks). If the files are missing, OpenCore 1.0.8 skips the injected kexts silently with the shipped config (Misc/Debug/Target 0); with logging on, HaltLevel 0x80000000 stops the boot ('Halting on critical error'). Run fetch-wireless.py before the first boot. Tested on the bench on the release config with picker Timeout 0 (2026-12-07): macOS boots with both kexts missing, silently skipped, no halt; fetch-wireless.py --download on macOS rebuilt the tested tree byte for byte, and that tree booted with Wi-Fi and Bluetooth up."
     },
     {
       "id": "ryzentosh-platform",

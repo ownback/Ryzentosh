@@ -2,7 +2,7 @@
 
 An OpenCore EFI folder that boots macOS Tahoe on one specific PC: ASUS ROG STRIX B650E-I with a Ryzen 9 7900X3D. It is an early alpha. It boots, and it is stable on the one machine it was tested on. It has no GPU driver, so there is no graphics acceleration and the Mac never goes to sleep.
 
-> **Alpha pre-release.** One machine, one BIOS, one macOS build. The RC soak ran **12 h 27 min** (planned 24 h; the owner ended it early) and then the release bytes were booted on the bench. What was and was not tested is in "What was tested" below. Read "Known limitations" before you install.
+> **Alpha pre-release.** One machine, one BIOS, one macOS build. The RC soak ran **12 h 27 min** (planned 24 h; the owner ended it early) and then the release config was booted on the bench. What was and was not tested is in "What was tested" below. Read "Known limitations" before you install.
 
 | | |
 |---|---|
@@ -98,7 +98,7 @@ Read all of it first. These are not safe steps to run blind. **The order matters
    ```
    This downloads MtkWireless 1.1.3 from its upstream release page, checks the zip's SHA-256 (`1e6a2403…`) and every file's SHA-256, and writes `MtkWirelessWifi.kext` and `MtkWirelessBT.kext` into `EFI/OC/Kexts`. That is exactly the `BundlePath`/`ExecutablePath` that the shipped `config.plist` lists in `Kernel/Add`; the script reads the config next to the folder and refuses if they differ. It never overwrites.
 
-   **Do not skip it.** With the shipped config, OpenCore 1.0.8 skips a missing injected kext *silently* (`Misc/Debug/Target` is 0, so nothing is logged), and the Mac boots with no Wi-Fi or Bluetooth. **If you turn OpenCore logging on while the two kexts are missing, OpenCore stops with "Halting on critical error".** Run step 5 first, or disable the two `Kernel/Add` entries. (Tested on the reference machine with the release bytes: macOS boots with both kexts missing and OpenCore skips them silently. The logging-on halt is read from the 1.0.8 source, not booted.)
+   **Do not skip it.** With the shipped config, OpenCore 1.0.8 skips a missing injected kext *silently* (`Misc/Debug/Target` is 0, so nothing is logged), and the Mac boots with no Wi-Fi or Bluetooth. **If you turn OpenCore logging on while the two kexts are missing, OpenCore stops with "Halting on critical error".** Run step 5 first, or disable the two `Kernel/Add` entries. (Tested on the reference machine with the release config (picker `Timeout` 0 instead of 5): macOS boots with both kexts missing and OpenCore skips them silently. The logging-on halt is read from the 1.0.8 source, not booted.)
 6. **Copy to an EFI partition.** Copy the unzipped `EFI` folder to the EFI System Partition (ESP) of a USB stick, or only `EFI/OC` to an internal ESP.
 
    > **Shared ESP warning.** If the ESP is shared with another system (Linux, Windows), **never** drag or "Replace" the `EFI` folder in Finder: that deletes the other system's files. Put only `EFI/OC` there, and do not touch `EFI/BOOT/BOOTx64.efi` if another loader owns it (on the reference machine Limine does). Rename an existing `EFI/OC` to `EFI/OC.prev` first (it is your rollback), then:
@@ -134,7 +134,7 @@ All on the reference machine (BIOS 4005, macOS 26.7.1 25G241), 2026-12-07.
 
 **Passed**
 - **Soak: 12 h 27 min** on the release candidate (06:00:54Z to 18:28:26Z; planned 24 h, the owner ended it early). 29 samples, one boot throughout, no panic and no crash report from our kexts, SIP enabled, Secure Boot policy on, Wi-Fi, Bluetooth, the USB map and the CPU sensors checked and passing at every sample.
-- **Release bytes (the shipped `config.plist`):** shutdown and cold boot work; **Recovery boots under Apple Secure Boot**; macOS boots **without** the two MtkWireless kexts (they are skipped silently, nothing halts); **`fetch-wireless.py --download` on macOS** reproduces the tested EFI tree byte for byte; a boot with the fetched kexts has Wi-Fi and Bluetooth up, SIP enabled and the Secure Boot policy on.
+- **Release config with one bench change (picker `Timeout` 0 instead of the shipped 5; every other byte of `EFI/OC` is the zip's):** shutdown, cold boot and **restart** work (Apple menu, Restart, twice); **the OpenCore picker works** (press Space to show Recovery); **Recovery boots under Apple Secure Boot**; **Recovery boots under Apple Secure Boot**; macOS boots **without** the two MtkWireless kexts (they are skipped silently, nothing halts); **`fetch-wireless.py --download` on macOS** reproduces the tested EFI tree byte for byte; a boot with the fetched kexts has Wi-Fi and Bluetooth up, SIP enabled and the Secure Boot policy on. The shipped 5 s picker timeout is covered by the soak's boot: that reboot (06:00Z) was started remotely with nobody at the machine, and it came up in macOS by itself.
 - **Owner checks:** Safari, Wallet and Music respond quickly (the first PassKit call waits about 21 s, see limitations); USB audio works; display sleep works; AirPlay to the Mac works (audio and mirroring).
 
 **Not tested** (the first three are install steps, so you are the first to try them)

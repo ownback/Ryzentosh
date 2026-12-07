@@ -6,7 +6,7 @@ An OpenCore 1.0.8 EFI folder for the **ASUS ROG STRIX B650E-I Gaming WiFi** with
 
 ## What was tested (reference machine, 2026-12-07)
 - RC soak **12 h 27 min** (planned 24 h; the owner ended it early): 29 samples, one boot, no panic, no crash report from our kexts, all checks clean.
-- Release bytes: shutdown and cold boot, **Recovery under Secure Boot**, boot **without** the MtkWireless kexts (skipped silently), `fetch-wireless.py --download` on macOS reproducing the tested tree byte for byte, boot with the fetched kexts (Wi-Fi and Bluetooth up).
+- Release config with one bench change (picker `Timeout` 0 instead of the shipped 5; every other byte of `EFI/OC` is the zip's): shutdown, cold boot and restart, the OpenCore picker (Space shows Recovery), **Recovery under Secure Boot**, boot **without** the MtkWireless kexts (skipped silently), `fetch-wireless.py --download` on macOS reproducing the tested tree byte for byte, boot with the fetched kexts (Wi-Fi and Bluetooth up).
 - Owner checks: Safari/Wallet/Music, USB audio, display sleep, AirPlay to the Mac (audio and mirroring).
 
 ## Not tested
@@ -23,8 +23,8 @@ Check the zip: `grep ' Ryzentosh-0.1.0-alpha.zip$' SHA256SUMS | shasum -a 256 -c
 
 | Asset | SHA-256 |
 |---|---|
-| `Ryzentosh-0.1.0-alpha.zip` | `9688e7e45115f83fca37d35985f290aace6e6c675b84219e2dddb74f3d35b44b` |
-| `MANIFEST.json` | `ed9bff1596ec53648595055a5f1e136427078df326954a74a034237777269daf` |
+| `Ryzentosh-0.1.0-alpha.zip` | `f1bc9c104ec10a62822a11cd646e3829e068c690540b9e2da1e6b5061c853350` |
+| `MANIFEST.json` | `e58618a7f361fde4fe74f68161a89eea9f4bee8d5ec7f5c24e29848f9068b85c` |
 | `NVMeFix-1.1.3-source.tar.gz` | `85ea27703dbdd2b73ea2ab329bdd28c4e17ea365aa519d11dc5f30487292551d` |
 | `BrcmPatchRAM-2.7.2-source.tar.gz` | `41bd78f9581a9a98fa9aa45fdf99a1c8b6744659e5be2e734a5ae41eb240aba7` |
 | `SHA256SUMS` | the file listing the four above |
