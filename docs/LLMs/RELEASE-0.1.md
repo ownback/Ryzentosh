@@ -36,6 +36,8 @@ Revised 2026-12-07 01:2xZ: GPU 1C-b deferred (GPU parked); Fable split the NVMe/
 8. **RC**: release config (`release/` in EFI#30) plus the dev overlay, compared mechanically. Boot, then a 24 h soak with a hands-on owner checklist (sleep/wake, USB, audio, Ethernet, Wi-Fi/BT, iCloud, sensors, Wallet/Safari/Music for E-1, no panics).
 9. release-manager: manifest, checksums, notes, licences, matrix rows. **Owner OK**, then the pre-release. Component tags (PLATFORM, CPU, ACPI) are git tags only until then: no public downloads.
 
+**Bench rule (Fable on #12, M1):** test a boot without the MtkWireless kexts only on reltest/release bytes (`Target` 0). With OpenCore logging on (the rc and postrc overlays), the shipped `HaltLevel` turns the missing kext into "Halting on critical error", and the bench stays down until F8 → USB.
+
 Each step that passes becomes the new dev EFI baseline: the next candidate builds on it, and the rollback target moves forward.
 
 ## Known limitation found on the bench

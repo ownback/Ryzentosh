@@ -3,6 +3,18 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
+**06:5xZ #12 round 3 in (head 70b7b90, zip 929c0097…, 46 files plus the manifest).** All Fable must-fix and should-fix items are done; ocvalidate is clean with and without the kexts. Round 4 (the OpenCore RPSL/RCSL, zlib and lodepng notice texts; the Vermilion MIT attribution confirmed through per-file SPDX; config.plist attributed to Sample.plist BSD-3) goes out, then the merge. Soak T+0:47: 3 samples, all clean, bench lock held (root-orchestrator, EFI#37).
+
+**06:4xZ Fable review of #12: READY AFTER SMALL FIXES.** The package reproduces byte for byte (zip b110db23…, 3.13 MB, 45 files plus the manifest), all upstream pins and provenance check out, and privacy is clean. One fix round is out to the release-manager: missing-kext wording, BIOS 4005 prerequisite, install how-to and shared-ESP warning, Secure Boot failure modes, Lilu/OpenHfsPlus/APSL/OpenCore notices, overstated claims, release.py hardening.
+- **Bench rule from M1:** with logging on (Target ≠ 0, as in the rc and postrc overlays), a missing Kernel/Add kext hits HaltLevel 0x80000000 → "Halting on critical error". **The "boot without the MtkWireless kexts" test runs only on reltest/release bytes (Target 0)**, never on rc or postrc.
+- I verify the `efibootmgr` boot-entry command on the reference machine before publishing (it goes in install step 6).
+
+**07:xxZ Release draft PR ownback/Ryzentosh#12 (release-manager, Sonnet): notes, MANIFEST (45 files), LICENSES, matrix, reproducible zip tool `tools/release/release.py`. Nothing published.**
+- MediaTek firmware in MtkWireless: redistributable per linux-firmware LICENCE.mediatek, but that licence excludes forms that put the files under the GPL, and here they're embedded in GPL kexts. **Decision (Orchestrator default, owner may overrule at the publish OK): drop the MtkWireless kexts from the zip and add a user-run `fetch-wireless.py`** (pinned upstream 1.1.3 zip).
+- NVMeFix is effectively GPL-2.0 (Linux-derived files), so it ships with a source archive. Lilu/VirtualSMC contain APSL-2.0 files (noted).
+- BOOTx64.efi is the unmodified OC 1.0.8 binary, hash-checked; not boot-tested (the bench boots OpenCore.efi directly). Listed as an open item.
+- Then a Fable review of #12 → merge → publish only with the owner's OK after the soak and the checklist.
+
 **06:0xZ RC SOAK STARTED. T0 = 06:00:54Z (boottime 1796623254), tree `rc-a`, staged df00102e (OC.prev = #32 5e137708). The EFI lock is held for the soak (#37).**
 - Order changed from #37: the reltest boot (shipped release bytes, picker open, owner at the screen) and the owner's reboot items (boot screen, picker, Recovery under Secure Boot, HFS+ installer, desktop time) move to **after T+24h**, together with restart/shutdown/cold boot. Fable allows "before T0 or after T+24h", and the owner is asleep.
 - Auto-updates off on the bench (AutomaticCheckEnabled/Download/Install/Critical = 0).
@@ -37,7 +49,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 - CPU#2 merge after the CPU Lead confirms the P5 reading.
 
 **04:5xZ PLATFORM thread repaired; tags; CPU candidate EFI#34 waits for Fable.**
-- **Cause of "workspace folder no longer exists" (owner report):** my `gh pr merge 15 --delete-branch` removed the PLATFORM Lead's worktree, so its messages from 02:02 failed. Recreated `/home/dell/Projects/worktrees/Ryzentosh-PLATFORM/ownback-4b188e52-6aeb3fe3d3e2805a` on `lead/platform-after-15` (origin/main) and resent the brief. **Rule: never merge with --delete-branch** (memory saved). GPU#52–54 may have broken the GPU Lead's worktree the same way: check before messaging it.
+- **Cause of "workspace folder no longer exists" (owner report):** my `gh pr merge 15 --delete-branch` removed the PLATFORM Lead's worktree, so its messages from 02:02 failed. Recreated the Lead's worktree folder (same path, under `worktrees/Ryzentosh-PLATFORM/`) on `lead/platform-after-15` (origin/main) and resent the brief. **Rule: never merge with --delete-branch** (memory saved). GPU#52–54 may have broken the GPU Lead's worktree the same way: check before messaging it.
 - **PLATFORM v0.1.0-rc1** annotated tag pushed by the Orchestrator on 40be0e7 (zip 0a370fc7…, no GitHub Release).
 - **CPU v0.1.0-rc1** tagged by the CPU Lead (9ccab28, zip b050e5a3…). PR CPU#2 stays open until hardware P1–P8 pass. P-check `tools/pcheck/p-checks.sh` @7b7ea45 (sha c29f2371…).
 - **EFI#34 CPU candidate:** package `temp/cpu-a` (sha_tree 43d1986e…), staged expected **90a53a8b…**, ocvalidate clean. Fable short pass running since 04:51Z. Order: CPU → USB → 3c → #32 → RC.
