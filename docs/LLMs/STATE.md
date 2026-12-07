@@ -3,7 +3,9 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-07
-**08:xxZ Fable review of #12: READY AFTER SMALL FIXES.** The package reproduces byte for byte (zip b110db23…, 3.13 MB, 45 files plus the manifest), all upstream pins and provenance check out, and privacy is clean. One fix round is out to the release-manager: missing-kext wording, BIOS 4005 prerequisite, install how-to and shared-ESP warning, Secure Boot failure modes, Lilu/OpenHfsPlus/APSL/OpenCore notices, overstated claims, release.py hardening.
+**06:5xZ #12 round 3 in (head 70b7b90, zip 929c0097…, 46 files plus the manifest).** All Fable must-fix and should-fix items are done; ocvalidate is clean with and without the kexts. Round 4 (the OpenCore RPSL/RCSL, zlib and lodepng notice texts; the Vermilion MIT attribution confirmed through per-file SPDX; config.plist attributed to Sample.plist BSD-3) goes out, then the merge. Soak T+0:47: 3 samples, all clean, bench lock held (root-orchestrator, EFI#37).
+
+**06:4xZ Fable review of #12: READY AFTER SMALL FIXES.** The package reproduces byte for byte (zip b110db23…, 3.13 MB, 45 files plus the manifest), all upstream pins and provenance check out, and privacy is clean. One fix round is out to the release-manager: missing-kext wording, BIOS 4005 prerequisite, install how-to and shared-ESP warning, Secure Boot failure modes, Lilu/OpenHfsPlus/APSL/OpenCore notices, overstated claims, release.py hardening.
 - **Bench rule from M1:** with logging on (Target ≠ 0, as in the rc and postrc overlays), a missing Kernel/Add kext hits HaltLevel 0x80000000 → "Halting on critical error". **The "boot without the MtkWireless kexts" test runs only on reltest/release bytes (Target 0)**, never on rc or postrc.
 - I verify the `efibootmgr` boot-entry command on the reference machine before publishing (it goes in install step 6).
 
