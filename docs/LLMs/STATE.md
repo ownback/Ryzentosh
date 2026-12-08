@@ -3,6 +3,11 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
+**Later 12-08:**
+- **CPU#8** (ADR-0004 rev 5: Fable approved with nits, §3.2.2 deviation accepted, O15 mlock preflight, microcode via MSR 0x8B) is held. The Lead is folding in #17 items 4/6/7 and C12 (UTM doesn't read kern.hv_support; VZ and remoted do), and will send the final head SHA. I'm watching the PR.
+- **CPU#9** (ADR-0002 rev 2) is in Fable review.
+- **WIRELESS#27** (draft): ADR-0003 plus RE-W6b, in Fable review. New requirements: the packet class derives from IO80211NetworkPacket and overrides getVirtualAddress; awdl0 overrides slots 486/487.
+
 **01:2xZ WIRELESS #26 MERGED (6cf1742):** the W6 RE is in `docs/LLMs/re/RE-W6-awdl-accounting.md`. RX `inputPacket` is called from `rxCompRingDrain`; TX `logSkywalkTxReqPacket` with isUnicast. ADR-0001 R-AWDL-DATA now says how. #24 stays open until a W6 candidate holds Data. The Lead now does the W6 design (per-packet info/scratch layout RE, then a draft PR) while T2a waits on the owner.
 
 **01:1xZ (real UTC, 12-08) WIRELESS #25 MERGED (39bacb1)** (#24 RCA, R-AWDL-DATA/R-AWDL-HOME, RB-W2 §17, ADR-0002 accepted, T2a script). The W6 RE write-up is on draft WIRELESS#26, in Fable review. T2a still waits on the owner.
