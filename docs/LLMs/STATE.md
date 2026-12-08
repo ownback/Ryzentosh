@@ -4,7 +4,7 @@ Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on t
 
 ## 2026-12-08
 **Later 12-08:**
-- **CPU#8** (ADR-0004 rev 5: Fable approved with nits, §3.2.2 deviation accepted, O15 mlock preflight, microcode via MSR 0x8B) is held. The Lead is folding in #17 items 4/6/7 and C12 (UTM doesn't read kern.hv_support; VZ and remoted do), and will send the final head SHA. I'm watching the PR.
+- **CPU#8 MERGED (5854592):** ADR-0004 rev 5 (Fable approved with nits, §3.2.2 deviation accepted, O15 mlock preflight, microcode via MSR 0x8B), plus #17 facts: QEMU and UTM don't read kern.hv_support, and no named client needs A2.
 - **CPU#9** (ADR-0002 rev 2) is in Fable review.
 - **WIRELESS#27** (draft): ADR-0003 plus RE-W6b, in Fable review. New requirements: the packet class derives from IO80211NetworkPacket and overrides getVirtualAddress; awdl0 overrides slots 486/487.
 
