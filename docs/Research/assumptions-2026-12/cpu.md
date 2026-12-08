@@ -44,10 +44,17 @@ Pinned sources used below:
    105.8 W at 4275 MHz, non-AVX 115.1 W at 4578 MHz. PPT/TDC/EDC peaked at 115 W/96 A/98 A against limits of
    162 W/120 A/180 A. The limiter is the V-Cache CCD's ~1.0 V cap. Tom's Hardware's highest average was 114 W. So
    F-0004's macOS 102–112 W at ~4.8 GHz is the stock envelope; expect Linux 0008 Part B to match.
-7. **C12/C13: neither QEMU master nor UTM needs the in-kernel APIC or `kern.hv_support`.** QEMU creates
-   `HV_VM_DEFAULT` VMs, runs `hv_vcpu_run_until(HV_DEADLINE_FOREVER)` and emulates the APIC in user space; UTM on
-   macOS hard-codes "hypervisor supported". Together with #15's VZ finding, **A2 has no named client left on
-   current QEMU/UTM/VZ**; it matters only for VirtualBox NEM or other clients that ask for `HV_VM_ACCEL_APIC`.
+7. **C12/C13: neither QEMU master nor UTM needs the in-kernel APIC. QEMU doesn't read `kern.hv_support`, but
+   UTM depends on it through VZ.** QEMU creates `HV_VM_DEFAULT` VMs, runs `hv_vcpu_run_until(HV_DEADLINE_FOREVER)`
+   and emulates the APIC in user space.
+   - UTM's `jb_has_hypervisor()` hard-codes true. However, its new-VM wizard enables "Virtualize" only if
+     `VZVirtualMachine.isSupported` (UTM@3d4b8d8 `Platform/Shared/VMWizardStartView.swift:26-27`, message at line 92),
+     and that reads `kern.hv_support` (CPU A0c Q1). So UTM needs the sysctl, even for QEMU VMs. RyzenHV#4 was this
+     gate.
+   - *Correction 2026-12-08, from the CPU Lead's Fable delta re-check; the first version said UTM hard-codes support.*
+   - Together with #15's VZ finding, **A2 has no named client on current QEMU/UTM/VZ**; it matters only for
+     VirtualBox NEM or other clients that ask for `HV_VM_ACCEL_APIC`. A2 is still owed for parity (a real Mac's
+     AppleHV serves both features to any program).
 
 ## Verdict table
 
