@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
+**06:4xZ PAUSED by the owner (weekly usage limit).** The bench Mac is shut down (`shutdown -h`, EFI lock free, dev EFI postrc 425f0c29 unchanged). The CPU Lead (93e39ba6) and the WIRELESS Lead (c3ee72db) were interrupted.
+**Resume from here:**
+- **CPU Lead:** B1 on `feature/14-b1-cstates`, draft CPU#10. Part 1 is done (088a69d, 86 host tests). Part 2 is next: the masked-shape SHA-256 build check, the shared decoder, H3 layouts, H4 CPU join, then H5 gates, kext glue, bench build, Fable code review, and the C0 dry-run candidate (path and sha256) to me.
+- **WIRELESS Lead:** W6, closing O1–O9 by RE and host tests (new branch from main, draft PR), then the kernel-side awdl0 classes. T2a goes first once the owner gives the timestamp.
+- **Owner:** the Omarchy boot (bridge 0008 Parts A/B/C, and 0007), and T2a.
+- **When the owner restarts:** power on the Mac (it boots the USB daily EFI by default), check SSH, then send each Lead "resume from your STATE".
+
 **Later 12-08:**
 - **CPU#8 MERGED (5854592):** ADR-0004 rev 5 (Fable approved with nits, §3.2.2 deviation accepted, O15 mlock preflight, microcode via MSR 0x8B), plus #17 facts: QEMU doesn't read kern.hv_support, but UTM does through VZ's `isSupported` in its wizard (corrected after Fable's delta re-check); no named client needs A2, which is still owed for parity.
 - **CPU#9 MERGED (689f28e):** ADR-0002 rev 3, Fable approved with nits (applied in fe448de). The PM PlugIn links kpi.private for `_mh_execute_header`, accepted since delivery is by OC injection. C0 dry run covers callbacks-only plus the table build. The Lead is now implementing the B1 host side (implementer at Opus/high, tests H1–H7 first); the C0 candidate comes to me with path and sha256. History: rev 2 got Fable REQUEST CHANGES. B1: key by `processor-number`, not IOCPUNumber. B2: callbacks before the gate. My rulings: **pmDispatch by decoding `pmCPUControl`, no Lilu** (a plan deviation, fail-closed); **A2 in phase 2, last in track A** (A1 may ship first, rows partial); the amdhv no-issue covers all contributors (unshallow, PROVENANCE lists the authors). One Fable re-check for both fix sets. **Rev 3 at 22e799e** (Lead): the B1 worker is a kernel thread and the PlugIn never unloads (no `thread_call_cancel_wait` in public KPI; a new build needs a reboot anyway). First candidate: the C0 dry-run build.
