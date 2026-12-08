@@ -3,7 +3,7 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
-**22:1xZ WIRELESS #25 MERGED (39bacb1)** (#24 RCA, R-AWDL-DATA/R-AWDL-HOME, RB-W2 §17, ADR-0002 accepted, T2a script). The W6 RE write-up is on draft WIRELESS#26, in Fable review. T2a still waits on the owner.
+**01:1xZ (real UTC, 12-08) WIRELESS #25 MERGED (39bacb1)** (#24 RCA, R-AWDL-DATA/R-AWDL-HOME, RB-W2 §17, ADR-0002 accepted, T2a script). The W6 RE write-up is on draft WIRELESS#26, in Fable review. T2a still waits on the owner.
 **CPU Lead answers, with my rulings:**
 - `_CST`: option (a), generic. The order is provider `_CST`, then the ACPI0007 device whose `_UID` equals `processor-id`, then HLT. No SSDT change.
 - B1 doesn't depend on ACPI#3. They go in **separate candidate boots**.
