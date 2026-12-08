@@ -3,6 +3,13 @@
 Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
 
 ## 2026-12-08
+**22:1xZ WIRELESS #25 MERGED (39bacb1)** (#24 RCA, R-AWDL-DATA/R-AWDL-HOME, RB-W2 §17, ADR-0002 accepted, T2a script). The W6 RE write-up is on draft WIRELESS#26, in Fable review. T2a still waits on the owner.
+**CPU Lead answers, with my rulings:**
+- `_CST`: option (a), generic. The order is provider `_CST`, then the ACPI0007 device whose `_UID` equals `processor-id`, then HLT. No SSDT change.
+- B1 doesn't depend on ACPI#3. They go in **separate candidate boots**.
+- **O15 (a) revised:** xnu's wire limits bind only user wiring, and `prepare()` pins are unlimited. Each pin is checked with xnu's mlock preflight: `vm_page_wire_count` plus the request must be ≤ `vm.global_user_wire_limit`; otherwise HV_NO_RESOURCES. No budget of ours.
+- Next: CPU#8 (docs) and the ADR-0002 revision, both through Fable, then the B1 host side, tests first.
+
 **22:0xZ (real UTC) CPU#7 MERGED (123e7da), docs only:** the r/Ryzentosh field reports are folded into ADR-0004 §2/§7/§12 and F-0002.
 - UTM needs `kern.hv_support` (A1).
 - Parallels needs AMFI off, which breaks DRM; the native path avoids that.
