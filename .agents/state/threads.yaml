@@ -1,4 +1,4 @@
-# T3 thread ledger. New entries follow ADR-0007; existing records preserve historical work and are not rewritten during workflow migration.
+# T3 thread ledger. Entries with role: project-lead are pre-ADR-0007 records, all settled on 2026-12-09; open work is in the ADR-0007 entries at the end.
 # Root Orchestrator owns this file. Keep entries concise; worker child threads and transcripts do not belong here.
 # For new work use role: root-orchestrator, project-architect, or worker; record separate Issue and PR top-level threads.
 # Record any deviation from models.yaml (model, effort, compaction/context settings, runtime mode) in the entry's note, with the reason.
@@ -14,7 +14,7 @@ threads:
     pr: "Control plane #21; CPU #11; GPU #56; WIRELESS #30; PLATFORM #18; ACPI #9; EFI #40; POST #2"
     note: "All eight workflow PRs were merged with owner approval; implementation/status in docs/LLMs/STATE.md."
 
-  # Rebuilt 2026-12-07 from t3_thread_list (Dell T3). Leads are top-level t3_thread_launch threads in their own project (owner 2026-12-07); reviewer/worker children are not listed.
+  # Rebuilt 2026-12-07 from t3_thread_list. Entries with role: project-lead are pre-ADR-0007 legacy threads; new work uses separate Issue and PR threads (project-architect). Worker children are not listed.
   - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
     title: Ryzentosh Root Orchestrator
     role: root-orchestrator
@@ -38,10 +38,10 @@ threads:
     pr: null
     model: claude-opus-5-5
     effort: max
-    status: blocked
+    status: settled
     started: 2026-12-07
     note: "Base: Ryzentosh-CPU main bfbbaa7 (handoff + A0 notes). Replaces the delegated CPU Lead (thread:delegated-task:…1af60493, a child of the Orchestrator: wrong launch type, owner 2026-12-07); its handoff is in Ryzentosh-CPU STATE.md. Effort max while it designs (ADR-0002/0004); drop to xhigh/high when it starts implementing."
-    resume: "Legacy Lead (pre-ADR-0007), interrupted 2026-12-08 at the owner's pause. Open work: draft CPU#10 (feature/14-b1-cstates, B1 host model part 1 at 088a69d). On resume: start a fresh 'CPU: PR #10' Architect thread on that branch from its STATE handoff; do not continue this transcript."
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
 
   - id: mcp:launch:e96f21e46aaa8a9dd8b2651915172ac84fb249a399794d11dbcc509565af90a3
     title: "Research #15: prior-art survey (Reddit + GitHub)"
@@ -84,10 +84,10 @@ threads:
     pr: null
     model: claude-opus-5-5
     effort: xhigh
-    status: blocked
+    status: settled
     started: 2026-12-07
     note: "Supersedes the idle re-eval thread 52186421 for new work; decides the fate of WIRELESS#17. Max/xhigh count: CPU (max) + this one (xhigh) = 2."
-    resume: "Legacy Lead (pre-ADR-0007), interrupted 2026-12-08 at the owner's pause. Open work: W6 O1-O9 (ADR-0003, WIRELESS#28 merged); T2a waits on the owner. On resume: a fresh WIRELESS Issue thread for O1-O9 from the repo's STATE handoff."
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
 
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
@@ -99,9 +99,10 @@ threads:
     pr: "EFI#37 merged cacd04d; open GPU candidates #22, #27, #28"
     model: claude-opus-5-5
     effort: high
-    status: waiting-test
+    status: settled
     started: 2026-12-01
     note: "Release 0.1 EFI work done. Keeps #22/#27/#28 for the GPU line."
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
 
   - id: mcp:launch:6b2d56b21835f2ba1ea62c1fae069775dbe6070789b6090990c1a42a8c15d70c
     title: "GPU: bridge 0005 analysis and display-driver ADR (M1.0)"
@@ -114,9 +115,10 @@ threads:
     pr: "GPU#19, GPU#55 open"
     model: claude-opus-5-5
     effort: xhigh
-    status: blocked
+    status: settled
     started: 2026-12-01
     note: "Idle since 12-06 (CPU first, owner 12-07). Check its worktree (GPU#52–54 were merged with --delete-branch) before resuming; the GPU phase gets a new issue and probably a fresh Lead."
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
 
   - id: mcp:launch:a1330d024853bcb07465e773a5c17826934488d912aa4d2bfd967748734b58fb
     title: "PLATFORM: start RyzentoshPlatform.kext (USB map, RestrictEvents, NVMe)"
@@ -127,9 +129,10 @@ threads:
     pr: "PLATFORM#17 merged 07173d9"
     model: claude-sonnet-5-5
     effort: high
-    status: done
+    status: settled
     started: 2026-12-04
     note: "Done for 0.1. Settle once its worktree is checked."
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
 
   - id: mcp:launch:52186421471dbff555780533ceb00b65ec966e6a336bb590fa8d4de5ce118978
     title: "WIRELESS: AirportMtkWlan re-evaluation (v2.3.5 + open PRs)"
@@ -141,9 +144,10 @@ threads:
     pr: "WIRELESS#17 open"
     model: claude-opus-5-5
     effort: high
-    status: waiting-test
+    status: settled
     started: 2026-12-01
     note: "Open follow-ups: WIRELESS #24 (AirDrop AWDL/DFS), #12 (iPhone BT), #9 (P2P AirPlay), #4 (router outage)."
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
 
   - id: mcp:launch:0ab743311b0c02babe06a4d9747eeb0edc41944693dee2e94d8cfec2d649aa90
     title: "ACPI #1: import the two live SSDTs"
@@ -155,7 +159,127 @@ threads:
     pr: "ACPI#8 open"
     model: claude-sonnet-5-5
     effort: high
-    status: waiting-test
+    status: settled
     started: 2026-11-27
 
   # To settle (completed, superseded): EFI #1+#2 (0def995a…), EFI #4 (837ba004…), WIRELESS #3 (3b104fca…), dGPU #1 (3063b91a…), PLATFORM #1+#2 (3a9b674b…), GPU rung 1 (cdd4e453…), GPU known issues (58fa2264…), CPU/POST docs (95cbefde…, 13f202a7…), Set-Up Helper (ce3a7d54…).
+    settled: "2026-12-09, ADR-0007 migration (legacy Lead retired; any open PR continues in the ADR-0007 entries at the end of this file)"
+
+  # ADR-0007 entries. Pre-ADR-0007 open PRs, migrated 2026-12-09: each resumes in a fresh top-level thread (id null until launched) from the handoff on its branch.
+  - id: null
+    title: "CPU: PR #10 - B1: CPU idle states through pmKextRegister"
+    role: project-architect
+    repo: ownback/Ryzentosh-CPU
+    project: mcp:9161f515-dfb0-45f2-9f5a-4832a72a6a3f
+    issue: https://github.com/ownback/Ryzentosh/issues/14
+    pr: https://github.com/ownback/Ryzentosh-CPU/pull/10
+    branch: feature/14-b1-cstates
+    stage: "pr: developer (part 3 gate runner H5, part 4 kext glue), then tester, reviewer, bench build"
+    status: blocked
+    next: "Launch a fresh PR thread from the STATE handoff on the branch (2ba174d). Replaces legacy thread 93e39ba6. First in line (owner: CPU before GPU)."
+
+  - id: null
+    title: "WIRELESS: PR #29 - W6: close ADR-0003 open items O1-O9"
+    role: project-architect
+    repo: ownback/Ryzentosh-WIRELESS
+    project: mcp:d8afccf6-d34d-4ab8-83fe-5d9960d9fb04
+    issue: https://github.com/ownback/Ryzentosh/issues/63
+    pr: https://github.com/ownback/Ryzentosh-WIRELESS/pull/29
+    branch: w6/close-open-items
+    stage: "pr: developer (RX converter, host tests O1/O2/O4/O5/O9, O8 SDK compile test), then reviewer"
+    status: blocked
+    next: "Launch a fresh PR thread from the branch STATE (c814e82); bring in the RE notes on w6/re-c-tx, w6/re-c-context, w6/re-c-rx. Related: ownback/Ryzentosh#18, #71. Owner test T2a (iPhone Hotspot) still pending. Replaces legacy thread c3ee72db."
+
+  - id: null
+    title: "GPU: PR #55 - Identify 0.1.1: #39 fix, IOLog, GateProperty for Q7a (rung 1C)"
+    role: project-architect
+    repo: ownback/Ryzentosh-GPU
+    project: mcp:e3775935-b384-46ed-96af-9c441f6ce76c
+    issue: https://github.com/ownback/Ryzentosh/issues/44
+    pr: https://github.com/ownback/Ryzentosh-GPU/pull/55
+    branch: feat/identify-1c
+    stage: "pr: rung 1C-a passed on hardware (T-0014); 1C-b boot pending"
+    status: blocked
+    next: "After CPU#10. Fresh PR thread from the branch STATE (1ba407d). Its test-only EFI candidates are EFI#27 and EFI#28 (never merged). Replaces legacy thread 6b2d56b2."
+
+  - id: null
+    title: "GPU: PR #19 - RB-0006, RB-0007, ADR-0001: display driver (proposed)"
+    role: project-architect
+    repo: ownback/Ryzentosh-GPU
+    project: mcp:e3775935-b384-46ed-96af-9c441f6ce76c
+    issue: https://github.com/ownback/Ryzentosh/issues/41
+    pr: https://github.com/ownback/Ryzentosh-GPU/pull/19
+    branch: research/m1-display-adr
+    stage: "issue: Architect review of the proposed ADR, then owner approval"
+    status: blocked
+    next: "Fresh GPU Issue thread for #41 (M1.0) reads this draft as its input. Also covers ownback/Ryzentosh#40 (RB-0006)."
+
+  - id: null
+    title: "EFI: PR #27 - GPU rung 1C-a candidate (test-only)"
+    role: project-architect
+    repo: ownback/Ryzentosh-EFI
+    project: mcp:7d1883c2-5770-4b6a-83ee-ad1b110eabdb
+    issue: null
+    pr: https://github.com/ownback/Ryzentosh-EFI/pull/27
+    branch: feat/gpu-rung1C-a
+    stage: "test candidate for GPU#55; not for merge"
+    status: blocked
+    next: "Handled inside the GPU#55 PR thread; close when rung 1C is done."
+
+  - id: null
+    title: "EFI: PR #28 - GPU rung 1C-b candidate (test-only)"
+    role: project-architect
+    repo: ownback/Ryzentosh-EFI
+    project: mcp:7d1883c2-5770-4b6a-83ee-ad1b110eabdb
+    issue: null
+    pr: https://github.com/ownback/Ryzentosh-EFI/pull/28
+    branch: feat/gpu-rung1C-b
+    stage: "test candidate for GPU#55; not for merge"
+    status: blocked
+    next: "As EFI#27."
+
+  - id: null
+    title: "EFI: PR #22 - Runbook: separate macOS test installation for GPU tests"
+    role: project-architect
+    repo: ownback/Ryzentosh-EFI
+    project: mcp:7d1883c2-5770-4b6a-83ee-ad1b110eabdb
+    issue: null
+    pr: https://github.com/ownback/Ryzentosh-EFI/pull/22
+    branch: docs/test-install-plan
+    stage: "pr: reviewed by four Fable passes; needs an owner decision on the plan"
+    status: blocked
+    next: "Fresh PR thread when the GPU work needs the test installation. Replaces legacy thread bb596938."
+
+  - id: null
+    title: "EFI: PR #39 - RE note: AMD_Vanilla PENRYN patch applies"
+    role: project-architect
+    repo: ownback/Ryzentosh-EFI
+    project: mcp:7d1883c2-5770-4b6a-83ee-ad1b110eabdb
+    issue: null
+    pr: https://github.com/ownback/Ryzentosh-EFI/pull/39
+    branch: docs/amd-vanilla-penryn-pat
+    stage: "docs only, ready"
+    status: waiting-review
+    next: "Owner review and approval, then the Orchestrator merges. No thread needed."
+
+  - id: null
+    title: "ACPI: PR #8 - Docs: 0.1.0-alpha parity review of the two SSDTs; STATE"
+    role: project-architect
+    repo: ownback/Ryzentosh-ACPI
+    project: mcp:8929991c-5b53-475e-a2f2-5ebe67b1c561
+    issue: null
+    pr: https://github.com/ownback/Ryzentosh-ACPI/pull/8
+    branch: docs/release-0.1-parity
+    stage: "docs only, ready"
+    status: waiting-review
+    next: "Owner review and approval, then the Orchestrator merges. Replaces legacy thread 0ab74331."
+
+  - id: null
+    title: "Doc sync follow-up: GPU#57, WIRELESS#31, PLATFORM#19, ACPI#10, EFI#41, POST#3"
+    role: worker
+    repo: "ownback/Ryzentosh-{GPU,WIRELESS,PLATFORM,ACPI,EFI,POST}"
+    branch: docs/adr0007-doc-sync
+    stage: "docs only; developer (sonnet) wrote them, Fable review requested by the Orchestrator"
+    status: waiting-review
+    next: "Owner review and approval, then the Orchestrator merges (no --delete-branch); remove the worktrees under ~/Projects/worktrees/Ryzentosh-<X>/adr0007-doc-sync after merge."
+

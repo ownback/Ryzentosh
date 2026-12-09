@@ -29,3 +29,7 @@ The previous model combined project leadership, investigation, implementation, t
 ## Workflow references
 
 See `.agents/skills/ryzentosh/references/{roles,pipeline,t3-workflow}.md` and `.agents/templates/`.
+
+## Update 2026-12-09: migration completed
+
+At the owner's request ("migrate completely"), the open component-repo issues (all AI-filed) were transferred to this repo with a Target component, the pre-ADR-0007 Lead threads were settled, and each open PR got an ADR-0007 resume entry in `.agents/state/threads.yaml`. Map: `docs/LLMs/history/issue-transfer-2026-12-09.md`.

@@ -2,6 +2,14 @@
 
 Updated: 2026-12-09 by the Root Orchestrator workflow migration. Entries below the migration note are preserved historical snapshots and may describe superseded roles or stale thread status; consult ADR-0007 and the current T3 ledger for workflow authority.
 
+## 2026-12-09 14:22Z — ADR-0007 migration completed (owner: "migrate completely")
+
+- **Issues:** all 50 open component-repo issues were AI-filed and moved here (map: `docs/LLMs/history/issue-transfer-2026-12-09.md`), labelled `agent-discovered` + `component:<X>`, with a Target component header. #1/#4/#14/#18 got a Target component; #2 closed as superseded. Component repos now hold no open issues (human reports only from here on).
+- **Legacy threads:** all 15 pre-ADR-0007 Lead threads and their 36 review/worker children settled in T3. Open work did not move with them: each open PR has an ADR-0007 entry (thread id null until launched) at the end of `.agents/state/threads.yaml`, resuming from the handoff on its branch. Order: CPU#10, then WIRELESS#29, then GPU#55/#19 (EFI#27/#28 are GPU#55's test-only candidates), EFI#22 when the GPU test install is needed.
+- **Awaiting owner approval (docs only):** ACPI#8, EFI#39, and the doc-sync follow-ups GPU#57, WIRELESS#31, PLATFORM#19, ACPI#10, EFI#41, POST#3 (old role names in live docs; Fable review requested).
+- **Control plane:** ADR-0002/0005/0006 role wording; threads.yaml header. Stale worktrees removed (research-15, research-17, gpu-api-matrix, release-0.1.0-alpha draft/final; branches kept).
+- **Owner tests still pending:** Omarchy boot (bridge 0008 A/B/C + 0007), T2a iPhone Personal Hotspot. Bench Mac off.
+
 ## 2026-12-09 11:3xZ — Root Orchestrator re-set up for ADR-0007
 
 - Read the migration thread (854d35ad) in full and loaded the new `/ryzentosh` skill. From now on this thread only routes issue links, launches and tracks fresh Issue/PR threads, and merges **only after the owner's explicit approval**. Technical decisions belong to each thread's Architect.

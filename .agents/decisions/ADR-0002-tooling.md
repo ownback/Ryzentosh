@@ -20,7 +20,7 @@ Status: accepted (2026-11-27). Check everything with `tools/bootstrap.sh --check
 
 ## Not chosen
 - Ultracode by default (see models.yaml).
-- XcodeBuildMCP, GitHub MCP, Context7: redundant for now. Revisit per project if a Lead needs them.
+- XcodeBuildMCP, GitHub MCP, Context7: redundant for now. Revisit per project if a Project Architect needs them.
 
 ## Dell host (Linux, 2026-12-09)
 

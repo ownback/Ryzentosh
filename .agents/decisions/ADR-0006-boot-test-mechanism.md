@@ -24,7 +24,7 @@ Status: **accepted: option B-manual** (owner, 2026-11-27, relayed by the Set-Up 
 - **Promotion** = copy the tested internal `EFI/OC` to the USB (the previous USB tree becomes `EFI/OC.prev` on the USB), regenerate `KNOWN-GOOD.*`, tag Ryzentosh-EFI. **Rollback** = restore `EFI/OC.prev` on the internal ESP (or just leave the USB as it is and re-stage).
 - The boot reporter's `booted_from` (internal | usb) is the proof of which tree a test ran on. A test result counts only with `booted_from: internal`. A boot without it is a known-good boot.
 - **First check:** the owner's first USB-first boot is also the first real boot test of the USB known-good. The Orchestrator verifies `booted_from: usb` and no flags in that boot report before staging anything.
-- Cost: every candidate test needs the owner at the machine for one F8 press. So test boots are batched, and Leads keep their experiment lists short. The USB must stay plugged in.
+- Cost: every candidate test needs the owner at the machine for one F8 press. So test boots are batched, and Project Architects keep their experiment lists short. The USB must stay plugged in.
 
 ## Optional later step (needs the owner's approval first)
 Remove the F8 step by having an agent set the firmware `BootNext` to the internal OpenCore entry (one boot only, then back to the USB). That needs `RequestBootVarRouting=false` in the **USB** config (its own EFI PR) and the `Boot####` number from bridge task 0001 (`efibootmgr -v`). Risk as described for option C: macOS could rewrite `BootOrder`. `tools/boot-report` already flags BootOrder changes.
