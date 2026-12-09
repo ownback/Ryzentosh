@@ -1,5 +1,7 @@
 # Setup checklist (owned by the Set-Up Agent Helper; the Orchestrator inherits what's left)
 
+> **Historical setup checklist:** current rules are in `.agents/skills/ryzentosh/SKILL.md` and ADR-0007.
+
 Source: `docs/LLMs/history/SETUP_PROMPT.md` §0 + §14.
 
 - [x] 0. USB known-good seeded; legacy evidence archived; cleanup; vermilion-xtx archived

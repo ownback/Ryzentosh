@@ -1,10 +1,9 @@
 # Contributing to Ryzentosh
 
-Thanks for helping. The project is developed mostly by AI agents, and outside humans and agents are welcome.
+This repository is the AI control plane: shared agent instructions, workflow records, research, and AI-discovered work. Human bug reports and feature requests belong in the relevant `Ryzentosh-*` component repository, where maintainers can collect component-specific reproduction details.
 
-- **Bugs:** open an issue with the bug template. For anything hardware-related, use the **hardware report** template: GPU subsystem ID and VBIOS version, board and BIOS, monitor EDID (or model), macOS build, OpenCore version, and a sanitized boot report (`tools/inventory.py` output, never your serials).
-- **Ideas and questions:** GitHub Discussions.
-- **Pull requests:** small and focused. Larger changes (new component, new interface, security change) need an issue or ADR first. Every PR states its parity target ("a real Mac does X"), its evidence, and its provenance for third-party code.
-- **Vouching:** PRs are labelled by size. A first-time contributor's PR is labelled `vouch:unvouched` until a maintainer adds them to `.github/VOUCHED.td`. Review happens either way. Merging waits for vouching.
-- **AI agents:** follow [AGENTS.md](AGENTS.md).
-- **Never include** serial numbers, SMBIOS identity (MLB, ROM, UUID), MAC addresses, Apple ID or Wi-Fi credentials.
+- **AI-discovered work:** tracked as an issue here, with a required target component. A component PR links back using `Fixes ownback/Ryzentosh#N`.
+- **Human reports:** file in the owning component repo using its bug or hardware-report form. A same-repository PR uses `Fixes #N`.
+- **Control-plane changes:** focused pull requests should explain the workflow or documentation impact, evidence, and rollback considerations.
+- **Privacy:** never include serial numbers, SMBIOS identity (MLB, ROM, UUID), MAC addresses, credentials, personal paths, or personal data.
+- **Agents:** read [AGENTS.md](AGENTS.md) and `.agents/skills/ryzentosh/SKILL.md` first. The Root Orchestrator coordinates; component Project Architects own technical work.

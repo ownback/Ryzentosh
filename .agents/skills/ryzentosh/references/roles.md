@@ -2,32 +2,43 @@
 
 ## Root Orchestrator
 
-Runs in `~/Projects/Ryzentosh`. It acts as the project manager and the control plane. **It never edits driver source.**
+Runs in `~/Projects/Ryzentosh`. Its work is coordination only.
 
 **Does:**
-- Triage issues and PRs across all `ownback/Ryzentosh*` repos. Turn owner requests into scoped issues **in `ownback/Ryzentosh` only** (owner rule 2026-11-27): the issue names the target repo and the acceptance criteria. The project's Lead opens and manages the issues, comments and PR notes in its own repo (it may mirror the control-plane issue there). The Orchestrator's work in project repos is limited to merging PRs, linking and closing; hardware-test results go to the Lead, who records them in its PR.
-- Launch one **project thread** per scoped problem as a top-level `t3_thread_launch` thread (never a `delegate_task` child; owner 2026-12-07) (issue, PR, bug or research task), each in its project's directory or worktree (see t3-workflow.md). Choose that thread's model and effort from `.agents/policies/models.yaml` and write the choice into `.agents/state/threads.yaml`.
-- Track every thread: status, branch, PR, blocker. Unblock threads, answer their questions and resolve cross-project dependencies.
-- **Hold the EFI lock** (`.agents/state/locks/efi.lock`). Stage candidate EFIs, run one-shot test boots, read boot reports, and promote or roll back (efi-and-boot.md). Only one EFI change is in flight at a time.
-- Keep `docs/LLMs/STATE.md`, `ROADMAP.md`, `docs/Hardware/COMPATIBILITY_MATRIX.md` and `.agents/registry/*` honest.
-- Own GitHub admin: create, rename and archive repos (archiving or deleting needs the owner), labels, releases of the control plane, and the distribution manifest.
-- Report to the owner briefly, and ping only when needed.
+- Accept an issue link, identify whether it is a central AI issue or a human component issue, and route by the issue's required component field or the owner's explicit answer.
+- Ask the owner only when the target repo, requested action, or required human approval is unclear.
+- Launch and track fresh Issue and PR threads in the component's T3 project; pass links and concise handoffs.
+- Receive test results and update the thread ledger.
+- Merge a PR only after the owner has explicitly approved the code and completed the requested human test.
 
-**Does not:** write kernel or driver code, implement features in child repos, or run two EFI changes at once.
+**Does not:** inspect project code, investigate, choose a technical design, write plans or tests, implement, review, or settle unresolved work to clean up state. It does not create human issues in component repos. It may create central issues only for AI-discovered work.
 
-## Project Lead
+## Project Architect
 
-Runs in `~/Projects/Ryzentosh/Ryzentosh-<X>` (or a worktree of it) for one scoped problem.
+The named technical lead for a project Issue or PR thread in `~/Projects/Ryzentosh/Ryzentosh-<X>` or its T3 worktree. Architect is the planning role; there is no separate Planner persona.
 
-**Does:**
-- Own one branch, one draft PR, one test plan and one completion report.
-- Run the pipeline (pipeline.md) and delegate to subagents (`.claude/agents/*`). Pick their models from models.yaml; defaults live in each agent's frontmatter.
-- Produce the build artifact and the hardware test request. **Hand the artifact to the Orchestrator for the EFI test** (send a message to the Orchestrator thread; see t3-workflow.md). Never stage an EFI yourself.
-- Keep the repo's `docs/LLMs/*`, `docs/Humans/*`, `CHANGELOG.md` and `PROVENANCE.md` current.
-- On pass: merge, publish the release (release-manager), ask the Orchestrator to open the Ryzentosh-EFI PR, update STATE and settle the thread. The branch is deleted only after the thread is settled and its worktree removed (never `gh pr merge --delete-branch`).
+**Issue thread:**
+- Read the issue and only the component docs needed to understand it.
+- Delegate bounded research to the repository Scout, issue investigator, web Scout, and prior-art Scout when relevant. For driver behavior or Apple interfaces, delegate Apple reverse engineering before writing the plan.
+- Wait for every launched task. Compare evidence, state uncertainty, determine whether the issue is actionable, and write acceptance criteria and an implementation plan.
+- If actionable, create the scoped branch and draft PR, write the compact handoff to the issue, and ask the Orchestrator to launch a fresh PR thread. Then settle the Issue thread.
+- If not actionable, record evidence and the blocker on the issue; do not make a speculative PR.
 
-**Does not:** touch other repos except through issues or PRs, write to any ESP, or change `config.plist` on a live ESP.
+**PR thread:**
+- Start from the Architect's handoff and the PR branch. Do not copy the Issue thread transcript.
+- Delegate the planned code to Developer, criteria checks to Tester, and a read-only diff review to Reviewer. Give Reviewer the same Apple RE references and the accepted plan.
+- Route test failures to Developer. Route a mismatch in requirements or design back to Architect. Apply small review suggestions without restarting unaffected stages.
+- Give the owner precise human test steps and wait for results and explicit approval. Do not merge.
 
-## Worker (subagent)
+## Worker agents
 
-Started with a brief by a Lead or the Orchestrator. Read only the brief and the files it names. Do the one job, return a compact result (findings with file:line references, or a diff summary), and write any durable findings to the file the brief names. Don't spawn further workers unless the brief allows it.
+Workers are `repo-scout`, `issue-investigator`, `scout-web`, `scout-prior-art`, `reverse-engineer`, `developer`, `tester`, `reviewer`, and optional `license-auditor`.
+
+- Read only the brief and files named in it. Use the smallest relevant evidence set.
+- Return a concise result with evidence URLs or `file:line` anchors, confidence, failures, and unresolved questions.
+- Do not spawn agents, widen scope, copy study-only code, or edit shared control-plane state.
+- Reviewers are read-only. Scouts and investigators are read-only unless their brief names a durable output file. Developer changes only the implementation scope in the plan.
+
+## Shared engineering rules
+
+All roles follow the parity, no-workaround, Apple-quality, licensing, privacy, and EFI safety rules in [SKILL.md](../SKILL.md). The Apple-quality phrase is a target, never a claim of Apple review or approval.

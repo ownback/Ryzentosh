@@ -1,28 +1,44 @@
-# T3 Code + GitHub workflow
+# T3 threads and GitHub
 
-Verified 2026-11-27 in T3 Code (Claude provider, Claude Code 2.1.328). T3 MCP tools are deferred, so load them with `ToolSearch` (`select:mcp__t3-code__<name>`) before calling.
+## Thread topology
 
-## Threads
+- Root Orchestrator thread lives in the `ownback/Ryzentosh` T3 project. It is a low-context router and lifecycle manager, not an engineering thread.
+- Each task starts with a top-level `Project: Issue #N - title` thread in the T3 project for the component that owns the code. Its workspace is that component repo or a worktree. The thread runs as Project Architect.
+- Once an actionable plan exists and the Architect has created the branch and draft PR, the Orchestrator launches a new top-level `Project: PR #N - title` thread in the same component project on the PR branch.
+- The Issue thread writes a short durable handoff to the issue and settles after the PR thread is launched. The PR thread reads the handoff and source notes; it does not inherit or paste the Issue transcript.
+- When a human answer is required, stop and record the precise question. Resume with a fresh thread and the written answer rather than keeping a long waiting conversation alive.
 
-- **Every repo is a T3 project.** Threads bind to a T3 `projectId`, not a path. The ids are in `.agents/registry/projects.yaml` (`t3_project_id`). The control plane is `mcp:8db380eb-08e8-4196-a739-2e9eec22a4b9` (Dell T3). **A Project Lead is always a top-level `t3_thread_launch` thread in its own repo's project, never a `delegate_task` child of the Orchestrator** (owner, 2026-12-07). Before launching, file the scoped issue in `ownback/Ryzentosh` and put its URL in the opening message. If the work to continue isn't merged, launch from `baseRef: origin/<branch>`. A new repo also gets `t3_project_create` (workspaceRoot `~/Projects/Ryzentosh/Ryzentosh-<X>`), and its id is recorded.
-- **New project thread** (Orchestrator only): `t3_thread_launch` (or `create_threads` for several) with `projectId`, a `title` like `dGPU #14: DP link training`, `workspaceStrategy: {type: "worktree", baseRef: "origin/main", startFromOrigin: true, branch: "<type>/<issue#>-<slug>"}`, `runtimeMode: "full-access"`, and
-  `modelSelection: {instanceId: "claudeAgent", model: "claude-opus-5-5", options: [{id: "effort", value: "xhigh"}, {id: "ultracode", value: false}, {id: "fastMode", value: false}]}`
-  with the values taken from models.yaml. Available models: `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5`. Effort: `low|medium|high|xhigh|max|ultrathink`. The opening `message` starts with "Run /ryzentosh first." and includes the issue/PR URL and the acceptance criteria. Record the thread in `.agents/state/threads.yaml` (thread id, link, repo, issue, branch, PR, model, effort, status).
-- **Inter-thread messages are allowed:** `t3_thread_send` (message another thread), `t3_thread_read` (read its messages; required before answering about a thread), `t3_thread_wait`. Leads message the Orchestrator with test requests ("artifact X at path Y, sha256 Z, please test boot") and blockers. The Orchestrator messages Leads with boot reports.
-- **Subagents inside a thread:** the native `Agent` tool with `.claude/agents/*` types, for same-provider work. Use `delegate_task` for a separate checkout, other settings, or another provider; call `orchestrator_capabilities` once per thread before the first `delegate_task`. Don't poll delegates. Follow the `next` hint they return.
-- **Settle** finished threads with `t3_thread_organize`. Delete nothing without recording it in threads.yaml.
+## Launch details
+
+- Project IDs and canonical component paths are in `.agents/registry/projects.yaml`.
+- Every launch includes the issue or PR URL, target repo, task stage, allowed scope, acceptance criteria available so far, required output, and a compact list of files to read.
+- Issue threads use a new branch/worktree only when a branch is needed for research artifacts. PR threads attach to the Architect's existing PR branch. Do not copy uncommitted changes across worktrees.
+- Pick a Claude model and effort from `.agents/policies/models.yaml`; do not select a different provider. Keep `ultracode` and `fastMode` off unless the policy explicitly changes.
+- Record root Issue and PR thread IDs, repo, issue URL, PR URL, branch, model/effort, stage, status, and next action in `.agents/state/threads.yaml`. Worker IDs and transcripts do not belong in the root ledger.
+
+## Subagents
+
+- The Project Architect delegates to named `.claude/agents/*.md` profiles using the native Claude Agent tool.
+- Use only the roles needed for the issue. For driver work, reverse-engineer Apple behavior before the plan and pass the same durable RE note to Developer and Reviewer.
+- Wait for every launched task before relying on its results. Agent results are separate; Architect writes the concise synthesis into the handoff.
+- Workers do not spawn workers. Do not use another provider or create separate checkouts for a worker unless the owner explicitly changes this policy.
+
+## Issue origin and PR linking
+
+- Central repo issues are reserved for AI-discovered work and must name the target component. Human issue forms live in the component repos.
+- For an AI issue, the component PR body links and closes it with `Fixes ownback/Ryzentosh#N`. For a human issue in the same component repo, use `Fixes #N`.
+- Root Orchestrator merges only after the owner has completed the stated human test, reviewed the PR, and explicitly approved. Never delete the PR. Delete the branch only after the PR thread is settled and the worktree is removed.
+
+## Thread state and context budget
+
+- `threads.yaml` is a compact index, not a transcript. It answers: what issue/PR, which repo, which thread, which branch, which stage, who is waiting, and what happens next.
+- Subagent reports use named output files only when findings are durable or too large for a short reply. Keep the issue/PR handoff to links, conclusions, confidence, acceptance criteria, and next action.
+- Never paste full logs, full code, full research reports, or prior thread transcripts into a new thread.
+- At about 60% context, write a checkpoint. Start a continuation thread from the checkpoint if more work remains.
+- Settle completed Issue and PR threads. Preserve historical records separately; never settle an unresolved PR, human test, or owner question just to reduce the live thread list.
 
 ## GitHub
 
-- `gh` is authenticated as the owner (repo + workflow scopes). Repos: `ownback/Ryzentosh` (control plane) and `ownback/Ryzentosh-<X>`.
-- Every PR you create or push to: call `link_pull_request` with its URL. Use `watch_pull_request` only when asked to babysit or when a merge waits on checks. Unwatch before handing back.
-- Branch names: `<type>/<issue#>-<slug>` (e.g. `fix/12-dp-link-training`). Commits are small and imperative, and end with the attribution line from the session's system reminder.
-- Merge: merge with squash and **never** `--delete-branch`; delete the branch only after the Lead's thread is settled and its worktree removed (deleting it earlier breaks the Lead's T3 worktree). Close linked issues via `Fixes #N`.
-
-## Pinging the owner
-
-Use the `PushNotification` tool (T3 push to the owner's desktop and phone). One line: what you need, why, and what happens if they don't respond. Examples: "Power-cycle please, candidate EFI for dGPU#14 hung at boot", "Bridge task 0003 ready, boot Omarchy". Never ping for something an agent can do. `tools/ping` is a fallback that shows a macOS notification and appends to `logs-local/pings.log`, for scripts that can't call tools.
-
-## Visuals
-
-For a chart or diagram, use `html_preview` + `html_render`. Don't start servers. Image files for GitHub go in the repo's `docs/`.
+- `gh` and the connected GitHub tools may be used for read-only inspection and the actions assigned to the current role.
+- Component PRs must link to their source issue and include test/review evidence plus a human test checklist.
+- The Root Orchestrator's only PR mutation is the final merge after explicit owner approval. It may create and update thread/state metadata as coordination work.

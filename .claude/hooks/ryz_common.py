@@ -40,15 +40,15 @@ def role_for(cwd):
         url = git(["remote", "get-url", "origin"], str(p)).strip()
         m = re.search(r"ownback/(Ryzentosh-[A-Za-z]+)", url)
         if m:
-            return "project-lead", m.group(1)
+            return "project-architect", m.group(1)
         return "outside", None
     parts = rel.parts
     if not parts:
         return "root-orchestrator", None
     if parts[0].startswith("Ryzentosh-"):
-        return "project-lead", parts[0]
+        return "project-architect", parts[0]
     if parts[0] == ".worktrees" and len(parts) > 1:
-        return "project-lead", parts[1].split("--")[0]
+        return "project-architect", parts[1].split("--")[0]
     return "root-orchestrator", None
 
 

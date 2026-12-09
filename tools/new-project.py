@@ -92,7 +92,7 @@ License: {lic}. Third-party code and its origins are listed in [PROVENANCE.md](P
 
     write(P / "CLAUDE.md", """# {name}
 
-**Run `/ryzentosh` first.** In this repo you are the **Project Lead** for one scoped issue (or a Worker if you were started with a brief).
+**Run `/ryzentosh` first.** In this repo you are the **Project Architect** for the current issue or PR (or a Worker if you were started with a brief).
 
 - Scope: {scope}
 - Memory: `docs/LLMs/BRIEF.md` (what this repo is for), `STATE.md` (now), `ARCHITECTURE.md`, `INTERFACES.md`, `TESTPLAN.md`, `decisions/ADR-*`.
@@ -101,7 +101,7 @@ License: {lic}. Third-party code and its origins are listed in [PROVENANCE.md](P
 - License {lic}: keep SPDX headers and update `PROVENANCE.md` for any derived code.
 - Update `docs/LLMs/STATE.md` before you stop.
 """.format(name=a.name, scope=scope, lic=lic))
-    write(P / "AGENTS.md", (ROOT / "AGENTS.md").read_text().replace(".agents/skills/ryzentosh/SKILL.md", ".agents/skills/ryzentosh/SKILL.md (symlink to the control plane; if it's missing, see https://github.com/ownback/Ryzentosh/tree/main/.agents/skills/ryzentosh)"))
+    write(P / "AGENTS.md", "# Agent instructions\n\nLoad `.agents/skills/ryzentosh/SKILL.md` before work. In component repos this is linked from the Ryzentosh control plane. If missing, consult https://github.com/ownback/Ryzentosh/tree/main/.agents/skills/ryzentosh.\n\n- This project owns its code and human-created issues. AI-discovered work is tracked in ownback/Ryzentosh with a target component.\n- The Project Architect owns technical investigation, planning, and engineering coordination here. Root Orchestrator routes threads and merges only after explicit owner approval.\n- Follow the fresh Issue-thread then fresh PR-thread workflow; keep handoffs short and durable.\n- For relevant driver work, complete Apple reverse engineering before planning. No shipped workarounds; never claim Apple approval.\n- Read licenses before using external material, preserve privacy, and update STATE.md before stopping.\n")
     write(P / "NOTICE.md", "# Notices\n\n%s, Copyright (c) %s ownback and the Ryzentosh contributors. Licensed under %s.\n\nThird-party notices are added here when third-party code is included (see PROVENANCE.md).\n" % (a.name, YEAR, lic))
     write(P / "PROVENANCE.md", "# Provenance\n\nEvery file derived from third-party code gets one row. Study-only sources (Vermilion, NullMoth, nullarc, GPL amdgpu logic in non-GPL repos) are never copied.\n\n| File | Source repo @ commit | Source path | License | What changed |\n|---|---|---|---|---|\n")
     write(P / "CHANGELOG.md", "# Changelog\n\nFormat: [Keep a Changelog](https://keepachangelog.com/). Release stages: research → alpha → beta → stable.\n\n## [Unreleased]\n- Repository created from the Ryzentosh skeleton (%s).\n" % TODAY)
@@ -110,7 +110,7 @@ License: {lic}. Third-party code and its origins are listed in [PROVENANCE.md](P
     L = P / "docs/LLMs"
     write(L / "BRIEF.md", "# BRIEF: %s\n\n**Scope:** %s\n\n**Release artifact:** %s\n\n**Depends on:** %s\n\n**Parity targets:** see the rows for this project in the control plane's COMPATIBILITY_MATRIX.md.\n\n**Out of scope:** anything another Ryzentosh repo owns (see projects.yaml).\n" % (a.name, scope, release, deps))
     write(L / "STATE.md", "# STATE: %s\n\nUpdated: %s by the Set-Up Agent Helper.\n\n## Phase\nResearch. The skeleton exists and no work has started.\n\n## In flight\nNothing.\n\n## Next step\nThe Root Orchestrator opens the first scoped issue (see the control plane's ROADMAP.md).\n\n## Blockers\nNone.\n" % (a.name, TODAY))
-    write(L / "ARCHITECTURE.md", "# ARCHITECTURE: %s\n\nMaintained by repo-cartographer. Empty until code exists.\n\n## Components\n\n## Entry points\n\n## Build targets\n" % a.name)
+    write(L / "ARCHITECTURE.md", "# ARCHITECTURE: %s\n\nMaintained by the Project Architect with repo-scout evidence. Empty until code exists.\n\n## Components\n\n## Entry points\n\n## Build targets\n" % a.name)
     write(L / "INTERFACES.md", "# INTERFACES: %s\n\nExternal contracts: IOKit classes and properties, user-client selectors, plist keys, files installed, interfaces consumed from other Ryzentosh repos.\n" % a.name)
     write(L / "TESTPLAN.md", "# TESTPLAN: %s\n\n| Parity target | Test | Host or device | Status |\n|---|---|---|---|\n" % a.name)
     write(L / "decisions/.gitkeep", "")
@@ -124,7 +124,7 @@ License: {lic}. Third-party code and its origins are listed in [PROVENANCE.md](P
             write(P / d / ".gitkeep", "")
 
     G = P / ".github"
-    write(G / "PULL_REQUEST_TEMPLATE.md", "## What / why\n\n## Parity target (what a real Mac does)\n\n## Evidence (tests, boot report, RE findings)\n\n## Risk & rollback\n\n## Provenance (third-party code? PROVENANCE.md updated?)\n\n## Models used (<model>/<effort> per stage)\n")
+    write(G / "PULL_REQUEST_TEMPLATE.md", "## Source issue\n<!-- Human component issue or central AI issue; use Fixes #N or Fixes ownback/Ryzentosh#N. -->\n\n## Plan and acceptance criteria\n\n## Implementation summary\n\n## Apple behavior evidence\n<!-- Link reverse-engineering note/build/symbol when applicable. -->\n\n## Tests and build evidence\n\n## Human test checklist\n<!-- Exact setup, steps, duration, expected result, metrics/logs, pass/fail criteria, rollback. -->\n\n## Risk and rollback\n\n## Provenance\n\n## Models used (<model>/<effort> per stage)\n")
     write(G / "CODEOWNERS", "* @ownback\n")
     write(G / "VOUCHED.td", "# Contributors whose PRs may be merged (one GitHub login per line).\nownback\n")
     write(G / "ISSUE_TEMPLATE/config.yml", "blank_issues_enabled: false\ncontact_links:\n  - name: Questions and ideas\n    url: https://github.com/ownback/Ryzentosh/discussions\n    about: Use Discussions for questions and ideas.\n")

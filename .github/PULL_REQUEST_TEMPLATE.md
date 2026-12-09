@@ -1,11 +1,13 @@
-## What / why
+## Control-plane change
 
-## Parity target (what a real Mac does)
+## Workflow / policy decision
+<!-- Link ADR or describe the instruction being corrected. -->
 
-## Evidence (tests, boot report, RE findings)
+## Evidence and affected repositories
 
-## Risk & rollback
+## Context and safety impact
 
-## Provenance (third-party code? PROVENANCE.md updated?)
+## Rollback
 
-## Models used (<model>/<effort> per stage)
+## Models used
+<!-- Model/effort per stage. -->

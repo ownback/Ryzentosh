@@ -1,5 +1,7 @@
 # Owner decisions (standing; don't re-ask)
 
+> **Current workflow policy:** the 2026-12-09 agent workflow is in [ADR-0007](../../.agents/decisions/ADR-0007-agent-workflow.md). It supersedes earlier entries below where they assign root/project roles, locate human issues, describe one-thread work, or authorize merge/PR actions. The table is retained as historical decision context; do not treat superseded workflow rows as current instructions.
+
 Collected by the Set-Up Agent Helper on 2026-11-26/27, plus the owner answers it relayed on 2026-11-27 (recorded by the Root Orchestrator). Full context: `docs/LLMs/history/SETUP_PROMPT.md` §0.
 
 | Topic | Decision |

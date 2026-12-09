@@ -1,6 +1,19 @@
 # STATE (control plane)
 
-Updated: 2026-12-06 evening by the Root Orchestrator (thread a7693a…, now on the Dell, claude-opus-5-5). Newest entries first under "Today".
+Updated: 2026-12-09 by the Root Orchestrator workflow migration. Entries below the migration note are preserved historical snapshots and may describe superseded roles or stale thread status; consult ADR-0007 and the current T3 ledger for workflow authority.
+
+## 2026-12-09 — Agent workflow migration
+
+- Implemented the accepted low-context workflow in `chore/agent-workflow-v2` across the control plane and seven active component repositories. Product source and EFI contents are untouched.
+- Current authority: `.agents/decisions/ADR-0007-agent-workflow.md`, `.agents/skills/ryzentosh/SKILL.md`, and its role/pipeline/T3 references. Root Orchestrator routes and coordinates only; component Project Architect leads technical work; no separate Planner persona.
+- Root AI issue intake now requires a target component. Human issue forms remain in component repos. New component PRs use cross-repo closing keywords for central AI issues and local closing keywords for human issues.
+- Issue and PR stages use separate fresh T3 threads with compact durable handoffs. Driver planning requires Apple behavior reverse engineering first; the Reviewer receives the same findings.
+- Existing component issues and PRs were not moved, closed, or settled. Existing T3 records remain preserved as a historical snapshot. The GitHub connector has no issue-transfer operation, so no issue migration was attempted.
+- Focused validation passed: hook guard scenarios (0 failures), Python hook syntax/role-banner smoke checks, YAML parsing for model and issue-form files, and `git diff --check` in all eight repos.
+- Legacy issue-origin review remains outstanding. No existing issue was moved, closed, or rewritten; preserve ambiguous reports until they can be classified safely.
+- Committed locally on `chore/agent-workflow-v2`: control plane `1237d02`; CPU `f957b22`; GPU `08b687d`; WIRELESS `866eddd`; PLATFORM `150f914`; ACPI `365dfa0`; EFI `b9a1038`; POST `18edbf8`.
+- Nothing was pushed or opened as a PR. Keep each repo's changes on its migration branch for review; do not merge without the normal owner approval gate.
+- Models: workflow documentation and policy edits; Claude-only role defaults are recorded in `.agents/policies/models.yaml`.
 
 ## 2026-12-08
 **06:4xZ PAUSED by the owner (weekly usage limit).** The bench Mac is shut down (`shutdown -h`, EFI lock free, dev EFI postrc 425f0c29 unchanged). The CPU Lead (93e39ba6) and the WIRELESS Lead (c3ee72db) were interrupted.

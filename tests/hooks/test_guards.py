@@ -1,7 +1,7 @@
 import json, os, subprocess
 R = os.path.expanduser("~/Projects/Ryzentosh")
 H = R + "/.claude/hooks/"
-D = R + "/Ryzentosh-dGPU"
+D = R + "/Ryzentosh-GPU"
 cases = [
     # (hook, input, expected_exit, label)
     ("guard_paths.py", {"tool_name": "Bash", "cwd": R, "tool_input": {"command": 'cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/'}}, 0, "read copy from ESP"),

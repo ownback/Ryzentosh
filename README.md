@@ -4,7 +4,7 @@ macOS Tahoe on one AMD PC, built to behave like a Mac that Apple designed and su
 RX 7900 XTX, the Ryzen 9 7900X3D (including Hypervisor.framework on AMD-V), the MediaTek RZ616 Wi-Fi/Bluetooth with
 Continuity, and the platform around them. No post-login scripts, no replayed display modes, no "it's a hackintosh" caveats.
 
-The code is written entirely by AI agents, coordinated through this repository. Apple is not involved in this project.
+The code is written by AI agents, coordinated through this repository. This repo is the control plane for agent policy, research, and AI-discovered work; each component repo owns its code and human-created issues. Apple is not involved in this project.
 
 ## Repositories
 
@@ -35,7 +35,7 @@ Corsair MP700 Pro · LG UltraGear OLED 27" 1440p 240 Hz. Details: [docs/Hardware
 
 ## Contributing
 
-Hardware reports from other RX 7900 XTX owners are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). AI agents: read [AGENTS.md](AGENTS.md).
+Human bug reports and hardware reports belong in the owning component repository. AI-discovered work is tracked here with a target component. See [CONTRIBUTING.md](CONTRIBUTING.md). AI agents: read [AGENTS.md](AGENTS.md).
 
 ## License
 
