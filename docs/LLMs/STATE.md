@@ -12,7 +12,8 @@ Updated: 2026-12-09 by the Root Orchestrator workflow migration. Entries below t
 - Focused validation passed: hook guard scenarios (0 failures), Python hook syntax/role-banner smoke checks, YAML parsing for model and issue-form files, and `git diff --check` in all eight repos.
 - Legacy issue-origin review remains outstanding. No existing issue was moved, closed, or rewritten; preserve ambiguous reports until they can be classified safely.
 - Committed locally on `chore/agent-workflow-v2`: control plane `1237d02`; CPU `f957b22`; GPU `08b687d`; WIRELESS `866eddd`; PLATFORM `150f914`; ACPI `365dfa0`; EFI `b9a1038`; POST `18edbf8`.
-- Nothing was pushed or opened as a PR. Keep each repo's changes on its migration branch for review; do not merge without the normal owner approval gate.
+- Pushed each migration branch and opened draft PRs: [control plane #21](https://github.com/ownback/Ryzentosh/pull/21), [CPU #11](https://github.com/ownback/Ryzentosh-CPU/pull/11), [GPU #56](https://github.com/ownback/Ryzentosh-GPU/pull/56), [WIRELESS #30](https://github.com/ownback/Ryzentosh-WIRELESS/pull/30), [PLATFORM #18](https://github.com/ownback/Ryzentosh-PLATFORM/pull/18), [ACPI #9](https://github.com/ownback/Ryzentosh-ACPI/pull/9), [EFI #40](https://github.com/ownback/Ryzentosh-EFI/pull/40), [POST #2](https://github.com/ownback/Ryzentosh-POST/pull/2). All are linked to the migration T3 thread and await owner review.
+- No PR was merged. Keep the migration work on its feature branches until the owner reviews and approves it.
 - Models: workflow documentation and policy edits; Claude-only role defaults are recorded in `.agents/policies/models.yaml`.
 
 ## 2026-12-08

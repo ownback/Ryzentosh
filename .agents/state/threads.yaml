@@ -2,16 +2,17 @@
 # Root Orchestrator owns this file. Keep entries concise; worker child threads and transcripts do not belong here.
 # For new work use role: root-orchestrator, project-architect, or worker; record separate Issue and PR top-level threads.
 # Record any deviation from models.yaml (model, effort, compaction/context settings, runtime mode) in the entry's note, with the reason.
-# status: running | waiting-test | blocked | done | settled
+# status: running | waiting-review | waiting-test | blocked | done | settled
 threads:
   - id: 854d35ad-3f0c-4770-bd84-82772b1b2fd1
     title: "Agent workflow v2 migration"
     role: root-orchestrator
     repo: ownback/Ryzentosh
     branch: chore/agent-workflow-v2
-    status: done
+    status: waiting-review
     started: 2026-12-09
-    note: "Control-plane and active component instruction migration; implementation/status in docs/LLMs/STATE.md."
+    pr: "Control plane #21; CPU #11; GPU #56; WIRELESS #30; PLATFORM #18; ACPI #9; EFI #40; POST #2"
+    note: "Draft PRs are open for owner review; implementation/status in docs/LLMs/STATE.md."
 
   # Rebuilt 2026-12-07 from t3_thread_list (Dell T3). Leads are top-level t3_thread_launch threads in their own project (owner 2026-12-07); reviewer/worker children are not listed.
   - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
