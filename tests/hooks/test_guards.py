@@ -20,7 +20,8 @@ def write(path):
 
 
 CASES = [
-    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/'), 0, "read copy from ESP"),
+    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/'), 2, "copy from ESP (sources are checked too)"),
+    (bash('cat "/Volumes/NO NAME/EFI/OC/config.plist" > temp/config.plist'), 0, "read ESP with cat"),
     (bash('cp x.efi "/Volumes/NO NAME/EFI/BOOT/BOOTX64.EFI"'), 2, "write Limine"),
     (bash("rm -rf /Volumes/NO\\ NAME/EFI/OC"), 2, "rm OC"),
     (bash('mkdir -p "/Volumes/NO NAME/RYZENTOSH-BRIDGE/inbox"'), 0, "bridge mkdir"),
@@ -33,7 +34,8 @@ CASES = [
     (bash("ls /Volumes/BIOS > temp/x.txt; cat /System/Library/x"), 0, "reads only"),
     (bash("echo hi > /System/Library/foo"), 2, "redirect into /System"),
     (bash("git status && echo ok | tee -a temp/log"), 0, "harmless tee"),
-    (bash('rsync -a "/Volumes/NO NAME/EFI/OC/" backups-local/x/'), 0, "rsync from ESP"),
+    (bash('rsync -a "/Volumes/NO NAME/EFI/OC/" backups-local/x/'), 2, "rsync from ESP (sources are checked too)"),
+    (bash('cp -R "/Volumes/NO NAME/RYZENTOSH-BRIDGE/files/rb0010" temp/'), 0, "copy from bridge"),
     (bash('rsync -a staging/OC/ "/Volumes/NO NAME/EFI/OC/"'), 2, "rsync to ESP"),
     (bash("ssh bench 'rsync -a staging/OC/ \"/Volumes/NO NAME/EFI/OC/\"'"), 2, "remote rsync to ESP"),
     (bash("ssh bench 'cp a \"/Volumes/BIOS/EFI/OC/b\"'"), 2, "remote write USB"),
@@ -59,7 +61,23 @@ CASES = [
     (bash('cp -t "/Volumes/BIOS/EFI/OC" a b'), 2, "cp -t USB"),
     (bash("cp --target-directory=/Volumes/BIOS/EFI/OC a"), 2, "cp --target-directory USB"),
     (bash('rsync -a -- src "/Volumes/BIOS/EFI/OC/"'), 2, "rsync -- to USB"),
-    (bash('rsync -t "/Volumes/BIOS/EFI/OC/config.plist" backups-local/'), 0, "rsync -t read from USB"),
+    (bash('rsync -t "/Volumes/BIOS/EFI/OC/config.plist" backups-local/'), 2, "rsync -t from USB (sources checked)"),
+    (bash("rsync -t staging/a backups-local/"), 0, "rsync -t, unprotected paths"),
+    # Bundled short options and GNU long-option abbreviations (every path argument is checked).
+    (bash("cp -vt /Volumes/BIOS/EFI/OC f"), 2, "cp -vt USB"),
+    (bash("cp -vt/Volumes/BIOS/EFI/OC f"), 2, "cp -vt attached value USB"),
+    (bash("cp --target=/Volumes/BIOS/EFI/OC f"), 2, "cp --target= abbreviation USB"),
+    (bash('tar -xvC "/Volumes/NO NAME/EFI/OC" -f a.tar'), 2, "tar -xvC internal ESP"),
+    (bash('tar -x --direc="/Volumes/NO NAME/EFI/OC" -f a.tar'), 2, "tar --direc= abbreviation internal ESP"),
+    (bash("install -Dt /Library/Extensions k.kext"), 2, "install -Dt /Library/Extensions"),
+    (bash('dd if=x.efi of="/Volumes/NO NAME/EFI/OC/OpenCore.efi"'), 2, "dd of= internal ESP"),
+    (bash('dd if=x.efi of="/Volumes/NO NAME/EFI/BOOT/BOOTX64.EFI"'), 2, "dd of= Limine"),
+    (bash("cp -vt temp/out f"), 0, "cp -vt unprotected"),
+    (bash("cp --target=temp/out f"), 0, "cp --target= unprotected"),
+    (bash("tar -xvC temp/out -f a.tar"), 0, "tar -xvC unprotected"),
+    (bash("install -Dt temp/kexts k.kext"), 0, "install -Dt unprotected"),
+    (bash("dd if=a.img of=temp/b.img bs=1m"), 0, "dd of= unprotected"),
+    (bash('cp -vt "/Volumes/NO NAME/RYZENTOSH-BRIDGE/outbox" r.md'), 0, "cp -vt into bridge"),
 ]
 
 

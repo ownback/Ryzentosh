@@ -11,6 +11,9 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, fail c
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
   The prefix applies only to this check, which runs after the path checks; it never unlocks a path block.
+- Copy/archive/download tools (cp, mv, ln, install, rsync, scp, ditto, tar, unzip, dd, ...): every path argument is
+  checked, sources included, plus every --opt=value and -Xvalue suffix, because bundled short options and GNU
+  long-option abbreviations hide which token is the target. Reading from a protected path with them is blocked too.
 - Fail closed: if evaluating a tool call raises, the call is blocked ("guard error, blocked for safety"). A payload
   that is not a JSON object, or a Bash call without a command, is not guarded (as before).
 This is a guard rail against mistakes, not a security boundary.
@@ -82,8 +85,14 @@ DESTRUCTIVE = re.compile(
 PROT = re.compile(r"^(/Volumes/NO NAME|/Volumes/BIOS|/System|/Library/(Extensions|LaunchDaemons|LaunchAgents))(/|$)")
 ALL_ARGS_ARE_TARGETS = {"rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chflags", "tee", "truncate", "bless",
                         "PlistBuddy", "/usr/libexec/PlistBuddy", "plutil", "sed", "perl", "xattr", "kmutil", "launchctl"}
-LAST_ARG_IS_TARGET = {"cp", "rsync", "ditto", "install", "ln", "scp"}
-SOURCE_AND_TARGET = {"mv"}
+# Copy, move, link, archive and download tools: bundled short options (`cp -vt DIR`, `tar -xvC DIR`) and GNU long-option
+# abbreviations (`--target=DIR`, `--direc=DIR`) make "which token is the target" unreliable, so every path argument is
+# checked, sources included (fail closed). Reading from a protected path with these tools is therefore blocked too;
+# use cat, plutil -p, ls or the Read tool for reads. RYZENTOSH-BRIDGE/ stays usable (check_path allows it).
+WRITERS = {"cp", "gcp", "mv", "gmv", "ln", "gln", "install", "ginstall", "rsync", "scp", "ditto", "tar", "gtar",
+           "bsdtar", "unzip", "dd", "cpio", "pax", "7z", "7za", "curl", "wget"}
+WRITER_HOW = ("Bash copy/write (every path argument of a copy, archive or download tool is checked, "
+              "sources too)")
 
 
 def segments(c):
@@ -118,25 +127,29 @@ def segments(c):
     return [x for x in out if x.strip()]
 
 
-def opt_values(toks, flags):
-    """Values of an option in any of the forms `-X v`, `-Xv`, `--long v`, `--long=v`; bounds-checked."""
-    vals = []
-    for i, tok in enumerate(toks):
-        for f in flags:
-            if tok == f:
-                if i + 1 < len(toks):
-                    vals.append(toks[i + 1])
-            elif f.startswith("--") and tok.startswith(f + "="):
-                vals.append(tok[len(f) + 1:])
-            elif not f.startswith("--") and len(f) == 2 and tok.startswith(f) and len(tok) > 2:
-                vals.append(tok[2:])
-    return vals
+def writer_candidates(toks):
+    """Every non-option argument, every `opt=value` / `--opt=value` value and every `-Xvalue` path suffix."""
+    out = []
+    for tok in toks[1:]:
+        if tok in ("-", "--"):
+            continue
+        if not tok.startswith("-"):
+            out.append(tok)
+        elif not tok.startswith("--"):
+            for k in range(2, len(tok)):
+                if tok[k] in "/~":
+                    out.append(tok[k:])  # -vt/Volumes/... or -C/Volumes/...
+                    break
+        if "=" in tok:
+            out.append(tok.split("=", 1)[1])  # --target=DIR, --direc=DIR, dd of=FILE
+    return out
 
 
 def targets_of(seg):
+    """Return (path, how) pairs for every path the segment may write."""
     t = []
     for m in re.finditer(r">>?\s*(\"[^\"]+\"|'[^']+'|(?:\\ |\S)+)", seg):
-        t.append(m.group(1).strip("\"'").replace("\\ ", " "))
+        t.append((m.group(1).strip("\"'").replace("\\ ", " "), "Bash write"))
     seg_nr = re.sub(r"\d*>>?\s*(\"[^\"]+\"|'[^']+'|\S+)", " ", seg)
     try:
         toks = shlex.split(seg_nr)
@@ -160,22 +173,11 @@ def targets_of(seg):
     }
     if verb in conditional:
         if conditional[verb]:
-            t += [a for a in args if a.startswith("/")]
+            t += [(a, "Bash write") for a in args if a.startswith("/")]
     elif verb in ALL_ARGS_ARE_TARGETS or toks[0] in ALL_ARGS_ARE_TARGETS:
-        t += args
-    elif verb in LAST_ARG_IS_TARGET or verb in SOURCE_AND_TARGET:
-        if verb in ("cp", "mv", "install", "ln"):
-            t += opt_values(toks, ("-t", "--target-directory"))  # GNU -t DIR (rsync's -t means --times)
-        if verb in SOURCE_AND_TARGET:
-            t += args
-        elif args:
-            t.append(args[-1])
-    elif verb == "tar":
-        t += opt_values(toks, ("-C", "--directory"))
-    elif verb == "unzip":
-        t += opt_values(toks, ("-d",))
-    elif verb == "dd":
-        t += [a[3:] for a in toks if a.startswith("of=")]
+        t += [(a, "Bash write") for a in args]
+    elif verb in WRITERS:
+        t += [(a, WRITER_HOW) for a in writer_candidates(toks)]
     return t
 
 
@@ -209,10 +211,10 @@ def check_command(c, remote=False, depth=0):
         if host and depth < 2:
             check_command(rcmd, True, depth + 1)
             continue
-        for tgt in targets_of(seg):
+        for tgt, how in targets_of(seg):
             tp = os.path.normpath(os.path.expanduser(tgt))
             if PROT.match(tp):
-                check_path(tp, "Bash write" + (" (remote)" if remote else ""))
+                check_path(tp, how + (" (remote)" if remote else ""))
 
 
 def evaluate():
