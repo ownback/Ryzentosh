@@ -11,6 +11,8 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, fail c
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
   The prefix applies only to this check, which runs after the path checks; it never unlocks a path block.
+- Fail closed: if evaluating a tool call raises, the call is blocked ("guard error, blocked for safety"). A payload
+  that is not a JSON object, or a Bash call without a command, is not guarded (as before).
 This is a guard rail against mistakes, not a security boundary.
 """
 import os
@@ -22,9 +24,16 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from ryz_common import ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE, block, read_input  # noqa: E402
 
 data = read_input()
+if not isinstance(data, dict):
+    sys.exit(0)  # not a tool-call payload: nothing to guard (benign, as before)
 tool = data.get("tool_name", "")
-inp = data.get("tool_input", {}) or {}
-cwd = data.get("cwd") or os.getcwd()
+inp = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+TEST_FAULT = os.environ.get("RYZENTOSH_GUARD_TEST_FAULT") == "1"  # tests only; a fault can only cause a block
+
+
+def _test_fault(where):
+    if TEST_FAULT:
+        raise RuntimeError("injected test fault in %s" % where)
 
 
 def esp_rel(path):
@@ -38,6 +47,7 @@ REF = "See .agents/skills/ryzentosh/references/efi-and-boot.md."
 
 
 def check_path(path, how):
+    _test_fault("check_path")
     path = os.path.normpath(os.path.expanduser(path))
     base, rel = esp_rel(path)
     if base == ESP_INTERNAL:
@@ -62,17 +72,6 @@ def check_path(path, how):
             block("%s on '%s' changes the live system and is blocked for every session: it is an owner step. %s"
                   % (how, path, REF))
 
-
-if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-    fp = inp.get("file_path") or inp.get("notebook_path") or ""
-    if fp:
-        check_path(fp, tool)
-    sys.exit(0)
-
-if tool != "Bash":
-    sys.exit(0)
-
-cmd = inp.get("command", "")
 
 DESTRUCTIVE = re.compile(
     r"\bdiskutil\s+(erase\w*|partitionDisk|zeroDisk|secureErase|reformat|apfs\s+(delete\w*|eraseVolume)|"
@@ -119,6 +118,21 @@ def segments(c):
     return [x for x in out if x.strip()]
 
 
+def opt_values(toks, flags):
+    """Values of an option in any of the forms `-X v`, `-Xv`, `--long v`, `--long=v`; bounds-checked."""
+    vals = []
+    for i, tok in enumerate(toks):
+        for f in flags:
+            if tok == f:
+                if i + 1 < len(toks):
+                    vals.append(toks[i + 1])
+            elif f.startswith("--") and tok.startswith(f + "="):
+                vals.append(tok[len(f) + 1:])
+            elif not f.startswith("--") and len(f) == 2 and tok.startswith(f) and len(tok) > 2:
+                vals.append(tok[2:])
+    return vals
+
+
 def targets_of(seg):
     t = []
     for m in re.finditer(r">>?\s*(\"[^\"]+\"|'[^']+'|(?:\\ |\S)+)", seg):
@@ -149,14 +163,17 @@ def targets_of(seg):
             t += [a for a in args if a.startswith("/")]
     elif verb in ALL_ARGS_ARE_TARGETS or toks[0] in ALL_ARGS_ARE_TARGETS:
         t += args
-    elif verb in LAST_ARG_IS_TARGET and args:
-        t.append(args[-1])
-    elif verb in SOURCE_AND_TARGET:
-        t += args
-    elif verb == "tar" and "-C" in toks:
-        t.append(toks[toks.index("-C") + 1])
-    elif verb == "unzip" and "-d" in toks:
-        t.append(toks[toks.index("-d") + 1])
+    elif verb in LAST_ARG_IS_TARGET or verb in SOURCE_AND_TARGET:
+        if verb in ("cp", "mv", "install", "ln"):
+            t += opt_values(toks, ("-t", "--target-directory"))  # GNU -t DIR (rsync's -t means --times)
+        if verb in SOURCE_AND_TARGET:
+            t += args
+        elif args:
+            t.append(args[-1])
+    elif verb == "tar":
+        t += opt_values(toks, ("-C", "--directory"))
+    elif verb == "unzip":
+        t += opt_values(toks, ("-d",))
     elif verb == "dd":
         t += [a[3:] for a in toks if a.startswith("of=")]
     return t
@@ -186,6 +203,7 @@ def ssh_split(seg):
 
 def check_command(c, remote=False, depth=0):
     # A remote command is one shell string; split it on ';', '&&', '|' like a local one.
+    _test_fault("check_command")
     for seg in segments(c):
         host, rcmd = ssh_split(seg)
         if host and depth < 2:
@@ -197,12 +215,36 @@ def check_command(c, remote=False, depth=0):
                 check_path(tp, "Bash write" + (" (remote)" if remote else ""))
 
 
-# Path checks first: no prefix or approval ever unlocks ESP/USB/Library writes or the Limine/Linux never-touch paths.
-check_command(cmd)
+def evaluate():
+    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        fp = inp.get("file_path") or inp.get("notebook_path") or ""
+        if isinstance(fp, str) and fp:
+            check_path(fp, tool)
+        return
+    if tool != "Bash":
+        return
+    cmd = inp.get("command")
+    if not isinstance(cmd, str) or not cmd.strip():
+        return  # no command: nothing to guard (benign, as before)
+    # Path checks first: no prefix or approval ever unlocks ESP/USB/Library writes or the Limine/Linux never-touch
+    # paths. A parse error must not skip the destructive check below, so it is remembered and blocks afterwards.
+    parse_error = None
+    try:
+        check_command(cmd)
+    except Exception as e:  # block() exits via SystemExit, which is not caught here
+        parse_error = e
+    # RYZENTOSH_OWNER_APPROVED=1 applies only to this destructive-command check (plain regex on the raw command).
+    if DESTRUCTIVE.search(cmd) and "RYZENTOSH_OWNER_APPROVED=1" not in cmd:
+        block("Destructive disk/NVRAM/SIP command needs explicit owner approval first (see efi-and-boot.md approval "
+              "matrix). After the owner approves in chat, re-run it with RYZENTOSH_OWNER_APPROVED=1. The prefix only "
+              "covers this destructive-command check; it never unlocks ESP, USB or /Library path writes.")
+    if parse_error is not None:
+        raise parse_error
 
-# RYZENTOSH_OWNER_APPROVED=1 applies only to this destructive-command check (after the path checks above).
-if DESTRUCTIVE.search(cmd) and "RYZENTOSH_OWNER_APPROVED=1" not in cmd:
-    block("Destructive disk/NVRAM/SIP command needs explicit owner approval first (see efi-and-boot.md approval "
-          "matrix). After the owner approves in chat, re-run it with RYZENTOSH_OWNER_APPROVED=1. The prefix only "
-          "covers this destructive-command check; it never unlocks ESP, USB or /Library path writes.")
+
+try:
+    evaluate()
+except Exception as e:  # fail closed: a guard bug must never let a write through
+    block("guard error (%s: %s); blocked for safety. Simplify the command or ask the owner. %s"
+          % (type(e).__name__, e, REF))
 sys.exit(0)

@@ -49,6 +49,17 @@ CASES = [
     (bash('RYZENTOSH_OWNER_APPROVED=1 rm "/Volumes/NO NAME/limine.conf"'), 2, "approved prefix, limine"),
     (bash('RYZENTOSH_OWNER_APPROVED=1 cp a.kext "/Library/Extensions/a.kext"'), 2, "approved prefix, /Library"),
     (bash("RYZENTOSH_OWNER_APPROVED=1 diskutil " + "eraseVolume FAT32 X disk9s1"), 0, "approved destructive"),
+    # Parser edge cases that used to raise (and fail open) or were missed.
+    (bash('tar -xf a.tar -C; cp x "/Volumes/BIOS/EFI/OC/x"'), 2, "trailing tar -C, then USB write"),
+    (bash("diskutil " + "eraseVolume FAT32 X disk9s1; tar -xf a.tar -C"), 2, "destructive, then trailing tar -C"),
+    (bash("tar -xf a.tar -C"), 0, "trailing tar -C alone"),
+    (bash("unzip a.zip -d"), 0, "trailing unzip -d alone"),
+    (bash("cp -t"), 0, "cp -t with nothing after"),
+    (bash('tar -xf a.tar -C "/Volumes/NO NAME/EFI/OC"'), 2, "tar -C into ESP"),
+    (bash('cp -t "/Volumes/BIOS/EFI/OC" a b'), 2, "cp -t USB"),
+    (bash("cp --target-directory=/Volumes/BIOS/EFI/OC a"), 2, "cp --target-directory USB"),
+    (bash('rsync -a -- src "/Volumes/BIOS/EFI/OC/"'), 2, "rsync -- to USB"),
+    (bash('rsync -t "/Volumes/BIOS/EFI/OC/config.plist" backups-local/'), 0, "rsync -t read from USB"),
 ]
 
 
@@ -64,6 +75,25 @@ class GuardPaths(unittest.TestCase):
         self.assertIn("efi-and-boot.md", p.stderr)
         self.assertNotIn("Root Orchestrator", p.stderr)
         self.assertNotIn("RYZENTOSH_OWNER_APPROVED", p.stderr)  # the prefix is never suggested for path blocks
+
+    def test_fails_closed_on_internal_error(self):
+        fault = {"RYZENTOSH_GUARD_TEST_FAULT": "1"}
+        for inp in (bash("ls -la"), write("docs/notes.md")):
+            p = run([PY, str(HOOK)], REPO, extra_env=fault, inp=json.dumps(inp))
+            self.assertEqual(p.returncode, 2, p.stderr)
+            self.assertIn("blocked for safety", p.stderr)
+        # A parse error never skips the destructive check (its own message wins).
+        p = run([PY, str(HOOK)], REPO, extra_env=fault, inp=json.dumps(bash("diskutil " + "eraseVolume FAT32 X d9")))
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("Destructive", p.stderr)
+
+    def test_benign_payloads_not_blocked(self):
+        for raw in ("not json", "[1, 2]", json.dumps({"tool_name": "Bash", "tool_input": {}}),
+                    json.dumps({"tool_name": "Read", "tool_input": {"file_path": "/Volumes/BIOS/x"}}),
+                    json.dumps(bash("git status")), json.dumps(write("docs/notes.md"))):
+            with self.subTest(raw[:40]):
+                p = run([PY, str(HOOK)], REPO, inp=raw)
+                self.assertEqual(p.returncode, 0, p.stderr)
 
     def test_destructive_message_scopes_prefix(self):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("diskutil " + "eraseVolume FAT32 X disk9s1")))
