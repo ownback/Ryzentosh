@@ -21,3 +21,12 @@ Status: accepted (2026-11-27). Check everything with `tools/bootstrap.sh --check
 ## Not chosen
 - Ultracode by default (see models.yaml).
 - XcodeBuildMCP, GitHub MCP, Context7: redundant for now. Revisit per project if a Lead needs them.
+
+## Dell host (Linux, 2026-12-09)
+
+The control plane moved to the Dell on 2026-12-06. The table above is the Mac setup; on the Dell the same pinned versions are installed under `~/.local/opt/` and registered as user MCPs:
+- **codebase-memory-mcp 0.12.1**, the `linux-amd64-portable` (static) build, checked against the release `checksums.txt`. The glibc `linux-amd64` build segfaults at start on this Arch system. MCP `codebase-memory`; `reindex.py` finds it at the same path.
+- **Ghidra 12.2** (SHA-256 matches the GitHub release digest) with the system JDK 25.
+- **REA 6.10.1** (`npm i -g rea-agents@6.10.1`; frida install scripts not allowed), registered via `rea setup --client claude_code` with `GHIDRA_INSTALL_DIR`/`JAVA_HOME`. `rea doctor`: Ghidra available.
+- `clangd-lsp` uses `/usr/bin/clangd`. `swift-lsp` has no Swift toolchain on Linux; POST's Swift work runs on the bench Mac.
+- Downloads go to `~/.cache/ryzentosh-dl/`, not the agent temp folder (`/tmp` is a small tmpfs).

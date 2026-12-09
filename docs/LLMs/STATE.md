@@ -2,6 +2,17 @@
 
 Updated: 2026-12-09 by the Root Orchestrator workflow migration. Entries below the migration note are preserved historical snapshots and may describe superseded roles or stale thread status; consult ADR-0007 and the current T3 ledger for workflow authority.
 
+## 2026-12-09 11:3xZ — Root Orchestrator re-set up for ADR-0007
+
+- Read the migration thread (854d35ad) in full and loaded the new `/ryzentosh` skill. From now on this thread only routes issue links, launches and tracks fresh Issue/PR threads, and merges **only after the owner's explicit approval**. Technical decisions belong to each thread's Architect.
+- Dell tooling restored (ADR-0002 "Dell host"): user MCPs `codebase-memory` (0.12.1 portable build; all 8 repos indexed) and `rea` (6.10.1, Ghidra 12.2, JDK 25) both connected. `clangd` is present.
+- Paused legacy Leads are marked `blocked` in threads.yaml, with resume notes. On resume:
+  - a fresh `CPU: PR #10` Architect thread on `feature/14-b1-cstates`;
+  - a fresh WIRELESS Issue thread for W6 O1–O9;
+  - the bench Mac powered on first.
+- `/tmp` (tmpfs, 2.9 GB) is 72% full of old agent-session temp folders; downloads now go to `~/.cache/ryzentosh-dl/`.
+- Timestamps in STATE come from `date -u` only.
+
 ## 2026-12-09 — Agent workflow migration
 
 - Implemented the accepted low-context workflow in `chore/agent-workflow-v2` across the control plane and seven active component repositories. Product source and EFI contents are untouched.

@@ -25,7 +25,7 @@ threads:
     effort: high
     status: running
     started: 2026-11-27
-    note: "Moved from the Mac to the Dell 2026-12-06. Owns this file, the EFI lock, STATE/ROADMAP and the matrix."
+    note: "Moved from the Mac to the Dell 2026-12-06. Owns this file, the EFI lock, STATE/ROADMAP and the matrix. From 2026-12-09 follows ADR-0007: routing, thread lifecycle and owner-approved merges only."
 
   - id: mcp:launch:93e39ba6f1665a3fe31939fe2d4683eb5d6cfcf79b0bf3c043c7f426329ab035
     title: "CPU #14: phase 2 power management + AMD-V backend"
@@ -38,9 +38,10 @@ threads:
     pr: null
     model: claude-opus-5-5
     effort: max
-    status: running
+    status: blocked
     started: 2026-12-07
     note: "Base: Ryzentosh-CPU main bfbbaa7 (handoff + A0 notes). Replaces the delegated CPU Lead (thread:delegated-task:…1af60493, a child of the Orchestrator: wrong launch type, owner 2026-12-07); its handoff is in Ryzentosh-CPU STATE.md. Effort max while it designs (ADR-0002/0004); drop to xhigh/high when it starts implementing."
+    resume: "Legacy Lead (pre-ADR-0007), interrupted 2026-12-08 at the owner's pause. Open work: draft CPU#10 (feature/14-b1-cstates, B1 host model part 1 at 088a69d). On resume: start a fresh 'CPU: PR #10' Architect thread on that branch from its STATE handoff; do not continue this transcript."
 
   - id: mcp:launch:e96f21e46aaa8a9dd8b2651915172ac84fb249a399794d11dbcc509565af90a3
     title: "Research #15: prior-art survey (Reddit + GitHub)"
@@ -83,9 +84,10 @@ threads:
     pr: null
     model: claude-opus-5-5
     effort: xhigh
-    status: running
+    status: blocked
     started: 2026-12-07
     note: "Supersedes the idle re-eval thread 52186421 for new work; decides the fate of WIRELESS#17. Max/xhigh count: CPU (max) + this one (xhigh) = 2."
+    resume: "Legacy Lead (pre-ADR-0007), interrupted 2026-12-08 at the owner's pause. Open work: W6 O1-O9 (ADR-0003, WIRELESS#28 merged); T2a waits on the owner. On resume: a fresh WIRELESS Issue thread for O1-O9 from the repo's STATE handoff."
 
   - id: mcp:launch:bb5969386443ea2c0afd8f9aa3fead075d29900f262a0099f66b8d0e2fa0b95b
     title: "EFI: E-WiFi3 candidate (AirportMtkWlan v2.3.5 line)"
