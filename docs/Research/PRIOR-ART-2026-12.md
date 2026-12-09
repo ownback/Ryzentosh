@@ -257,6 +257,17 @@ Hand-offs for the **EFI Lead:**
   - A usable Ryzentosh-ARM would need a Rosetta-class JIT, an SPTM/AIC/timebase machine model and a guest Metal → host Vulkan channel, each a multi-year project.
   - [adamikoo/Snapintosh](https://github.com/adamikoo/Snapintosh)'s "validated" claims are contradicted by its own logs.
 
+## Delta 2026-12-09 (#74): Reddit since 2026-12-07
+
+- Method: a logged-in, read-only pass over r/Ryzentosh and r/hackintosh since 12-07, with 25 threads read. See [reddit.md](prior-art-2026-12/reddit.md#delta-pass-2026-12-09-74).
+- Cloned, study-only and local: [hackintosh-radeon-610m-sequoia](https://github.com/RLuf/hackintosh-radeon-610m-sequoia) (GPU) and [stambha](https://github.com/garvitsurana271/stambha) (ARM).
+  - The 610M is the third RDNA2-APU port of the Navi 23 stack pattern. Facts-only for Ryzentosh-GPU.
+  - stambha carries the MT7922/RZ616 Wi-Fi claim as a WIRELESS-track fact inside a translator stack. It stays parked, facts-only.
+- List only: qwz-macos (WIRELESS), lg-macos (Looking Glass, Intel VM), vibe-nullmoth-xe3-qemu (Intel Xe3 VM) and EpycSequoia (EPYC EFI doc, no code).
+- NootedYellow: prohibited. Not cloned and no source read.
+- Updates to known repos: anathema has its first real-hardware port (Intel Coffee Lake, via the 0xfel1x fork). nvidia-macos-driver 3.4.1, liberator beta 11 and RTLAirLink 1.1.0 are out, but none is our hardware.
+- No AMD CPU, hypervisor or Navi 31 news in the window.
+
 ## Limits of this survey
 
 - **Reddit, first pass: anonymous access was blocked. Second pass: a logged-in browser, read only.** The second pass reached r/Ryzentosh (new listing back to 2026-10-12), r/hackintosh and r/macOSVMs (keyword searches, past year), and read 45 threads with their comments. r/osx86's search returns 404, and r/hackintoshers returned no results. Reddit started returning 429 during the pass. After a 10-minute pause it still returned 429, so 7 low-value threads stay listing only. Every route is logged in [reddit.md](prior-art-2026-12/reddit.md). First pass:
