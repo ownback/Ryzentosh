@@ -61,16 +61,50 @@ class PruneWorktrees(unittest.TestCase):
         self.assertNotIn("feat/a", self.branches())
 
     def test_branch_moved_after_merge_is_kept(self):
+        # The merged PR head (recorded at --mark-settled) is not the branch tip: worktree goes, branch stays.
         b = self.wt("b", "feat/b")
-        self.merged("feat/b", b)
+        parent = git(["rev-parse", "HEAD~1"], b)
+        (self.gh / "feat_b.json").write_text(json.dumps({"number": 8, "state": "MERGED", "headRefOid": parent}))
         self.mark(b)
-        (b / "late").write_text("x")
-        git(["add", "-A"], b)
-        git(["commit", "-qm", "late"], b)
         p = self.tool("--apply", str(self.main))
         self.assertFalse(b.exists())
         self.assertIn("feat/b", self.branches())
         self.assertIn("KEPT", p.stdout)
+
+    def test_head_moved_after_marking_is_kept(self):
+        h = self.wt("h", None, commit=False)
+        self.mark(h)
+        (h / "late").write_text("x")
+        git(["add", "-A"], h)
+        git(["commit", "-qm", "late"], h)
+        p = self.tool("--apply", str(self.main))
+        self.assertTrue(h.exists())
+        self.assertIn("HEAD moved", p.stdout)
+
+    def test_switched_branch_after_marking_is_kept(self):
+        s = self.wt("s", "feat/s")
+        self.merged("feat/s", s)
+        self.mark(s)
+        git(["switch", "-q", "-c", "feat/other"], s)
+        other = git(["rev-parse", "feat/other"], self.main)
+        p = self.tool("--apply", str(self.main))
+        self.assertTrue(s.exists())
+        self.assertIn("marker recorded feat/s", p.stdout)
+        self.assertIn("feat/other", self.branches())
+        self.assertIn("feat/s", self.branches())
+        self.assertEqual(git(["rev-parse", "feat/other"], self.main), other)
+
+    def test_corrupt_marker_is_kept(self):
+        c = self.wt("k", "feat/k")
+        self.merged("feat/k", c)
+        self.mark(c)
+        marker = os.path.join(git(["rev-parse", "--absolute-git-dir"], c), "ryzentosh-settled")
+        with open(marker, "w") as fh:
+            fh.write("{not json")
+        p = self.tool("--apply", str(self.main))
+        self.assertTrue(c.exists())
+        self.assertIn("feat/k", self.branches())
+        self.assertIn("does not parse", p.stdout)
 
     def test_no_merged_pr_keeps_branch(self):
         c = self.wt("c", "feat/c")

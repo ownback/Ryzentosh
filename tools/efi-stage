@@ -212,6 +212,8 @@ require_main_checkout("efi-stage")
 if a.apply:
     require_cwd_root("efi-stage", "apply")
     require_lock_pr("efi-stage", a.pr)  # the lock must exist and name the same PR as --pr
+    for _name in ("efi-state.yaml", "efi-history.jsonl"):
+        local_state(_name)  # seed the live local-only files from the frozen tracked copies on first use
     verify_esp()
 
 if a.rollback:

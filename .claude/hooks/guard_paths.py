@@ -10,6 +10,7 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, fail c
 - The same rules apply to commands sent over ssh (the remote command is parsed the same way).
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
+  The prefix applies only to this check, which runs after the path checks; it never unlocks a path block.
 This is a guard rail against mistakes, not a security boundary.
 """
 import os
@@ -72,8 +73,6 @@ if tool != "Bash":
     sys.exit(0)
 
 cmd = inp.get("command", "")
-if "RYZENTOSH_OWNER_APPROVED=1" in cmd:
-    sys.exit(0)
 
 DESTRUCTIVE = re.compile(
     r"\bdiskutil\s+(erase\w*|partitionDisk|zeroDisk|secureErase|reformat|apfs\s+(delete\w*|eraseVolume)|"
@@ -81,10 +80,6 @@ DESTRUCTIVE = re.compile(
     r"\bdd\b[^|;]*\bof=/dev/|\bnvram\s+-c\b|\bfdisk\b.*-[ey]|\bcsrutil\s+(disable|enable|clear)\b|"
     r"\bmkfs(\.\w+)?\b|\bwipefs\b|\bsfdisk\b|\bblkdiscard\b|\bsgdisk\b[^|;]*\s-[Zzodn]\b|"
     r"\bparted\b[^|;]*\b(mklabel|mkpart|rm|resizepart)\b|\befibootmgr\b[^|;]*\s-[BbnoCc]\b")
-if DESTRUCTIVE.search(cmd):
-    block("Destructive disk/NVRAM/SIP command needs explicit owner approval first "
-          "(see efi-and-boot.md approval matrix). After the owner approves in chat, re-run with RYZENTOSH_OWNER_APPROVED=1.")
-
 PROT = re.compile(r"^(/Volumes/NO NAME|/Volumes/BIOS|/System|/Library/(Extensions|LaunchDaemons|LaunchAgents))(/|$)")
 ALL_ARGS_ARE_TARGETS = {"rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chflags", "tee", "truncate", "bless",
                         "PlistBuddy", "/usr/libexec/PlistBuddy", "plutil", "sed", "perl", "xattr", "kmutil", "launchctl"}
@@ -202,5 +197,12 @@ def check_command(c, remote=False, depth=0):
                 check_path(tp, "Bash write" + (" (remote)" if remote else ""))
 
 
+# Path checks first: no prefix or approval ever unlocks ESP/USB/Library writes or the Limine/Linux never-touch paths.
 check_command(cmd)
+
+# RYZENTOSH_OWNER_APPROVED=1 applies only to this destructive-command check (after the path checks above).
+if DESTRUCTIVE.search(cmd) and "RYZENTOSH_OWNER_APPROVED=1" not in cmd:
+    block("Destructive disk/NVRAM/SIP command needs explicit owner approval first (see efi-and-boot.md approval "
+          "matrix). After the owner approves in chat, re-run it with RYZENTOSH_OWNER_APPROVED=1. The prefix only "
+          "covers this destructive-command check; it never unlocks ESP, USB or /Library path writes.")
 sys.exit(0)

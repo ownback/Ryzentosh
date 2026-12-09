@@ -23,6 +23,7 @@ class EfiTools(unittest.TestCase):
         state = self.root / ".agents/state"
         state.mkdir(parents=True)
         (state / "efi-history.jsonl").write_text('{"ts": "frozen"}\n')
+        (state / "efi-state.yaml").write_text("# frozen state\n")
         git(["add", "-A"], self.root)
         git(["commit", "-qm", "tools"], self.root)
         git(["worktree", "add", "-q", str(self.t / "wt")], self.root)
@@ -113,6 +114,10 @@ class EfiTools(unittest.TestCase):
             p = self.tool("efi-stage", *args)
             self.assertNotEqual(p.returncode, 0)
             self.assertIn("is not the internal ESP", p.stderr)
+        # Passing the gate seeds both live local files from the frozen tracked copies.
+        local = self.root / ".agents/state/local"
+        self.assertEqual((local / "efi-history.jsonl").read_text(), '{"ts": "frozen"}\n')
+        self.assertEqual((local / "efi-state.yaml").read_text(), "# frozen state\n")
 
     def test_local_history_seeded_from_frozen_copy(self):
         code = "import sys; sys.path.insert(0, 'tools'); import efi_common; print(efi_common.local_state('efi-history.jsonl'))"

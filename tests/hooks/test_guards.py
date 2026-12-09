@@ -44,6 +44,11 @@ CASES = [
     (bash('plutil -p "/Volumes/BIOS/EFI/OC/config.plist"'), 0, "plutil read"),
     (bash('sed -n 1,5p "/Volumes/NO NAME/limine.conf"'), 0, "sed read limine"),
     (bash("sed -i '' s/a/b/ \"/Volumes/NO NAME/limine.conf\""), 2, "sed -i limine"),
+    # RYZENTOSH_OWNER_APPROVED=1 covers only the destructive-command check, never a path block.
+    (bash('RYZENTOSH_OWNER_APPROVED=1 cp x "/Volumes/BIOS/EFI/OC/config.plist"'), 2, "approved prefix, USB write"),
+    (bash('RYZENTOSH_OWNER_APPROVED=1 rm "/Volumes/NO NAME/limine.conf"'), 2, "approved prefix, limine"),
+    (bash('RYZENTOSH_OWNER_APPROVED=1 cp a.kext "/Library/Extensions/a.kext"'), 2, "approved prefix, /Library"),
+    (bash("RYZENTOSH_OWNER_APPROVED=1 diskutil " + "eraseVolume FAT32 X disk9s1"), 0, "approved destructive"),
 ]
 
 
@@ -58,6 +63,12 @@ class GuardPaths(unittest.TestCase):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("/Volumes/BIOS/EFI/OC/config.plist")))
         self.assertIn("efi-and-boot.md", p.stderr)
         self.assertNotIn("Root Orchestrator", p.stderr)
+        self.assertNotIn("RYZENTOSH_OWNER_APPROVED", p.stderr)  # the prefix is never suggested for path blocks
+
+    def test_destructive_message_scopes_prefix(self):
+        p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("diskutil " + "eraseVolume FAT32 X disk9s1")))
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("never unlocks", p.stderr)
 
 
 if __name__ == "__main__":

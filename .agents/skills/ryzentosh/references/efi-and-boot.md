@@ -12,7 +12,7 @@
 
 **Never touch on the internal ESP:** `EFI/BOOT` (it is **Limine**, not OpenCore), `EFI/limine`, `EFI/Linux`, `EFI/arch`, `limine.conf`, `loader/`, `666a6cbfa3c24f47a6865da2e07f2d64/`. The PreToolUse hook enforces this.
 
-**Live EFI state is local-only** (ADR-0008): `.agents/state/local/efi-state.yaml` (what is on each ESP) and `.agents/state/local/efi-history.jsonl` (one line per stage/rollback, appended by `tools/efi-stage`) live on the staging machine, gitignored, never committed. On first use each is seeded from its tracked namesake in `.agents/state/`, which is **frozen history** (do not edit it; pulls never touch the live files). EFI milestones (staged, promoted, rolled back) go into the control-plane `docs/LLMs/STATE.md` through control-plane PRs. Re-check the UUIDs with `diskutil info` before every write. Disk numbers change between boots.
+**Live EFI state is local-only** (ADR-0008): `.agents/state/local/efi-state.yaml` (what is on each ESP) and `.agents/state/local/efi-history.jsonl` (one line per stage/rollback, appended by `tools/efi-stage`) live on the staging machine, gitignored, never committed. `tools/efi-stage --apply` seeds both from their tracked namesakes in `.agents/state/` on first use (after the lock/`--pr` check, before touching the ESP); the tracked copies are **frozen history** (do not edit them; pulls never touch the live files). EFI milestones (staged, promoted, rolled back) go into the control-plane `docs/LLMs/STATE.md` through control-plane PRs. Re-check the UUIDs with `diskutil info` before every write. Disk numbers change between boots.
 
 ## One EFI change at a time
 

@@ -12,7 +12,7 @@ the worktree is on a branch with a PR). It refuses in a main checkout.
 
 Scans the control-plane main checkout and every Ryzentosh-* main checkout inside it (or the repos given). A linked
 worktree is removed only if ALL hold:
-  - it carries the settled marker;
+  - it carries a settled marker that parses, and its current branch and HEAD commit equal what the marker recorded;
   - `git status --porcelain` is empty;
   - no process has its cwd inside it (Linux: /proc/*/cwd; macOS: lsof -a -d cwd); unknown means in use;
   - it is not a main checkout and not the caller's cwd.
@@ -160,14 +160,27 @@ def main():
             try:
                 with open(marker) as fh:
                     info = json.load(fh)
+                if not isinstance(info, dict) or not info.get("head"):
+                    raise ValueError("no head recorded")
             except Exception:
-                info = {}
+                info = None
 
             def keep(why):
                 nonlocal kept
                 kept += 1
                 say("keep    %s: %s" % (label, why))
 
+            if info is None:
+                keep("settled marker does not parse; inspect %s" % marker)
+                continue
+            cur_branch = br[len("refs/heads/"):] if isinstance(br, str) and br.startswith("refs/heads/") else ""
+            if cur_branch != info.get("branch", ""):
+                keep("on branch %s, but the marker recorded %s" % (cur_branch or "(detached)",
+                                                                   info.get("branch") or "(detached)"))
+                continue
+            if wt.get("HEAD", "") != info["head"]:
+                keep("HEAD moved since it was marked settled (%s -> %s)" % (info["head"][:12], str(wt.get("HEAD"))[:12]))
+                continue
             if inside(caller, path):
                 keep("caller's own cwd")
                 continue
