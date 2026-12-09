@@ -116,11 +116,11 @@ Access log: 43 requests, spaced 10.5 s apart, no 429, 19:56–20:05 UTC on 2026-
 | Date | Sub | Post | Note |
 |---|---|---|---|
 | 2026-12-09 | r/hackintosh | [1ygpxp2 Anathema kernel success on Intel](https://redd.it/1ygpxp2) | 0xfel1x fork of summythq/anathema, Coffee Lake UHD630 Metal PoC; Intel only |
-| 2026-12-09 | r/Ryzentosh | [1ygpwv6 Sequoia 15.3 on EPYC Rome (Zen 2) + Vega 56](https://redd.it/1ygpwv6) | EFI-only doc, Zen 2; no code (EpycSequoia, list only) |
+| 2026-12-09 | r/Ryzentosh | [1ygpwv6 Sequoia 15.3 on EPYC 7551P + Vega 56](https://redd.it/1ygpwv6) | EFI-only doc, Zen 2; no code (EpycSequoia, list only); post says 7551P (Naples, Zen 1); README says EPYC Rome (Zen 2) |
 | 2026-12-09 | r/hackintosh | [1ygrc4k Liberator beta 11](https://redd.it/1ygrc4k), [1ygrcfy NVIDIA driver 3.4.1](https://redd.it/1ygrcfy), [1ygenng RTLAirLink 1.1.0](https://redd.it/1ygenng) | known repos. liberator beta 11 and NVIDIA 3.4.1: installer and firmware-download fixes only; no driver change. RTLAirLink 1.1.0: Realtek, not our hardware |
 | 2026-12-09 | r/hackintosh | [1ygfzms HackBench 0.9.8](https://redd.it/1ygfzms), [1yglkrg OpenCore EFI Auditor 1.2](https://redd.it/1yglkrg) | links dead (404 or malformed); skipped |
 | 2026-12-08 | r/Ryzentosh | [1yfxb68 Radeon 610M on Ryzen 5 7520U](https://redd.it/1yfxb68) | RLuf/hackintosh-radeon-610m-sequoia, Metal 3D on Mendocino (GC 10.3.7); cloned |
-| 2026-12-05 | — | [reddit.com/comments/1ydfhsh](https://reddit.com/comments/1ydfhsh): Metal 3 and HW codec in a Tahoe QEMU VM | Intel Xe3 SR-IOV VF in a VM; lg-macos (NootedYellow parts, ai_use unclear, reuse none) and vibe-nullmoth-xe3-qemu (list only) |
+| 2026-12-05 | r/hackintosh | [reddit.com/comments/1ydfhsh](https://reddit.com/comments/1ydfhsh): Metal 3 and HW codec in a Tahoe QEMU VM | Intel Xe-LP SR-IOV VF in a VM; lg-macos, vibe-nullmoth-xe3-qemu (list only; repo README: Xe3) |
 | 2026-11-29 | r/hackintosh | [1y84utl macOS 27 on AMD via Stambha](https://redd.it/1y84utl) | Ryzen 5 7535HS; stambha (cloned, parked ARM track) |
 | 2026-10-21 | r/hackintosh | [1xbxl5p WCN7850 via OpenBSD qwz](https://redd.it/1xbxl5p) | f0xeri/qwz-macos (list only, WIRELESS) |
 | 2026-11-14 | r/hackintosh | [1xwgqxk 660M Metal](https://redd.it/1xwgqxk) | rthh21/660m-Metal, already registered |
