@@ -9,10 +9,10 @@ threads:
     role: root-orchestrator
     repo: ownback/Ryzentosh
     branch: chore/agent-workflow-v2
-    status: waiting-review
+    status: settled
     started: 2026-12-09
     pr: "Control plane #21; CPU #11; GPU #56; WIRELESS #30; PLATFORM #18; ACPI #9; EFI #40; POST #2"
-    note: "Draft PRs are open for owner review; implementation/status in docs/LLMs/STATE.md."
+    note: "All eight workflow PRs were merged with owner approval; implementation/status in docs/LLMs/STATE.md."
 
   # Rebuilt 2026-12-07 from t3_thread_list (Dell T3). Leads are top-level t3_thread_launch threads in their own project (owner 2026-12-07); reviewer/worker children are not listed.
   - id: mcp:launch:a7693a139416cf686e3f589e9aefeb18c9bdaa592924d44cb43c1db998356ea1
