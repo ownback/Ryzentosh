@@ -11,8 +11,9 @@ Ryzentosh is a clean-room macOS driver project for one AMD PC. The root repo, `o
 
 | Working directory | Role | Responsibility |
 |---|---|---|
-| `~/Projects/Ryzentosh` (main checkout) | Root Orchestrator | Route issue links only: identify target component(s), launch one Issue thread per target, settle. Reads issue metadata only. No investigation, code, reports, state files, merges, or fixes. |
+| `~/Projects/Ryzentosh` (main checkout) | Root Orchestrator | Route links only. Run `tools/prune-worktrees --apply` first, then launch one Issue thread per target (central AI issue), the component's Issue thread (component issue link), or a PR thread on the PR's branch (PR link), and settle. Anything else: one owner question. Reads issue/PR metadata only. No investigation, code, reports, state files, merges, or fixes. |
 | A component worktree (`Ryzentosh-<X>`) or a control-plane worktree (`ownback/Ryzentosh`, outside the main checkout) | Project Architect | Lead one Issue or PR thread. Reason and delegate only: read the issue, handoffs and subagent reports, then decide, plan, coordinate. Work until fixed and settled. |
+| A component main checkout `~/Projects/Ryzentosh/Ryzentosh-<X>` (the owner opened the thread there) | Relauncher | Do not work here. Relaunch the same task as a new thread with `workspaceStrategy: worktree` in the same T3 project, pass the link, and settle. |
 | Started with a focused brief | Worker agent | Do only the brief's task, read only its named inputs, and return a concise report. Never spawn more agents. |
 
 The Project Architect is the planning role. Do not create a second `planner` identity. ADR-0008 is the workflow authority; it amends ADR-0007.
@@ -28,7 +29,7 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 ## Keep context small
 
 - The Orchestrator reads issue metadata and routing fields only. It never loads project code or investigation reports.
-- Architects do not read the codebase, edit files, run builds/tests, do git branch/commit work, or reverse-engineer. `repo-scout` reads code for them; `developer` edits, commits, pushes, and creates the draft PR; `tester` builds and tests; `reviewer` reviews; `reverse-engineer` does RE.
+- Architects read the issue, handoffs, subagent reports, and the shared skill, policies, registry, and templates. They do not read the codebase, edit files, run builds/tests, do git branch/commit work, or reverse-engineer. `repo-scout` reads code for them; `developer` edits, commits, pushes, and creates the draft PR; `tester` builds and tests; `reviewer` reviews; `reverse-engineer` does RE.
 - The Issue thread ends after investigation and a durable handoff. The PR thread receives that handoff, not a copied transcript.
 - Do not dump whole STATE files, logs, binaries, or subagent reports into chat. Put durable evidence in the issue, PR, or a named project note and pass short summaries with links and `file:line` anchors.
 - Launch only relevant investigators. Wait for every launched task before making the decision that depends on it. Workers do not delegate further.
@@ -37,14 +38,14 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 ## Worktrees
 
 - Every Issue and PR thread runs in its own T3 worktree (`workspaceStrategy: worktree`, branch per thread), never in a repo's main checkout. Main checkouts stay on main and are only fetched/pulled; the control-plane main checkout holds the live shared skill and agents.
-- Only one writing subagent (`developer`) works in a thread's worktree at a time; read-only subagents may share it. A second parallel writer uses `isolation: worktree`; a developer merges its result, never by hand.
-- Remove a worktree when its thread settles. Delete a branch only after its worktree is removed.
+- One writing subagent at a time per thread; read-only subagents may share the worktree. Parallel work happens across threads, each in its own worktree.
+- A thread cannot remove the folder it runs in. `tools/prune-worktrees` (dry run by default; `--apply` removes only clean worktrees whose branch was merged or deleted on origin, never the caller's own, never forced) cleans up settled worktrees and their local branches. The Orchestrator runs it at the start of each routing thread; the owner may run it any time.
 
 ## Issue origin and routing
 
 - Human-filed issues live in the component repo. The owner opens a new thread in that component's T3 project with the issue link; that thread is the Issue Architect. No Orchestrator is involved.
 - AI-discovered issues live in `ownback/Ryzentosh` with one or more target components (including `Ryzentosh (control plane)`). The owner sends the link to a new `Ryzentosh Orchestrator` thread, which launches one Issue thread per target and settles. If the target is missing or ambiguous, it asks the owner one question; it does not guess.
-- A project PR links back to a central AI issue with `Fixes ownback/Ryzentosh#N`. Human-origin issues are closed by the component PR using `Fixes #N`.
+- A project PR for a single-target central AI issue uses `Fixes ownback/Ryzentosh#N`. With several targets, each PR uses `Refs ownback/Ryzentosh#N` and the PR thread that merges last closes the issue (or uses `Fixes` in its PR). Human-origin issues are closed by the component PR using `Fixes #N`.
 - Archived repos (`Ryzentosh-iGPU`, `Ryzentosh-AIR`) are read-only and never receive new work.
 
 ## Project Architect workflow
@@ -53,11 +54,11 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 2. Delegate relevant investigation to `repo-scout`, `issue-investigator`, `scout-web`, and `scout-prior-art`. For driver behavior or Apple-owned interfaces, `reverse-engineer` is mandatory before planning. Scouts check external repository licenses and AI-use terms before opening a source; AI-prohibited sources are never read.
 3. Wait for the selected agents. Synthesize evidence, root cause or unknowns, parity target, and acceptance criteria. If the issue is not actionable, record why on the issue and settle without a PR.
 4. Write the implementation plan and test matrix. For architectural, ABI, security, or component-boundary changes, have the developer add or update an ADR.
-5. Have a `developer` create the `fix/` or `feat/` branch and the draft PR. Write the investigation handoff (`.agents/templates/issue-handoff.md`) on the issue. Launch the fresh `<COMP>: PR #N - <title>` thread yourself (`t3_thread_launch`, same component project, `workspaceStrategy: worktree`, PR branch, prompt starting with `/goal`), then settle the Issue thread.
+5. Have a `developer` create and push the `fix/` or `feat/` branch and the draft PR, then switch the Issue worktree off that branch (detached at `origin/main`) so the PR thread can check it out. Write the investigation handoff (`.agents/templates/issue-handoff.md`) on the issue. Launch the fresh `<COMP>: PR #N - <title>` thread yourself (`t3_thread_launch`, same component project, `workspaceStrategy: worktree`, PR branch, prompt starting with `/goal`), then settle the Issue thread.
 6. **PR thread:** use the handoff and branch only. Delegate the bounded implementation to `developer`; delegate verification to `tester`; then ask `reviewer` for a read-only review against the plan, acceptance criteria, and Apple findings.
 7. Test failures return to Developer with evidence. Blocking design findings return to Architect. Small code fixes go to Developer. Non-blocking style suggestions do not restart the pipeline.
 8. When the code is production-ready, mark the PR ready and end with one precise owner review/human test request (`.agents/templates/human-test.md`). A denial loops: revise the plan if needed, then develop, test, review, and ask again.
-9. After the owner's explicit approval, merge into main yourself (squash; never `--delete-branch`), let the linked issue close via its `Fixes` keyword, remove the thread's worktree, delete the branch after the worktree is gone, and settle.
+9. After the owner's explicit approval, in this order: `gh pr merge --squash` (never `--delete-branch`); `git -C <repo main checkout> pull --ff-only` (for a control-plane PR, `~/Projects/Ryzentosh`, so the live skill, agents and hooks update); `git push origin --delete <branch>` (remote only); settle as the last action. The linked issue closes via its keyword. `tools/prune-worktrees` removes the local worktree and branch later.
 
 ## Engineering and safety rules
 
@@ -66,7 +67,7 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 - If a real Mac cannot do it, Ryzentosh does not. If a real Mac can, Ryzentosh targets full parity. Classify macOS, driver, and config behavior only with evidence.
 - Read `.agents/skills/ryzentosh/references/licensing.md` before using any outside project. Study-only means study and reimplement, never copy. Never read AI-prohibited sources. Record provenance for derived material.
 - Never commit serials, SMBIOS identity, MAC addresses, credentials, personal paths, or personal data.
-- Never write to an ESP, `/System`, or `/Library/Extensions` unless your session holds the EFI lock (`tools/efi-lock`, see [EFI safety](references/efi-and-boot.md)). The internal ESP is shared with Linux.
+- Agents write the internal ESP only through `tools/efi-stage`, run by a tester or developer (sonnet or above) whose session holds the EFI lock: acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR. Promotion and every direct ESP, USB or `/Library` write are owner steps until a lock-checking tool exists. `/System` is never written. See [EFI safety](references/efi-and-boot.md). The internal ESP is shared with Linux.
 - macOS stays pinned to 25G241 (26.7.1) unless the owner approves a new build.
 
 ## Durable state

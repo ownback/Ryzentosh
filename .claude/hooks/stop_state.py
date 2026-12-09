@@ -9,9 +9,10 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from ryz_common import ROOT, git, read_input, role_for  # noqa: E402
+from ryz_common import git, read_input, role_for  # noqa: E402
 
 data = read_input()
 if data.get("stop_hook_active"):
@@ -26,16 +27,22 @@ if not top:
 if not git(["status", "--porcelain"], top).strip():
     sys.exit(0)
 
-# One reminder per session: remember it in a gitignored marker (.agents/state/session-*.json).
+# One reminder per session: remember it in a marker under this repo's git dir (falls back to the system temp dir).
+# Without a session_id, stop_hook_active (above) still limits it to one block per stop.
 sid = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("session_id") or ""))[:80]
-marker = ROOT / ".agents/state" / ("session-%s.json" % sid) if sid else None
-if marker is not None:
-    if marker.exists():
+if sid:
+    name = "ryzentosh-stop-%s" % sid
+    gitdir = git(["rev-parse", "--absolute-git-dir"], top).strip()
+    dirs = [d for d in (gitdir, tempfile.gettempdir()) if d]
+    if any(os.path.exists(os.path.join(d, name)) for d in dirs):
         sys.exit(0)
-    try:
-        marker.write_text(json.dumps({"stop_reminder": True}) + "\n")
-    except OSError:
-        pass
+    for d in dirs:
+        try:
+            with open(os.path.join(d, name), "w") as fh:
+                fh.write("1\n")
+            break
+        except OSError:
+            continue
 
 print(json.dumps({
     "decision": "block",

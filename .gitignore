@@ -11,6 +11,9 @@
 /staging/
 /temp/
 .agents/state/locks/*.lock
+# Local-only EFI state (ADR-0008): kept on disk on each machine, never committed; milestones go into STATE via PRs.
+.agents/state/efi-state.yaml
+.agents/state/efi-history.jsonl
 .agents/state/session-*.json
 
 # Claude Code local files
@@ -22,3 +25,6 @@
 ._*
 *.swp
 tools/bin/
+
+# Python bytecode
+__pycache__/

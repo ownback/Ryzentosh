@@ -12,14 +12,17 @@ Human-filed issue (component repo)        AI-filed issue (ownback/Ryzentosh, 1+ 
 <COMP>: Issue #N - <title>  (Project Architect, own worktree; reasons and delegates only)
   ├─ Repo Scout · Issue Investigator · Web Scout · Prior-art Scout
   ├─ Apple Reverse Engineer (required before relevant driver plans)
-  ├─ Developer creates branch + draft PR
+  ├─ Developer creates + pushes branch and draft PR, detaches the Issue worktree
   └─ handoff on the issue → launches the PR thread itself → settles
        ▼
 <COMP>: PR #N - <title>  (Project Architect, own worktree on the PR branch)
   ├─ Developer → Tester → independent Reviewer (revision loops as needed)
   ├─ PR ready + one owner review/human test request (denial loops)
-  └─ after explicit owner approval: squash merge, issue closes via Fixes,
-     worktree removed, branch deleted, thread settled
+  └─ after explicit owner approval: squash merge → main checkout pull --ff-only
+     → remote branch deleted → thread settled (issue closes via Fixes/Refs rule)
+
+tools/prune-worktrees (Orchestrator at each routing thread, or the owner): removes
+settled clean worktrees and their local branches
 ```
 
 The Project Architect is the planner and technical lead. There is no separate Planner persona. The Root Orchestrator performs no investigation, design, implementation, testing, review, state writing, or merging.
@@ -41,6 +44,8 @@ The Project Architect is the planner and technical lead. There is no separate Pl
 
 - `.claude/hooks/session_start.py` injects only the role banner and EFI-lock status. Agents read state on demand.
 - Path/secret guards remain active. The Stop hook no longer asks for STATE edits; in a worktree with uncommitted changes it reminds the thread once per session to commit via the developer, hand off on the issue/PR, and settle.
-- Shared hooks and `/ryzentosh` skill are linked into component repositories through `tools/link-shared.sh`.
+- Shared hooks and `/ryzentosh` skill are linked into component repositories through `tools/link-shared.sh` (a no-op success in control-plane worktrees, where they are tracked).
 - T3 project IDs and repo locations are registered in `.agents/registry/projects.yaml`.
+- `tools/prune-worktrees` removes settled thread worktrees and local branches (dry run by default).
+- `tools/efi-lock` and `tools/efi-stage` run only from the control-plane main checkout on the staging machine; `efi-state.yaml` and `efi-history.jsonl` are local-only.
 - `tools/new-project.py` creates future component repositories with the current Architect role and issue/PR conventions.

@@ -40,7 +40,7 @@ def role_for(cwd):
         # A control-plane worktree (origin ownback/Ryzentosh, no -<X> suffix) is a control-plane Project Architect
         # (ADR-0008); only the main checkout ROOT is the Root Orchestrator.
         url = git(["remote", "get-url", "origin"], str(p)).strip()
-        m = re.search(r"ownback/Ryzentosh(?:-([A-Za-z]+))?(?:\.git)?/?$", url)
+        m = re.search(r"(?:^|[/:])ownback/Ryzentosh(?:-([A-Za-z0-9]+))?(?:\.git)?/?$", url, re.I)
         if m:
             return "project-architect", ("Ryzentosh-" + m.group(1)) if m.group(1) else "Ryzentosh"
         return "outside", None
@@ -51,6 +51,9 @@ def role_for(cwd):
         return "project-architect", parts[0]
     if parts[0] == ".worktrees" and len(parts) > 1:
         return "project-architect", parts[1].split("--")[0]
+    if parts[:2] == (".claude", "worktrees"):
+        # Claude Code worktrees of the control plane are never the Root Orchestrator.
+        return "project-architect", "Ryzentosh"
     return "root-orchestrator", None
 
 

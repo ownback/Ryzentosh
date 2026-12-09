@@ -97,7 +97,7 @@ License: {lic}. Third-party code and its origins are listed in [PROVENANCE.md](P
 - Scope: {scope}
 - Memory: `docs/LLMs/BRIEF.md` (what this repo is for), `STATE.md` (now), `ARCHITECTURE.md`, `INTERFACES.md`, `TESTPLAN.md`, `decisions/ADR-*`.
 - Global rules, roles, pipeline, EFI safety, models, licensing: `~/Projects/Ryzentosh/.agents/skills/ryzentosh/` (symlinked at `.agents/skills/ryzentosh`).
-- Never write to an ESP or the live system unless your session holds the EFI lock for a staging task (efi-and-boot.md).
+- Never write to an ESP or the live system directly. EFI candidates are staged only through the control plane's `tools/efi-stage` with the EFI lock held (efi-and-boot.md).
 - Rule: work until fixed and settled; keep conversations short for the sake of the context. Issue and PR threads run in their own worktrees.
 - License {lic}: keep SPDX headers and update `PROVENANCE.md` for any derived code.
 - `docs/LLMs/STATE.md` is updated by the developer inside the PR that changes this component.

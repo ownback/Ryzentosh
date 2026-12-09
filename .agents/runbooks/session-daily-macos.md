@@ -10,8 +10,8 @@ For the T3 Code agent on the owner's **daily** macOS: the iCloud install, booted
 Privacy: no serial numbers, hardware UUIDs, MAC addresses, Apple ID or personal names in any output; redact them as `<redacted>`.
 
 ## 0. Sync (2 min)
-1. `cd` to the control-plane clone on this disk (normally `~/Projects/Ryzentosh`), then `git pull --ff-only`. Run `/ryzentosh`. **You're a session worker, not the Orchestrator.**
-2. That clone holds a stale EFI lock from PR #25 (2026-12-05). Run `tools/efi-lock status`; if it still shows PR #25, `tools/efi-lock release`. The lock is per clone, so this doesn't affect the bench.
+1. `cd` to the control-plane clone on this disk (normally `~/Projects/Ryzentosh`), then `git pull --ff-only`. Run `/ryzentosh`. **You're a session worker with the brief below, not an Orchestrator or Architect.**
+2. That clone holds a stale EFI lock from PR #25 (2026-12-05). Run `tools/efi-lock status`; if it still shows PR #25, `tools/efi-lock release --pr <the PR shown by status>`. The lock is per clone, so this doesn't affect the bench.
 3. Mount the internal ESP: `sudo -n /usr/local/libexec/ryzentosh-priv mount internal`. It shows up as `/Volumes/NO NAME`. If the helper refuses, write "no ESP access" in your final message and keep results in `~/ryzentosh-session/` instead.
 4. `mkdir -p ~/ryzentosh-session && cp -R "/Volumes/NO NAME/RYZENTOSH-BRIDGE/files/rb0010" ~/ryzentosh-session/`. That folder holds the prebuilt `macos-gpu-probe` binary, `macos-gpu-probe.sh` and `web-gpu-report.html`.
 
@@ -53,7 +53,7 @@ The daily runs the live stack the owner uses every day: Vermilion, UTBMap/USBToo
   - anything that looks broken compared with a real Mac;
   - anything unexpected.
 - Then `sudo -n /usr/local/libexec/ryzentosh-priv unmount internal`.
-- Tell the owner in chat that you're done. The Orchestrator collects the outbox at the next dev-bench boot.
+- Tell the owner in chat that you're done. The thread that owns this bridge task collects the outbox at the next dev-bench boot.
 
 ## Owner's message (paste into the T3 agent on the daily macOS)
 > You are a Ryzentosh session agent on my daily macOS (read-only, it's my personal install). In the control-plane clone run `git pull --ff-only`, then follow `.agents/runbooks/session-daily-macos.md` exactly. Don't change, install or reboot anything; ask me only if something needs a change. Tell me when DONE is written.

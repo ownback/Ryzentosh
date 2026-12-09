@@ -12,7 +12,7 @@ models:
 defaults:
   ultracode: false   # off everywhere: it fans out many agents, against the small-context rule
   fastMode: false
-  advisorModel: opus # experimental; set in .claude/settings.json (see rules)
+  advisorModel: opus # experimental; set in each repo's .claude/settings.json (see rules)
 
 roles:
   root-orchestrator: { model: haiku, effort: low }
@@ -37,4 +37,5 @@ rules:
   - Reverse engineering of Apple behavior/interfaces is required before planning affected driver work; send findings to both Architect and Reviewer.
   - Escalate effort when evidence shows the current reasoning is insufficient; routine edits do not use max. Max is used only when the owner asks.
   - ultracode and fastMode stay off everywhere.
-  - "/advisor (experimental): .claude/settings.json sets advisorModel: opus. Subagents inherit it with a pairing check: the advisor must rank at or above the caller; sessions where it ranks lower run without it. tools/link-shared.sh copies settings.json into a component worktree only if that worktree has none, so existing component settings keep their own value. Disable it (/advisor off, or remove the key) if plan usage spikes."
+  - "/advisor (experimental): advisorModel: opus is set in each repo's .claude/settings.json. Subagents inherit it with a pairing check: the advisor must rank at or above the caller; sessions where it ranks lower run without it. Disable it (/advisor off, or remove the key) if plan usage spikes."
+  - EFI staging (tools/efi-stage) is done only by a tester or developer running on sonnet or above.

@@ -2,9 +2,11 @@
 """PreToolUse guard for writes to ESPs, /System and /Library/Extensions.
 
 Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md):
-- Internal ESP: never-touch paths are always blocked. Writable paths need the EFI lock held by the root orchestrator.
+- Internal ESP: never-touch paths are always blocked. Writable paths need the EFI lock and a control-plane main-checkout session.
 - USB known-good ESP: writes need the EFI lock (promotion only).
-- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons: need the EFI lock (root orchestrator).
+- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons: need the EFI lock and a main-checkout session.
+- Policy (ADR-0008) is stricter: agents stage only via tools/efi-stage; promotion and other direct ESP/USB/Library writes
+  are owner steps until a lock-checking tool exists.
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
 This is a guard rail against mistakes, not a security boundary.
@@ -46,18 +48,21 @@ def check_path(path, how, lock_ok=None):
         if rel.startswith("RYZENTOSH-BRIDGE"):
             return
         if not lock_ok():
-            block("%s on '%s' needs the EFI lock held by the Root Orchestrator (tools/efi-lock acquire)." % (how, path))
+            block("%s on '%s' is blocked: agents write the internal ESP only through tools/efi-stage with the EFI lock held. "
+                  "See .agents/skills/ryzentosh/references/efi-and-boot.md." % (how, path))
         return
     if base == ESP_USB:
         if not lock_ok():
-            block("%s on the known-good USB '%s' needs the EFI lock (promotion only)." % (how, path))
+            block("%s on the known-good USB '%s' is blocked: promotion is an owner step until a lock-checking tool exists. "
+                  "See .agents/skills/ryzentosh/references/efi-and-boot.md." % (how, path))
         return
     if path.startswith("/System/") or path == "/System":
         block("%s on '%s': /System is sealed. Never write there." % (how, path))
     for p in ("/Library/Extensions", "/Library/LaunchDaemons", "/Library/LaunchAgents"):
         if path.startswith(p):
             if not lock_ok():
-                block("%s on '%s' changes the live system; it needs the EFI lock held by the Root Orchestrator." % (how, path))
+                block("%s on '%s' changes the live system and is blocked: it is an owner step until a lock-checking tool exists. "
+                      "See .agents/skills/ryzentosh/references/efi-and-boot.md." % (how, path))
 
 
 if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
@@ -189,7 +194,8 @@ def ssh_split(seg):
 
 
 def remote_lock(host):
-    """The Root Orchestrator (here, by cwd) holds the EFI lock in the remote checkout (tools/efi-lock runs there)."""
+    """Lock check for a remote (ssh) write: the session is the control-plane main checkout by cwd and the EFI lock exists in
+    the remote main checkout (tools/efi-lock runs there). Logic unchanged by ADR-0008."""
     def ok():
         if role_for(cwd)[0] != "root-orchestrator":
             return False

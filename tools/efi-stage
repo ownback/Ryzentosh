@@ -5,6 +5,10 @@
   tools/efi-stage <candidate-OC-dir> --apply         # real: needs the EFI lock; writes only EFI/OC and EFI/OC.prev
   tools/efi-stage --rollback --apply                 # restore EFI/OC.prev -> EFI/OC (keeps the failed tree as EFI/OC.bad)
 
+Run it only from the control-plane main checkout on the staging machine (it refuses to run from a worktree copy).
+The EFI lock (tools/efi-lock) is acquired before staging and released only after promotion or rollback, by a session
+of the same PR. Promotion to the USB is an owner step until a lock-checking promote tool exists (efi-and-boot.md).
+
 <candidate-OC-dir> is an `OC` folder (OpenCore.efi, config.plist, ACPI/, Drivers/, Kexts/, ...), usually a checkout
 of Ryzentosh-EFI's EFI/OC with the new kext release dropped in. The private SMBIOS identity from .private/smbios.json
 is inserted into the staged config.plist (the public repo only has placeholders). Nothing outside EFI/OC* is touched.
@@ -197,11 +201,27 @@ ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-o
 ap.add_argument("--accept-patch-change", default="", help="reason for staging a Kernel/Patch that differs from the live config (recorded)")
 a = ap.parse_args()
 
+
+def _git_dir(flag):
+    try:
+        out = subprocess.run(["git", "rev-parse", flag], cwd=str(ROOT), capture_output=True, text=True,
+                             timeout=20).stdout.strip()
+    except Exception:
+        return None
+    return (ROOT / out).resolve() if out else None
+
+
+# Never run from a worktree copy: the lock, backups-local/ and .private/ live only in the main checkout (ADR-0008).
+_gd, _cd = _git_dir("--git-dir"), _git_dir("--git-common-dir")
+if _gd is None or _cd is None or _gd != _cd:
+    die("refusing to run from a worktree copy (%s). Run tools/efi-stage from the control-plane main checkout on the "
+        "staging machine (e.g. cd ~/Projects/Ryzentosh)." % ROOT)
+
 if a.apply:
     if Path(os.getcwd()).resolve() != ROOT:
         die("apply runs only from the control-plane main checkout (run from %s)" % ROOT)
     if not LOCK.exists():
-        die("EFI lock not held. Run tools/efi-lock acquire --pr <url> --reason <...> first.")
+        die("EFI lock not held. Acquire it before staging: tools/efi-lock acquire --pr <url> --reason <...>.")
     verify_esp()
 
 if a.rollback:
@@ -260,4 +280,4 @@ if sha_tree(current) != hashes:
 subprocess.run(["sync"])
 shutil.rmtree(work)
 record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text())})
-print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: ping the owner to boot internal (F8)." % backup)
+print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: the PR thread asks the owner to boot internal (F8)." % backup)
