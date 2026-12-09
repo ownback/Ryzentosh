@@ -1,6 +1,15 @@
 # STATE (control plane)
 
-Updated: 2026-12-09 by the Root Orchestrator workflow migration. Entries below the migration note are preserved historical snapshots and may describe superseded roles or stale thread status; consult ADR-0007 and the current T3 ledger for workflow authority.
+Updated: 2026-12-09 by the ADR-0008 control-plane PR. Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007), and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
+
+## 2026-12-09 18:19Z — ADR-0008: settle-driven short threads (control-plane PR, opus-5-5)
+
+- **Owner rules recorded** in `.agents/decisions/ADR-0008-settle-driven-threads.md`: "Work until fixed and settled; keep conversations short for the sake of the context." The sidebar is an inbox: every thread settles, or ends with one precise owner question, or is still working.
+- **Flows:** human issues start with an owner-opened `<COMP>: Issue #N` thread in the component project; AI issues (here, one or more targets incl. `Ryzentosh (control plane)`) go to a short `Ryzentosh Orchestrator` thread that launches one Issue thread per target and settles. The Issue Architect launches the `<COMP>: PR #N` thread itself; the PR Architect merges after explicit owner approval, removes its worktree, deletes the branch, settles.
+- **Lazy roles:** Orchestrator (haiku/low) routes links only; Architects only reason and delegate. One worktree per thread; one writer per worktree (`isolation: worktree` for a parallel writer).
+- **State:** `.agents/state/threads.yaml` frozen. Component STATE rides in component PRs. `/goal` first line in launch prompts; `/advisor` opus enabled as experimental; models.yaml and agent frontmatter updated.
+- **EFI lock:** policy now lets the staging session (PR thread tester/developer) hold it via `tools/efi-lock`/`tools/efi-stage` run from the control-plane main checkout; `guard_paths.py` is unchanged (gap documented in the PR).
+- **Next:** owner review of this PR. The component repos' CLAUDE/AGENTS/BRIEF still carry ADR-0007 wording (listed in the PR report); they change through component Issue/PR threads.
 
 ## 2026-12-09 17:41Z — Owner-approved docs merges (Root Orchestrator, opus-5-5/high)
 

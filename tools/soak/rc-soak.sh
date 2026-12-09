@@ -3,7 +3,7 @@
 # Read-only except for its own log directory. One sample per call; the loop mode samples every INTERVAL seconds.
 #   sh rc-soak.sh sample              # one sample, appended to $OUT/samples.log
 #   nohup sh rc-soak.sh loop 1800 >/dev/null 2>&1 &
-# Each sample is one block starting with "=== <UTC time>". Pass rules (judged by the Orchestrator):
+# Each sample is one block starting with "=== <UTC time>". Pass rules (judged by the PR thread's tester):
 #   boottime constant (an unexpected reboot = panic signal under csr 0 + DisableVariableWrite), boot state and kext set
 #   unchanged, no new panic/crash/hang reports, WindowServer pid constant, Wi-Fi associated, BT on, usbmap ok, CPU
 #   p-checks 0 failed. Identity data is never printed: no MACs, serials, SSIDs or addresses.

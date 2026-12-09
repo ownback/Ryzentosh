@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independently reviews a completed change for correctness, clarity, and maintainability.
+description: Independently reviews a completed change for correctness, clarity, and maintainability. Default fable/high; xhigh for kernel/driver code; opus when the Developer used fable.
 tools: Read,Grep,Glob,Bash
 model: fable
 effort: high

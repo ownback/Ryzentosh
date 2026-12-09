@@ -2,7 +2,7 @@
 # RB-0010 Linux GPU API probe (Omarchy on the Ryzentosh machine, booted via Limine).
 #
 # Read-only. Installs nothing, changes no setting, writes only to a private temp dir that it deletes.
-# Missing tools are reported as "MISSING: <tool> (package)" so the Orchestrator can decide on installs.
+# Missing tools are reported as "MISSING: <tool> (package)" so the owning thread can decide on installs.
 # No identity output: every line goes through scrub (UUIDs, serials, MACs, private IPv4, EDID serial
 # fields and the home path are dropped or masked). Mesa may still write its per-user shader cache.
 #

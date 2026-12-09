@@ -8,3 +8,5 @@
 - Pass/fail criteria:
 - Safe rollback or recovery steps:
 - Where to report results:
+
+Post this as the PR thread's last message (one request). The thread stays unsettled only while it waits for this answer.

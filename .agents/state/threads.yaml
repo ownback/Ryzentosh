@@ -1,7 +1,8 @@
+# FROZEN historical record since ADR-0008 (2026-12-09). Do not update it. The live ledger is the T3 sidebar plus GitHub issues/PRs; handoffs live on the issue/PR.
 # T3 thread ledger. Entries with role: project-lead are pre-ADR-0007 records, all settled on 2026-12-09; open work is in the ADR-0007 entries at the end.
-# Root Orchestrator owns this file. Keep entries concise; worker child threads and transcripts do not belong here.
-# For new work use role: root-orchestrator, project-architect, or worker; record separate Issue and PR top-level threads.
-# Record any deviation from models.yaml (model, effort, compaction/context settings, runtime mode) in the entry's note, with the reason.
+# (Historical) The Root Orchestrator owned this file under ADR-0007. Worker child threads and transcripts were never recorded here.
+# (Historical) ADR-0007 entries used role: root-orchestrator, project-architect, or worker, with separate Issue and PR top-level threads.
+# (Historical) Deviations from models.yaml were recorded in each entry's note.
 # status: running | waiting-review | waiting-test | blocked | done | settled
 threads:
   - id: 854d35ad-3f0c-4770-bd84-82772b1b2fd1

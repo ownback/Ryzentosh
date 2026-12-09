@@ -10,9 +10,12 @@ data = read_input()
 cwd = data.get("cwd") or os.getcwd()
 role, project = role_for(cwd)
 if role == "root-orchestrator":
-    message = "ROOT ORCHESTRATOR: route issues, coordinate fresh component threads, track status, and merge only after explicit owner approval. Delegate investigation and engineering. Read .agents/skills/ryzentosh/SKILL.md."
+    message = ("ROOT ORCHESTRATOR (ADR-0008): route links only, launch Issue thread(s), settle. Read issue metadata only; "
+               "no investigation, code, state files or merges. Read .agents/skills/ryzentosh/SKILL.md.")
 elif role == "project-architect":
-    message = "PROJECT ARCHITECT (%s): own technical investigation and plan; delegate bounded research, implementation, testing, and review. Wait for required reports. Read the shared Ryzentosh skill and this project's brief/state. Never merge." % project
+    message = ("PROJECT ARCHITECT (%s, ADR-0008): reason and delegate only; work until fixed and settled. Subagents read code, "
+               "edit, commit, build, test, review and reverse-engineer. Merge only after explicit owner approval. "
+               "Read the shared Ryzentosh skill." % project)
 else:
     sys.exit(0)
 lock = lock_info()

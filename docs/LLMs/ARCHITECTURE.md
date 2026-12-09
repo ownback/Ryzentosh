@@ -1,41 +1,46 @@
 # Agent development environment architecture
 
+Authority: ADR-0008 (amends ADR-0007). Rule: "Work until fixed and settled; keep conversations short for the sake of the context."
+
 ```text
-Owner
-  │ issue URL + explicit approval at the final gate
-  ▼
-Root Orchestrator (~/Projects/Ryzentosh; low-context coordinator)
-  │ fresh Project: Issue thread in owning component T3 project
-  ▼
-Project Architect (technical lead; owns evidence, decisions, plan)
+Human-filed issue (component repo)        AI-filed issue (ownback/Ryzentosh, 1+ targets)
+  │ owner opens a thread in the             │ owner opens "Ryzentosh Orchestrator" in ~/Projects/Ryzentosh
+  │ component's T3 project, sends link      ▼
+  │                                       Root Orchestrator (haiku/low): reads metadata, launches one
+  │                                         Issue thread per target, settles
+  ▼                                         ▼
+<COMP>: Issue #N - <title>  (Project Architect, own worktree; reasons and delegates only)
   ├─ Repo Scout · Issue Investigator · Web Scout · Prior-art Scout
   ├─ Apple Reverse Engineer (required before relevant driver plans)
-  └─ branch + draft PR + concise durable handoff
-       │ fresh Project: PR thread, no copied transcript
-       ├─ Developer → Tester → independent Reviewer (revision loops as needed)
-       └─ owner hardware test + GitHub review + explicit approval
-            ▼
-       Root Orchestrator merges and settles coordination records
+  ├─ Developer creates branch + draft PR
+  └─ handoff on the issue → launches the PR thread itself → settles
+       ▼
+<COMP>: PR #N - <title>  (Project Architect, own worktree on the PR branch)
+  ├─ Developer → Tester → independent Reviewer (revision loops as needed)
+  ├─ PR ready + one owner review/human test request (denial loops)
+  └─ after explicit owner approval: squash merge, issue closes via Fixes,
+     worktree removed, branch deleted, thread settled
 ```
 
-The Project Architect is the planner and technical lead. There is no separate Planner persona. Root Orchestrator performs no investigation, design, implementation, testing, or review.
+The Project Architect is the planner and technical lead. There is no separate Planner persona. The Root Orchestrator performs no investigation, design, implementation, testing, review, state writing, or merging.
 
 ## State and ownership
 
 | Record | Owner | Purpose |
 |---|---|---|
-| `docs/LLMs/STATE.md` | Root Orchestrator | Global current status and control-plane migration notes |
-| `docs/LLMs/ROADMAP.md` | Root Orchestrator | Cross-project direction |
-| `.agents/state/threads.yaml` | Root Orchestrator | Compact index of current T3 issue/PR threads; historical records remain preserved |
-| `.agents/registry/projects.yaml` | Root Orchestrator | Component paths and T3 project IDs |
-| `.agents/policies/models.yaml` | Owner/Orchestrator | Claude-only role defaults |
-| `Ryzentosh-X/docs/LLMs/{BRIEF,STATE,ARCHITECTURE,INTERFACES,TESTPLAN}.md` | Project Architect | Component memory and technical facts |
-| Issue/PR body and linked notes | Project Architect | Durable evidence, plan, acceptance, and short stage handoffs |
+| T3 sidebar + GitHub issues/PRs | Every thread | Live ledger: what is working, what needs the owner, handoffs as comments |
+| `docs/LLMs/STATE.md` | Control-plane PRs | Global current status; changed only by control-plane PRs |
+| `docs/LLMs/ROADMAP.md` | Control-plane PRs | Cross-project direction |
+| `.agents/state/threads.yaml` | nobody (frozen) | Historical thread index, frozen since ADR-0008 |
+| `.agents/registry/projects.yaml` | Control-plane PRs | Component paths and T3 project IDs |
+| `.agents/policies/models.yaml` | Owner, via control-plane PRs | Claude-only role defaults |
+| `Ryzentosh-X/docs/LLMs/{BRIEF,STATE,ARCHITECTURE,INTERFACES,TESTPLAN}.md` | Developer, inside the component PR | Component memory and technical facts; the PR thread resolves STATE conflicts before merge |
+| Issue/PR comments and linked notes | Project Architect | Durable evidence, plan, acceptance, and short stage handoffs |
 
 ## Hooks and tools
 
 - `.claude/hooks/session_start.py` injects only the role banner and EFI-lock status. Agents read state on demand.
-- Path/secret guards and the stop write-back hook remain active.
+- Path/secret guards remain active. The Stop hook no longer asks for STATE edits; in a worktree with uncommitted changes it reminds the thread once per session to commit via the developer, hand off on the issue/PR, and settle.
 - Shared hooks and `/ryzentosh` skill are linked into component repositories through `tools/link-shared.sh`.
 - T3 project IDs and repo locations are registered in `.agents/registry/projects.yaml`.
 - `tools/new-project.py` creates future component repositories with the current Architect role and issue/PR conventions.

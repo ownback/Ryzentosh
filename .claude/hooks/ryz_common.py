@@ -37,10 +37,12 @@ def role_for(cwd):
         rel = p.relative_to(ROOT)
     except ValueError:
         # Worktrees live outside ROOT (T3: ~/Projects/worktrees/<project>/<branch>). Identify them by remote.
+        # A control-plane worktree (origin ownback/Ryzentosh, no -<X> suffix) is a control-plane Project Architect
+        # (ADR-0008); only the main checkout ROOT is the Root Orchestrator.
         url = git(["remote", "get-url", "origin"], str(p)).strip()
-        m = re.search(r"ownback/(Ryzentosh-[A-Za-z]+)", url)
+        m = re.search(r"ownback/Ryzentosh(?:-([A-Za-z]+))?(?:\.git)?/?$", url)
         if m:
-            return "project-architect", m.group(1)
+            return "project-architect", ("Ryzentosh-" + m.group(1)) if m.group(1) else "Ryzentosh"
         return "outside", None
     parts = rel.parts
     if not parts:

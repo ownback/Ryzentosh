@@ -1,4 +1,4 @@
-# EFI state. Updated by tools/efi-stage and the Root Orchestrator. Re-verify UUIDs with `diskutil info` before any write.
+# EFI state. Updated by tools/efi-stage and the staging session (ADR-0008). Re-verify UUIDs with `diskutil info` before any write.
 known_good:
   device: USB "BIOS" (MBR/FAT32, ~7.8 GB)
   volume_uuid: 09529A66-EA62-3722-B753-6172ED2D3E2F

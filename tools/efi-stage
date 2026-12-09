@@ -199,7 +199,7 @@ a = ap.parse_args()
 
 if a.apply:
     if Path(os.getcwd()).resolve() != ROOT:
-        die("only the Root Orchestrator may apply (run from %s)" % ROOT)
+        die("apply runs only from the control-plane main checkout (run from %s)" % ROOT)
     if not LOCK.exists():
         die("EFI lock not held. Run tools/efi-lock acquire --pr <url> --reason <...> first.")
     verify_esp()
