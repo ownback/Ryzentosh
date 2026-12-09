@@ -1,43 +1,23 @@
 #!/usr/bin/python3
 """EFI lock (ADR-0008). Held by the session doing the staging: the tester or developer (sonnet or above) of the PR
-thread under test. Acquire it before staging; release it only after promotion or rollback, from a session working on
-the same PR (release needs --pr matching the lock).
+thread under test. Acquire the EFI lock before staging; release it only after promotion or rollback, from a session
+of the same PR (release needs --pr matching the lock).
 
 Run it from the control-plane main checkout on the staging machine (cwd = control-plane root), never from a worktree
 copy, so the lock file has exactly one location.
 
   tools/efi-lock status
-  tools/efi-lock acquire --pr <url or owner/repo#N> --reason "<one line>"
+  tools/efi-lock acquire --pr <https://github.com/O/R/pull/N | O/R#N> --reason "<one line>"
   tools/efi-lock release --pr <same PR as the lock>
 """
 import argparse
-import datetime
 import json
 import os
-import re
-import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-LOCK = ROOT / ".agents/state/locks/efi.lock"
-
-
-def git_dir(flag):
-    try:
-        out = subprocess.run(["git", "rev-parse", flag], cwd=str(ROOT), capture_output=True, text=True,
-                             timeout=20).stdout.strip()
-    except Exception:
-        return None
-    return (ROOT / out).resolve() if out else None
-
-
-def pr_key(ref):
-    """Normalise https://github.com/O/R/pull/N, O/R#N and O/R/pull/N to 'o/r#n' for comparison."""
-    ref = ref.strip().rstrip("/")
-    m = re.search(r"([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:/pull/|#)(\d+)$", ref)
-    return ("%s/%s#%s" % m.groups()).lower() if m else ref.lower()
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from efi_common import LOCK, pr_key, require_cwd_root, require_main_checkout, utc_now, valid_pr  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("cmd", choices=["status", "acquire", "release"])
@@ -45,38 +25,45 @@ ap.add_argument("--pr", default="")
 ap.add_argument("--reason", default="")
 a = ap.parse_args()
 
-gd, cd = git_dir("--git-dir"), git_dir("--git-common-dir")
-if gd is None or cd is None or gd != cd:
-    sys.exit("efi-lock: refusing to run from a worktree copy (%s). Run tools/efi-lock from the control-plane main "
-             "checkout on the staging machine (e.g. cd ~/Projects/Ryzentosh)." % ROOT)
+require_main_checkout("efi-lock")
 
 if a.cmd == "status":
     print(LOCK.read_text() if LOCK.exists() else "free")
     sys.exit(0)
 
-if Path(os.getcwd()).resolve() != ROOT:
-    sys.exit("efi-lock: run from the control-plane main checkout (cwd %s) to %s the EFI lock." % (ROOT, a.cmd))
+require_cwd_root("efi-lock", "%s the EFI lock" % a.cmd)
 
 if a.cmd == "acquire":
-    if LOCK.exists():
-        sys.exit("efi-lock: already held:\n" + LOCK.read_text())
     if not a.pr or not a.reason:
         sys.exit("efi-lock: --pr and --reason are required (one EFI change = one PR).")
+    if not valid_pr(a.pr):
+        sys.exit("efi-lock: --pr must be https://github.com/<owner>/<repo>/pull/<N> or <owner>/<repo>#<N>, not %r."
+                 % a.pr)
     LOCK.parent.mkdir(parents=True, exist_ok=True)
-    LOCK.write_text(json.dumps({"holder": "staging-session", "pr": a.pr, "reason": a.reason,
-                                "created": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")}, indent=1) + "\n")
-    print("efi-lock: acquired")
-else:
-    if not LOCK.exists():
-        print("efi-lock: already free")
-        sys.exit(0)
-    if not a.pr:
-        sys.exit("efi-lock: release needs --pr <the PR that holds the lock>:\n" + LOCK.read_text())
     try:
-        held = json.loads(LOCK.read_text()).get("pr", "")
-    except Exception:
-        sys.exit("efi-lock: lock file is unreadable; ask the owner to inspect and remove %s by hand." % LOCK)
-    if pr_key(held) != pr_key(a.pr):
-        sys.exit("efi-lock: lock is held for %s, not %s. Only a session of the same PR releases it." % (held, a.pr))
-    LOCK.unlink()
-    print("efi-lock: released")
+        fd = os.open(str(LOCK), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)  # atomic: fails if the lock exists
+    except FileExistsError:
+        sys.exit("efi-lock: already held:\n" + LOCK.read_text())
+    with os.fdopen(fd, "w") as fh:
+        fh.write(json.dumps({"holder": "staging-session", "pr": a.pr.strip(), "reason": a.reason,
+                             "created": utc_now()}, indent=1) + "\n")
+    print("efi-lock: acquired")
+    sys.exit(0)
+
+# release
+if not LOCK.exists():
+    print("efi-lock: already free")
+    sys.exit(0)
+try:
+    data = json.loads(LOCK.read_text())
+except Exception:
+    sys.exit("efi-lock: the lock file %s is unreadable; the owner must inspect and remove it by hand." % LOCK)
+held = data.get("pr") if isinstance(data, dict) else None
+if not held:
+    sys.exit("efi-lock: the lock file %s has no PR (legacy lock); the owner must inspect and remove it by hand." % LOCK)
+if not a.pr:
+    sys.exit("efi-lock: release needs --pr <the PR that holds the lock>:\n" + LOCK.read_text())
+if pr_key(held) != pr_key(a.pr):
+    sys.exit("efi-lock: the lock is held for %s, not %s. Only a session of the same PR releases it." % (held, a.pr))
+LOCK.unlink()
+print("efi-lock: released")

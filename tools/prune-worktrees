@@ -1,45 +1,50 @@
 #!/usr/bin/python3
-"""Remove settled thread worktrees and their local branches (ADR-0008). Dry run by default.
+"""Remove the worktrees of settled threads (ADR-0008). Positive signal only. Dry run by default.
 
-  tools/prune-worktrees              # list what would be removed, and why others are kept
-  tools/prune-worktrees --apply      # remove them
-  tools/prune-worktrees --no-fetch   # skip `git fetch --prune origin` first
+  tools/prune-worktrees --mark-settled   # run INSIDE a thread's worktree during close-out, just before settling
+  tools/prune-worktrees                  # dry run: list marked worktrees and what would happen
+  tools/prune-worktrees --apply          # remove them
+  tools/prune-worktrees --quiet          # print only removals, kept branches and errors
+  tools/prune-worktrees --list-unmarked  # owner: list linked worktrees without a marker (never touched)
 
-Scans the control-plane main checkout and every ~/Projects/Ryzentosh/Ryzentosh-* main checkout. A linked worktree is
-removed only if ALL of these hold:
-  - it is not the caller's own cwd (or a parent of it) and not a main checkout;
-  - `git status --porcelain` is empty (no modified or untracked files);
-  - its branch was merged or deleted on origin: a MERGED pull request (gh) has this branch as head and its head
-    commit equals the worktree's HEAD; or, for a detached HEAD (an Issue worktree after its hand-off), HEAD is
-    already contained in origin's default branch and the worktree has not moved for --min-age-hours.
-Removal uses `git worktree remove` and `git branch -d` without --force/-D. A squash-merged branch that `git branch -d`
-refuses is kept and reported. Gitignored files inside a removed worktree (temp/, build/) go with it.
-The Root Orchestrator runs this at the start of each routing thread; the owner may run it any time.
+--mark-settled writes <git-dir>/ryzentosh-settled (JSON: branch, local HEAD, merged PR head from `gh pr view` when
+the worktree is on a branch with a PR). It refuses in a main checkout.
+
+Scans the control-plane main checkout and every Ryzentosh-* main checkout inside it (or the repos given). A linked
+worktree is removed only if ALL hold:
+  - it carries the settled marker;
+  - `git status --porcelain` is empty;
+  - no process has its cwd inside it (Linux: /proc/*/cwd; macOS: lsof -a -d cwd); unknown means in use;
+  - it is not a main checkout and not the caller's cwd.
+Removal is `git worktree remove` (never --force). Then the marked branch is deleted with a compare-and-swap on the
+merged PR's head: `git update-ref -d refs/heads/<branch> <pr_head>`. If the branch moved (or no PR head was recorded),
+the branch is kept and reported. Unmarked worktrees are never touched. Gitignored files inside a removed worktree
+(temp/, build/) go with it.
+The Root Orchestrator runs `--apply --quiet` at the start of each routing thread; the owner may run it any time.
 """
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
+MARKER = "ryzentosh-settled"
 
-def git(args, cwd, check=False):
-    p = subprocess.run(["git"] + args, cwd=str(cwd), capture_output=True, text=True)
-    if check and p.returncode:
-        raise RuntimeError(p.stderr.strip())
-    return p
+
+def git(args, cwd):
+    return subprocess.run(["git"] + args, cwd=str(cwd), capture_output=True, text=True)
 
 
 def out(args, cwd):
-    return git(args, cwd).stdout.strip()
+    p = git(args, cwd)
+    return p.stdout.strip() if p.returncode == 0 else ""
 
 
-def main_checkout_of(path):
-    common = out(["rev-parse", "--path-format=absolute", "--git-common-dir"], path)
-    return Path(common).parent if common else None
+def git_dirs(path):
+    gd = out(["rev-parse", "--absolute-git-dir"], path)
+    cd = out(["rev-parse", "--path-format=absolute", "--git-common-dir"], path)
+    return (os.path.realpath(gd) if gd else ""), (os.path.realpath(cd) if cd else "")
 
 
 def worktrees(repo):
@@ -55,119 +60,155 @@ def worktrees(repo):
     return items
 
 
-def gh_slug(repo):
-    url = out(["config", "--get", "remote.origin.url"], repo)
-    m = re.search(r"github\.com[/:]([^/]+/[^/]+?)(?:\.git)?/?$", url)
-    return m.group(1) if m else None
+def inside(child, parent):
+    c, p = os.path.realpath(str(child)), os.path.realpath(str(parent))
+    return c == p or c.startswith(p.rstrip(os.sep) + os.sep)
 
 
-def merged_pr_head(slug, branch):
+def process_cwds():
+    """Set of cwd paths of running processes, or None when they cannot be determined (treated as in use)."""
+    cwds = set()
+    if os.path.isdir("/proc/self"):
+        for pid in os.listdir("/proc"):
+            if pid.isdigit():
+                try:
+                    cwds.add(os.path.realpath(os.readlink("/proc/%s/cwd" % pid)))
+                except OSError:
+                    pass  # other users' processes or exited ones
+        return cwds
     try:
-        p = subprocess.run(["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "merged",
-                            "--json", "number,headRefOid", "--limit", "20"], capture_output=True, text=True, timeout=60)
-        return {pr["headRefOid"]: pr["number"] for pr in json.loads(p.stdout or "[]")} if p.returncode == 0 else None
+        p = subprocess.run(["lsof", "-a", "-d", "cwd", "-F", "n"], capture_output=True, text=True, timeout=60)
     except Exception:
         return None
+    if p.returncode not in (0, 1) or not p.stdout:
+        return None
+    for line in p.stdout.splitlines():
+        if line.startswith("n"):
+            cwds.add(os.path.realpath(line[1:]))
+    return cwds
 
 
-def default_ref(repo):
-    ref = out(["symbolic-ref", "-q", "refs/remotes/origin/HEAD"], repo)
-    return ref or "refs/remotes/origin/main"
-
-
-def inside(child, parent):
-    try:
-        Path(child).resolve().relative_to(Path(parent).resolve())
-        return True
-    except ValueError:
-        return False
+def mark_settled():
+    here = Path.cwd()
+    gd, cd = git_dirs(here)
+    if not gd:
+        sys.exit("prune-worktrees: not inside a git worktree")
+    if gd == cd:
+        sys.exit("prune-worktrees: --mark-settled refuses in a main checkout; run it inside the thread's worktree")
+    ref = out(["symbolic-ref", "-q", "HEAD"], here)
+    branch = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ""
+    info = {"branch": branch, "head": out(["rev-parse", "HEAD"], here), "pr_head": "", "pr": None}
+    if branch:
+        try:
+            p = subprocess.run(["gh", "pr", "view", branch, "--json", "number,state,headRefOid"], cwd=str(here),
+                               capture_output=True, text=True, timeout=60)
+            pr = json.loads(p.stdout) if p.returncode == 0 and p.stdout.strip() else {}
+        except Exception:
+            pr = {}
+        if pr.get("state") == "MERGED":
+            info["pr_head"], info["pr"] = pr.get("headRefOid", ""), pr.get("number")
+    with open(os.path.join(gd, MARKER), "w") as fh:
+        json.dump(info, fh)
+        fh.write("\n")
+    note = ("branch %s will be deleted only if it still points at merged PR #%s head %s"
+            % (branch, info["pr"], info["pr_head"][:12]) if info["pr_head"] else
+            ("branch %s has no merged PR head; it will be kept" % branch if branch else "detached; no branch"))
+    print("prune-worktrees: marked settled (%s)" % note)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mark-settled", action="store_true")
     ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--no-fetch", action="store_true")
-    ap.add_argument("--min-age-hours", type=float, default=12.0, help="detached worktrees only (default 12)")
-    ap.add_argument("repos", nargs="*", help="main checkouts to scan (default: control plane + Ryzentosh-*)")
+    ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--list-unmarked", action="store_true")
+    ap.add_argument("repos", nargs="*", help="main checkouts to scan (default: control plane + its Ryzentosh-*)")
     a = ap.parse_args()
+    if a.mark_settled:
+        mark_settled()
+        return
 
-    root = main_checkout_of(Path(__file__).resolve().parent)
-    if root is None:
+    _, common = git_dirs(Path(__file__).resolve().parent)
+    root = Path(common).parent if common else None
+    if not a.repos and root is None:
         sys.exit("prune-worktrees: cannot locate the control-plane main checkout")
     repos = [Path(r).resolve() for r in a.repos] or [root] + sorted(
         p for p in root.glob("Ryzentosh-*") if (p / ".git").is_dir())
-    caller = Path(os.getcwd()).resolve()
+    caller = Path.cwd().resolve()
+    cwds = None if a.list_unmarked else process_cwds()
     removed = kept = 0
+
+    def say(msg, important=False):
+        if important or not a.quiet:
+            print(msg)
+
     for repo in repos:
-        if not a.no_fetch:
-            git(["fetch", "--prune", "--quiet", "origin"], repo)
-        slug = gh_slug(repo)
-        base = default_ref(repo)
         for i, wt in enumerate(worktrees(repo)):
-            path = Path(wt.get("worktree", ""))
             if i == 0 or wt.get("bare"):
                 continue  # main checkout
-            branch = wt.get("branch", "")
-            branch = branch[len("refs/heads/"):] if isinstance(branch, str) and branch.startswith("refs/heads/") else ""
-            head = wt.get("HEAD", "")
+            path = Path(wt.get("worktree", ""))
+            br = wt.get("branch", "")
+            label = "%s [%s]" % (path, br[len("refs/heads/"):] if isinstance(br, str) and br else "detached")
+            gd = out(["rev-parse", "--absolute-git-dir"], path) if path.is_dir() else ""
+            marker = os.path.join(gd, MARKER) if gd else ""
+            if a.list_unmarked:
+                if not (marker and os.path.exists(marker)):
+                    print("unmarked %s" % label)
+                continue
+            if not (marker and os.path.exists(marker)):
+                continue  # unmarked: never touched, not even reported
+            try:
+                with open(marker) as fh:
+                    info = json.load(fh)
+            except Exception:
+                info = {}
 
             def keep(why):
                 nonlocal kept
                 kept += 1
-                print("keep   %s [%s]: %s" % (path, branch or "detached", why))
+                say("keep    %s: %s" % (label, why))
 
             if inside(caller, path):
                 keep("caller's own cwd")
                 continue
-            if not path.is_dir() or wt.get("prunable"):
-                keep("directory missing (stale entry; `git worktree prune` is a separate owner decision)")
-                continue
             if wt.get("locked"):
                 keep("locked")
                 continue
-            if out(["status", "--porcelain"], path):
+            if git(["status", "--porcelain"], path).stdout.strip():
                 keep("uncommitted or untracked changes")
                 continue
-            if branch:
-                if not slug:
-                    keep("origin is not on GitHub; cannot confirm a merged PR")
-                    continue
-                heads = merged_pr_head(slug, branch)
-                if heads is None:
-                    keep("gh lookup failed")
-                    continue
-                if head not in heads:
-                    keep("no merged PR whose head is this worktree's HEAD")
-                    continue
-                why = "PR #%s merged" % heads[head]
-            else:
-                if git(["merge-base", "--is-ancestor", head, base], repo).returncode != 0:
-                    keep("detached HEAD not contained in %s" % base)
-                    continue
-                gitdir = out(["rev-parse", "--absolute-git-dir"], path)
-                age = (time.time() - os.path.getmtime(os.path.join(gitdir, "HEAD"))) / 3600 if gitdir else 0
-                if age < a.min_age_hours:
-                    keep("detached for %.1f h < %.1f h (may still be a live thread)" % (age, a.min_age_hours))
-                    continue
-                why = "detached at %s, idle %.0f h" % (base.split("/")[-1], age)
+            if cwds is None:
+                keep("cannot list process cwds (no /proc, lsof failed); treated as in use")
+                continue
+            if any(inside(c, path) for c in cwds):
+                keep("a running process has its cwd inside it")
+                continue
+            branch, pr_head = info.get("branch", ""), info.get("pr_head", "")
             if not a.apply:
                 removed += 1
-                print("REMOVE %s [%s]: %s (dry run)" % (path, branch or "detached", why))
+                say("REMOVE  %s (dry run; branch: %s)" % (label, "CAS delete at %s" % pr_head[:12] if branch and pr_head
+                                                         else ("keep" if branch else "none")))
                 continue
             r = git(["worktree", "remove", str(path)], repo)
             if r.returncode:
                 keep("git worktree remove refused: %s" % r.stderr.strip())
                 continue
             removed += 1
-            print("removed %s [%s]: %s" % (path, branch or "detached", why))
-            if branch:
-                d = git(["branch", "-d", branch], repo)
-                print("        local branch %s: %s" % (branch, "deleted" if d.returncode == 0 else
-                                                       "kept (git branch -d refused; squash-merged branches need the owner's -D)"))
+            say("removed %s" % label, important=True)
+            if branch and pr_head:
+                d = git(["update-ref", "-d", "refs/heads/" + branch, pr_head], repo)
+                say("        branch %s: %s" % (branch, "deleted (was merged PR head %s)" % pr_head[:12]
+                                               if d.returncode == 0 else
+                                               "KEPT: it no longer points at the merged PR head %s" % pr_head[:12]),
+                    important=True)
+            elif branch:
+                say("        branch %s: KEPT (no merged PR head recorded at --mark-settled)" % branch, important=True)
+    if a.list_unmarked:
+        return
     if a.apply:
-        print("applied: %d removed, %d kept" % (removed, kept))
+        say("applied: %d removed, %d kept" % (removed, kept), important=bool(removed))
     else:
-        print("dry run: %d to remove, %d kept. Re-run with --apply to remove." % (removed, kept))
+        say("dry run: %d to remove, %d kept. Re-run with --apply to remove." % (removed, kept))
 
 
 if __name__ == "__main__":

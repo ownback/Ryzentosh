@@ -1,12 +1,13 @@
 #!/usr/bin/python3
 """PreToolUse guard for writes to ESPs, /System and /Library/Extensions.
 
-Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md):
-- Internal ESP: never-touch paths are always blocked. Writable paths need the EFI lock and a control-plane main-checkout session.
-- USB known-good ESP: writes need the EFI lock (promotion only).
-- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons: need the EFI lock and a main-checkout session.
-- Policy (ADR-0008) is stricter: agents stage only via tools/efi-stage; promotion and other direct ESP/USB/Library writes
-  are owner steps until a lock-checking tool exists.
+Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, fail closed):
+- Internal ESP: never-touch paths (Limine/Linux) are always blocked with "never allowed". Every other write is blocked
+  for every session too, except the Linux bridge mailbox RYZENTOSH-BRIDGE/. Agents stage only through tools/efi-stage,
+  which writes in-process (not through a tool call) after checking the EFI lock and --pr.
+- USB known-good ESP: always blocked (promotion is an owner step until a lock-checking promote tool exists).
+- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons, /Library/LaunchAgents: always blocked (owner step).
+- The same rules apply to commands sent over ssh (the remote command is parsed the same way).
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
 This is a guard rail against mistakes, not a security boundary.
@@ -14,12 +15,10 @@ This is a guard rail against mistakes, not a security boundary.
 import os
 import re
 import shlex
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from ryz_common import (ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE,  # noqa: E402
-                        block, lock_held_by_root, read_input, role_for)
+from ryz_common import ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE, block, read_input  # noqa: E402
 
 data = read_input()
 tool = data.get("tool_name", "")
@@ -34,35 +33,33 @@ def esp_rel(path):
     return None, None
 
 
-def check_path(path, how, lock_ok=None):
-    lock_ok = lock_ok or (lambda: lock_held_by_root(cwd))
+REF = "See .agents/skills/ryzentosh/references/efi-and-boot.md."
+
+
+def check_path(path, how):
     path = os.path.normpath(os.path.expanduser(path))
     base, rel = esp_rel(path)
     if base == ESP_INTERNAL:
         if any(rel == n or rel.startswith(n + "/") for n in ESP_NEVER) or rel in ("", "EFI"):
             block("%s on '%s' is never allowed: the internal ESP is shared with Linux (Limine). "
-                  "Only EFI/OC*, opencore-*.txt and RYZENTOSH-BRIDGE are writable." % (how, path))
+                  "Only EFI/OC*, opencore-*.txt and RYZENTOSH-BRIDGE are ever writable, and only RYZENTOSH-BRIDGE "
+                  "directly." % (how, path))
         ok = any(rel == w or rel.startswith(w + "/") for w in ESP_WRITABLE) or ESP_WRITABLE_RE.match(rel)
         if not ok:
             block("%s on '%s' is outside the writable ESP paths." % (how, path))
         if rel.startswith("RYZENTOSH-BRIDGE"):
             return
-        if not lock_ok():
-            block("%s on '%s' is blocked: agents write the internal ESP only through tools/efi-stage with the EFI lock held. "
-                  "See .agents/skills/ryzentosh/references/efi-and-boot.md." % (how, path))
-        return
+        block("%s on '%s' is blocked for every session: agents write the internal ESP only through tools/efi-stage "
+              "(EFI lock + --pr). %s" % (how, path, REF))
     if base == ESP_USB:
-        if not lock_ok():
-            block("%s on the known-good USB '%s' is blocked: promotion is an owner step until a lock-checking tool exists. "
-                  "See .agents/skills/ryzentosh/references/efi-and-boot.md." % (how, path))
-        return
+        block("%s on the known-good USB '%s' is blocked for every session: promotion is an owner step until a "
+              "lock-checking promote tool exists. %s" % (how, path, REF))
     if path.startswith("/System/") or path == "/System":
         block("%s on '%s': /System is sealed. Never write there." % (how, path))
     for p in ("/Library/Extensions", "/Library/LaunchDaemons", "/Library/LaunchAgents"):
-        if path.startswith(p):
-            if not lock_ok():
-                block("%s on '%s' changes the live system and is blocked: it is an owner step until a lock-checking tool exists. "
-                      "See .agents/skills/ryzentosh/references/efi-and-boot.md." % (how, path))
+        if path == p or path.startswith(p + "/"):
+            block("%s on '%s' changes the live system and is blocked for every session: it is an owner step. %s"
+                  % (how, path, REF))
 
 
 if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
@@ -171,7 +168,6 @@ def targets_of(seg):
 
 
 SSH_OPTS_WITH_VALUE = set("bcDEeFIiJLlmOopQRSWw")
-MAC_LOCK = "Projects/Ryzentosh/.agents/state/locks/efi.lock"
 
 
 def ssh_split(seg):
@@ -193,32 +189,17 @@ def ssh_split(seg):
     return toks[i], " ".join(toks[i + 1:])
 
 
-def remote_lock(host):
-    """Lock check for a remote (ssh) write: the session is the control-plane main checkout by cwd and the EFI lock exists in
-    the remote main checkout (tools/efi-lock runs there). Logic unchanged by ADR-0008."""
-    def ok():
-        if role_for(cwd)[0] != "root-orchestrator":
-            return False
-        try:
-            r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "test -f " + MAC_LOCK],
-                               capture_output=True, timeout=20)
-            return r.returncode == 0
-        except Exception:
-            return False
-    return ok
-
-
-def check_command(c, lock_ok=None, depth=0):
+def check_command(c, remote=False, depth=0):
     # A remote command is one shell string; split it on ';', '&&', '|' like a local one.
     for seg in segments(c):
         host, rcmd = ssh_split(seg)
         if host and depth < 2:
-            check_command(rcmd, remote_lock(host), depth + 1)
+            check_command(rcmd, True, depth + 1)
             continue
         for tgt in targets_of(seg):
             tp = os.path.normpath(os.path.expanduser(tgt))
             if PROT.match(tp):
-                check_path(tp, "Bash write" + (" (remote)" if lock_ok else ""), lock_ok)
+                check_path(tp, "Bash write" + (" (remote)" if remote else ""))
 
 
 check_command(cmd)

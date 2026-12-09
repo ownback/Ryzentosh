@@ -10,7 +10,7 @@ data = read_input()
 cwd = data.get("cwd") or os.getcwd()
 role, project = role_for(cwd)
 if role == "root-orchestrator":
-    message = ("ROOT ORCHESTRATOR (ADR-0008): route links only, launch Issue thread(s), settle. First run tools/prune-worktrees --apply. Read issue/PR metadata only; "
+    message = ("ROOT ORCHESTRATOR (ADR-0008): route links only, launch Issue thread(s), settle. Read issue/PR metadata only; "
                "no investigation, code, state files or merges. Read .agents/skills/ryzentosh/SKILL.md.")
 elif role == "project-architect":
     message = ("PROJECT ARCHITECT (%s, ADR-0008): reason and delegate only; work until fixed and settled. Subagents read code, "

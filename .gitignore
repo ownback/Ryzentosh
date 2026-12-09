@@ -11,9 +11,8 @@
 /staging/
 /temp/
 .agents/state/locks/*.lock
-# Local-only EFI state (ADR-0008): kept on disk on each machine, never committed; milestones go into STATE via PRs.
-.agents/state/efi-state.yaml
-.agents/state/efi-history.jsonl
+# Live local-only state (ADR-0008): efi-state.yaml, efi-history.jsonl. The tracked copies in .agents/state/ are frozen history.
+.agents/state/local/
 .agents/state/session-*.json
 
 # Claude Code local files

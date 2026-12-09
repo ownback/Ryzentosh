@@ -2,12 +2,13 @@
 """Stage a candidate OpenCore tree onto the internal ESP. Dry-run by default.
 
   tools/efi-stage <candidate-OC-dir>                 # dry run: stages into temp/efi-dryrun/<ts>/ and prints a diff
-  tools/efi-stage <candidate-OC-dir> --apply         # real: needs the EFI lock; writes only EFI/OC and EFI/OC.prev
-  tools/efi-stage --rollback --apply                 # restore EFI/OC.prev -> EFI/OC (keeps the failed tree as EFI/OC.bad)
+  tools/efi-stage <candidate-OC-dir> --apply --pr <PR>   # real: needs the EFI lock for <PR>; writes only EFI/OC(.prev)
+  tools/efi-stage --rollback --apply --pr <PR>           # restore EFI/OC.prev -> EFI/OC (failed tree kept as EFI/OC.bad)
 
 Run it only from the control-plane main checkout on the staging machine (it refuses to run from a worktree copy).
-The EFI lock (tools/efi-lock) is acquired before staging and released only after promotion or rollback, by a session
-of the same PR. Promotion to the USB is an owner step until a lock-checking promote tool exists (efi-and-boot.md).
+Acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR.
+--apply refuses unless --pr matches the lock's PR. Promotion to the USB is an owner step until a lock-checking promote
+tool exists (efi-and-boot.md). History is appended to the local-only .agents/state/local/efi-history.jsonl.
 
 <candidate-OC-dir> is an `OC` folder (OpenCore.efi, config.plist, ACPI/, Drivers/, Kexts/, ...), usually a checkout
 of Ryzentosh-EFI's EFI/OC with the new kext release dropped in. The private SMBIOS identity from .private/smbios.json
@@ -32,8 +33,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-LOCK = ROOT / ".agents/state/locks/efi.lock"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from efi_common import (LOCK, ROOT, local_state, require_cwd_root, require_lock_pr,  # noqa: E402
+                        require_main_checkout)
+
 ESP_MOUNT = Path("/Volumes/NO NAME")
 ESP_PARTUUID = "63F7967D-8567-4B43-A507-CEB98095FF48"
 SMBIOS = ROOT / ".private/smbios.json"
@@ -185,7 +188,7 @@ def diff_summary(a, b):
 
 
 def record(entry):
-    log = ROOT / ".agents/state/efi-history.jsonl"
+    log = local_state("efi-history.jsonl")  # live, local-only; the tracked .agents/state copy is frozen history
     with open(log, "a") as f:
         # never record the home path (privacy rule): write it as ~
         f.write(json.dumps(entry).replace(str(Path.home()), "~") + "\n")
@@ -195,6 +198,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("candidate", nargs="?")
 ap.add_argument("--apply", action="store_true")
 ap.add_argument("--rollback", action="store_true")
+ap.add_argument("--pr", default="", help="with --apply: the PR that holds the EFI lock (must match)")
 ap.add_argument("--accept-issues", default="", help="reason for staging despite ocvalidate issues (recorded)")
 ap.add_argument("--kernel-patches", default=None, help="kernel-patches.json recipe (default: <candidate>/../../kernel-patches.json; must exist)")
 ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-out: stage Kernel/Patch exactly as committed")
@@ -202,26 +206,12 @@ ap.add_argument("--accept-patch-change", default="", help="reason for staging a 
 a = ap.parse_args()
 
 
-def _git_dir(flag):
-    try:
-        out = subprocess.run(["git", "rev-parse", flag], cwd=str(ROOT), capture_output=True, text=True,
-                             timeout=20).stdout.strip()
-    except Exception:
-        return None
-    return (ROOT / out).resolve() if out else None
-
-
 # Never run from a worktree copy: the lock, backups-local/ and .private/ live only in the main checkout (ADR-0008).
-_gd, _cd = _git_dir("--git-dir"), _git_dir("--git-common-dir")
-if _gd is None or _cd is None or _gd != _cd:
-    die("refusing to run from a worktree copy (%s). Run tools/efi-stage from the control-plane main checkout on the "
-        "staging machine (e.g. cd ~/Projects/Ryzentosh)." % ROOT)
+require_main_checkout("efi-stage")
 
 if a.apply:
-    if Path(os.getcwd()).resolve() != ROOT:
-        die("apply runs only from the control-plane main checkout (run from %s)" % ROOT)
-    if not LOCK.exists():
-        die("EFI lock not held. Acquire it before staging: tools/efi-lock acquire --pr <url> --reason <...>.")
+    require_cwd_root("efi-stage", "apply")
+    require_lock_pr("efi-stage", a.pr)  # the lock must exist and name the same PR as --pr
     verify_esp()
 
 if a.rollback:

@@ -7,7 +7,7 @@ Authority: ADR-0008 (amends ADR-0007). Every role follows the rule **"Work until
 Runs in the control-plane main checkout `~/Projects/Ryzentosh`, in a short thread named `Ryzentosh Orchestrator`, one thread per link. It is lazy: it only answers links.
 
 **Does:**
-- First, run `tools/prune-worktrees --apply` (coordination action: removes settled, clean, merged worktrees and their local branches).
+- First, run `tools/prune-worktrees --apply --quiet` (coordination action). `tools/prune-worktrees --apply` removes only worktrees that carry a settled marker (written by `tools/prune-worktrees --mark-settled` inside the worktree at close-out), are clean, have no running process with its cwd inside, and are not a main checkout or the caller's cwd. It never forces, deletes the local branch only by compare-and-swap on the merged PR's head (`git update-ref -d`), and keeps and reports a branch that moved. Unmarked worktrees are never touched (`--list-unmarked` lists them for the owner).
 - Read only the link's metadata (title, labels, target component field, PR branch).
 - Central AI issue in `ownback/Ryzentosh`: launch one `<COMP>: Issue #N - <title>` thread per target component in that component's T3 project (`workspaceStrategy: worktree`), passing only the issue link, the target, and a `/goal` line. For `Ryzentosh (control plane)` it launches `Ryzentosh: Issue #N - <title>` in the control-plane T3 project.
 - Component-repo issue link: launch that component's `<COMP>: Issue #N - <title>` thread and settle.
@@ -25,20 +25,20 @@ The technical lead of one Issue or PR thread, in its own T3 worktree of a compon
 
 **Does not:** read the codebase, edit files, run builds or tests, do git branch/commit/push work, or reverse-engineer. Those go to subagents: `repo-scout` reads code, `developer` edits/commits/pushes/creates the draft PR, `tester` builds and tests, `reviewer` reviews, `reverse-engineer` does RE.
 
-**Coordination actions it may take itself:** rename, launch, and settle threads; write handoff comments on issues and PRs; mark a PR ready; request owner review; after explicit owner approval, `gh pr merge --squash`, `git -C <repo main checkout> pull --ff-only`, and `git push origin --delete <branch>`.
+**Coordination actions it may take itself:** rename, launch, and settle threads; write handoff comments on issues and PRs; mark a PR ready; request owner review; after explicit owner approval, `gh pr merge --squash`, `git -C <repo main checkout> pull --ff-only`, the bench Mac pull (safe procedure, when EFI tools or hooks changed), closing or commenting on the central issue (`gh issue close|comment`), `git push origin --delete <branch>`, and `tools/prune-worktrees --mark-settled`.
 
 **Issue thread** (`<COMP>: Issue #N - <title>`):
 - Rename the thread, then delegate bounded research to `repo-scout`, `issue-investigator`, `scout-web`, and `scout-prior-art` as relevant. For driver behavior or Apple interfaces, `reverse-engineer` comes before the plan.
 - Wait for every launched task. Compare evidence, state uncertainty, determine whether the issue is actionable, and write acceptance criteria and an implementation plan.
-- If actionable: a `developer` creates and pushes the branch and draft PR, then switches the Issue worktree off that branch (detached at `origin/main`); only then does the Architect write the handoff on the issue, launches the `<COMP>: PR #N - <title>` thread itself (same T3 project, `workspaceStrategy: worktree`, PR branch, `/goal` first line), and settles.
-- If not actionable: record evidence and the reason on the issue, then settle. No speculative PR.
+- If actionable: a `developer` creates and pushes the branch and draft PR, then switches the Issue worktree off that branch (detached at `origin/main`); only then does the Architect write the handoff on the issue, launches the `<COMP>: PR #N - <title>` thread itself (same T3 project, `workspaceStrategy: worktree`, PR branch, `/goal` first line), runs `tools/prune-worktrees --mark-settled`, and settles.
+- If not actionable: record evidence and the reason on the issue, run `tools/prune-worktrees --mark-settled`, then settle. No speculative PR.
 
 **PR thread** (`<COMP>: PR #N - <title>`):
 - Start from the handoff and the PR branch. Do not copy the Issue thread transcript.
 - Delegate the planned code to Developer, criteria checks to Tester, and a read-only diff review to Reviewer. Give Reviewer the same Apple RE references and the accepted plan.
 - Route test failures to Developer. A requirements or design mismatch means the Architect revises the plan. Small review suggestions do not restart unaffected stages.
 - When production-ready: mark the PR ready and end with one precise owner review/human test request. A denial loops through plan (if needed), develop, test, review, ask again.
-- After explicit owner approval, in this order: `gh pr merge --squash` (never `--delete-branch`); `git -C <repo main checkout> pull --ff-only` (for a control-plane PR, `~/Projects/Ryzentosh`, so the live skill/agents/hooks update); `git push origin --delete <branch>` (remote only); settle as the last action. For a multi-target AI issue the PR uses `Refs ownback/Ryzentosh#N`, and the PR thread that merges last closes the issue. `tools/prune-worktrees` removes the local worktree and branch later.
+- After explicit owner approval, in this order: (1) `gh pr merge --squash` (never `--delete-branch`); (2) `git -C <repo main checkout> pull --ff-only` (for a control-plane PR that is `~/Projects/Ryzentosh`, so the live skill, agents and hooks update; if the PR touches `tools/efi-*` or `.claude/hooks/`, also pull the bench Mac's clone with the safe procedure in `t3-workflow.md`); (3) for a multi-target AI issue, close the central issue only when every target has a merged PR, otherwise comment which targets remain; (4) `git push origin --delete <branch>` (remote only); (5) `tools/prune-worktrees --mark-settled` inside the thread's worktree; (6) settle, as the last action. For a multi-target AI issue the PR uses `Refs ownback/Ryzentosh#N`. `tools/prune-worktrees` removes the local worktree and branch later.
 
 **Control-plane Architect:** a `Ryzentosh: Issue #N` or `Ryzentosh: PR #N` thread in a control-plane worktree leads research/registry/policy work for the control plane the same way. Reddit research stays read-only through the logged-in T3 preview browser, at most one page per 10 s, and backs off (wait 10 minutes) on HTTP 429; anonymous access and posting are not used.
 

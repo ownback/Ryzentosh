@@ -66,11 +66,6 @@ def lock_info():
         return {"holder": "unreadable"}
 
 
-def lock_held_by_root(cwd):
-    role, _ = role_for(cwd)
-    return lock_info() is not None and role == "root-orchestrator"
-
-
 def git(args, cwd):
     try:
         return subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, timeout=20).stdout

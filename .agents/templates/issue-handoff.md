@@ -16,4 +16,4 @@ Then launch the PR thread (`<COMP>: PR #N - <title>`, same T3 project, `workspac
 
     /goal The PR is merged after explicit owner approval, the main checkout is fast-forwarded, the remote branch is deleted and this thread is settled, or one precise owner question/test request is pending.
 
-Settle this Issue thread after the handoff is posted and the PR thread is launched. Not actionable: post the reason here instead, then settle.
+After the handoff is posted and the PR thread is launched, run `tools/prune-worktrees --mark-settled` in this worktree and settle. Not actionable: post the reason here instead, mark settled, then settle.

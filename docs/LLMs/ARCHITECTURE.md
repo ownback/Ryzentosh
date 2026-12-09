@@ -19,10 +19,12 @@ Human-filed issue (component repo)        AI-filed issue (ownback/Ryzentosh, 1+ 
   ├─ Developer → Tester → independent Reviewer (revision loops as needed)
   ├─ PR ready + one owner review/human test request (denial loops)
   └─ after explicit owner approval: squash merge → main checkout pull --ff-only
-     → remote branch deleted → thread settled (issue closes via Fixes/Refs rule)
+     (+ bench Mac clone if EFI tools/hooks changed) → multi-target issue check
+     → remote branch deleted → --mark-settled → thread settled
 
-tools/prune-worktrees (Orchestrator at each routing thread, or the owner): removes
-settled clean worktrees and their local branches
+tools/prune-worktrees: threads run --mark-settled at close-out; the Orchestrator (each
+routing thread) or the owner runs --apply, which removes only marked, clean, unused
+worktrees and CAS-deletes their merged branches
 ```
 
 The Project Architect is the planner and technical lead. There is no separate Planner persona. The Root Orchestrator performs no investigation, design, implementation, testing, review, state writing, or merging.
@@ -46,6 +48,7 @@ The Project Architect is the planner and technical lead. There is no separate Pl
 - Path/secret guards remain active. The Stop hook no longer asks for STATE edits; in a worktree with uncommitted changes it reminds the thread once per session to commit via the developer, hand off on the issue/PR, and settle.
 - Shared hooks and `/ryzentosh` skill are linked into component repositories through `tools/link-shared.sh` (a no-op success in control-plane worktrees, where they are tracked).
 - T3 project IDs and repo locations are registered in `.agents/registry/projects.yaml`.
-- `tools/prune-worktrees` removes settled thread worktrees and local branches (dry run by default).
-- `tools/efi-lock` and `tools/efi-stage` run only from the control-plane main checkout on the staging machine; `efi-state.yaml` and `efi-history.jsonl` are local-only.
+- `tools/prune-worktrees` removes worktrees marked settled (`--mark-settled`) that are clean and unused, and CAS-deletes their merged branches (dry run by default; unmarked worktrees are never touched).
+- `tools/efi-lock` and `tools/efi-stage` run only from the control-plane main checkout on the staging machine; live `efi-state.yaml`/`efi-history.jsonl` are local-only under `.agents/state/local/`; the tracked copies are frozen history.
+- `tools/ci.sh` runs the stdlib tests in `tests/` (hooks, role_for, EFI tools, prune-worktrees); CI calls it.
 - `tools/new-project.py` creates future component repositories with the current Architect role and issue/PR conventions.
