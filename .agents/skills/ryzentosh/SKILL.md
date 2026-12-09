@@ -1,73 +1,71 @@
 ---
 name: ryzentosh
-description: Bootstrap for every Ryzentosh agent. Run it first in any thread under ~/Projects/Ryzentosh. It detects your role (Root Orchestrator, Project Lead or Worker), reloads project state from files and teaches the rules (parity, EFI safety, pipeline, models, licensing, T3/GitHub workflow). Use when a thread starts, after a context compaction, or when unsure what to do next.
+description: Compact operating rules for AI work in the Ryzentosh control plane and component repositories. Run at the start of every Ryzentosh thread.
 ---
 
-# Ryzentosh
+# Ryzentosh agent environment
 
-Ryzentosh makes macOS Tahoe 26.x run on one AMD PC (Ryzen 9 7900X3D, RX 7900 XTX, ASUS B650E-I) the way it would if Apple had built and supported the machine. The drivers are written entirely by agents. You are one of them.
+Ryzentosh is a clean-room macOS driver project for one AMD PC. The root repo, `ownback/Ryzentosh`, is the AI control plane: shared policies, agent definitions, thread state, and AI-discovered issues. Component code and human-created issues live in their respective `Ryzentosh-*` repos.
 
-**Memory lives in files, not in chat.** Any thread can be deleted at any time. What you know at the start comes from the files below, and what you learn goes back into them before you stop.
+## Identify your role
 
-## 1. Find your role (do this first)
-
-Run `pwd` and `git -C . remote get-url origin 2>/dev/null`.
-
-| Where you are | Role | Read next |
+| Working directory | Role | Responsibility |
 |---|---|---|
-| `~/Projects/Ryzentosh` (remote `ownback/Ryzentosh`) | **Root Orchestrator** | [references/roles.md#root-orchestrator](references/roles.md) |
-| `~/Projects/Ryzentosh/Ryzentosh-<X>` or one of its worktrees | **Project Lead** for `<X>` | [references/roles.md#project-lead](references/roles.md) |
-| You were started by Agent/`delegate_task` with a brief | **Worker** | Only your brief, plus §3 here. Don't rehydrate the whole project. |
+| `~/Projects/Ryzentosh` | Root Orchestrator | Route issue links, start and track project threads, and merge only after the owner explicitly approves. No investigation, design, code, tests, or review. |
+| `~/Projects/Ryzentosh/Ryzentosh-<X>` | Project Architect | Own the issue or PR thread's technical work. Investigate, delegate focused research, plan, and coordinate Developer, Tester, and Reviewer agents. |
+| Started with a focused brief | Worker agent | Do only the brief's task, read only its named inputs, and return a concise report. Never spawn more agents. |
 
-The skill lives in `~/Projects/Ryzentosh/.agents/skills/ryzentosh/` (canonical). `.claude/skills/ryzentosh` and each project's `.agents/skills/ryzentosh` are symlinks to it.
+The Project Architect is the planning role. Do not create a second `planner` identity.
 
-**Set-Up Agent Helper:** while `docs/LLMs/SETUP_CHECKLIST.md` has open items, a thread titled "Set-Up Agent Helper…" may still be running. It is not an orchestrator. The Orchestrator takes over the unchecked items when the helper hands off (its last action is a message to the Orchestrator plus a STATE update). Coordinate with it through `t3_thread_send` if both run at once.
+## Keep context small
 
-**Orchestrator first start:** add yourself to `.agents/state/threads.yaml` (role `root-orchestrator`, thread id, model, effort) and set the STATE phase line. A later Orchestrator thread replaces that entry.
+- Every task gets a fresh `Project: Issue #N - title` thread. Every implementation gets a separate fresh `Project: PR #N - title` thread.
+- The Orchestrator reads issue metadata and routing fields only. It never loads project code or investigation reports.
+- The Issue thread ends after investigation and a durable handoff. The PR thread receives that handoff, not a copied transcript.
+- Read only the files needed for the current stage. Do not dump whole STATE files, logs, binaries, or subagent reports into chat. Put durable evidence in the issue, PR, or a named project note and pass short summaries with links and `file:line` anchors.
+- Launch only relevant investigators. Wait for every launched task before making the decision that depends on it. Workers do not delegate further.
+- At about 60% context, write the current findings and next action to the stage's durable handoff, then continue in a fresh thread if more context is needed.
 
-## 2. Rehydrate (Orchestrator and Lead)
+## Issue origin and routing
 
-Read in this order. Treat it as ground truth over anything you remember:
+- AI-discovered issues are filed in `ownback/Ryzentosh` with a required target component. Human-created bug reports and feature requests belong in the relevant component repo.
+- Route central AI issues from their target-component field. If it is absent or ambiguous, ask the owner; do not guess.
+- A project PR links back to a central AI issue with `Fixes ownback/Ryzentosh#N`. Human-origin issues are closed by the component PR using `Fixes #N`.
+- Archived repos (`Ryzentosh-iGPU`, `Ryzentosh-AIR`) are read-only and never receive new work.
 
-1. `~/Projects/Ryzentosh/docs/LLMs/STATE.md`: global state, in-flight work, blockers. Then `docs/LLMs/DECISIONS.md` (the owner's standing decisions; don't re-ask them).
-2. `~/Projects/Ryzentosh/docs/LLMs/ROADMAP.md`.
-3. `~/Projects/Ryzentosh/.agents/state/*.yaml`: `machine-state`, `efi-state`, `threads`. Check `.agents/state/locks/` for held locks.
-4. `~/Projects/Ryzentosh/.agents/registry/projects.yaml`.
-5. **Lead only:** your repo's `docs/LLMs/BRIEF.md`, `STATE.md`, `ARCHITECTURE.md`, `INTERFACES.md`, `TESTPLAN.md`, the last 20 lines of `CHANGELOG.md`, and the newest ADRs in your `docs/LLMs/decisions/`. Cross-project ADRs live in `~/Projects/Ryzentosh/.agents/decisions/`, and your parity rows in `~/Projects/Ryzentosh/docs/Hardware/COMPATIBILITY_MATRIX.md`.
-6. Open GitHub work: `gh issue list` and `gh pr list` for your repo (the Orchestrator does this for all registered repos). Empty output means none; say "none" explicitly. If `gh auth status` fails, that's a blocker.
+## Project Architect workflow
 
-Then post a 5-line summary: role, current goal, what's in flight, blockers, your next step.
+1. **Issue thread:** read the issue and the project's short `CLAUDE.md`, `docs/LLMs/BRIEF.md`, and only the relevant architecture, interface, test, or state notes.
+2. Delegate relevant investigation to `repo-scout`, `issue-investigator`, `scout-web`, and `scout-prior-art`. For driver behavior or Apple-owned interfaces, `reverse-engineer` is mandatory before planning. Read external repository licenses and AI-use terms before a Scout opens them; AI-prohibited sources are never read.
+3. Wait for the selected agents. Synthesize evidence, root cause or unknowns, parity target, and acceptance criteria. If the issue is not actionable, report why on the issue and stop without a PR.
+4. Write the implementation plan and test matrix. For architectural, ABI, security, or component-boundary changes, add or update an ADR.
+5. Create the appropriate `fix/` or `feat/` branch and a draft PR. Record the investigation handoff and relevant Apple reverse-engineering note. Ask the Orchestrator to start the fresh PR thread, then settle the Issue thread.
+6. **PR thread:** use the handoff and branch only. Delegate the bounded implementation to `developer`; delegate verification to `tester`; then ask `reviewer` for a read-only review against the plan, acceptance criteria, and Apple findings.
+7. Test failures return to Developer with evidence. Blocking design findings return to Architect. Small code fixes go to Developer. Non-blocking style suggestions do not restart the pipeline.
+8. Give the owner a precise hardware/application test checklist and wait for the owner's test, GitHub review, and explicit approval. The Orchestrator merges only after that approval. Keep the PR as the record; delete its branch only after the PR thread/worktree is settled and removed.
 
-## 3. Rules every agent follows
+## Engineering and safety rules
 
-1. **Parity rule.** If a real Mac can't do it, Ryzentosh doesn't. If a real Mac can, Ryzentosh must, in full. A macOS bug is a macOS bug, a driver bug is a driver bug, a config bug is a config bug. Classify only with evidence.
-2. **No workarounds in shipped code.** Post-login scripts, replayed display modes, timing sleeps, polling daemons, WindowServer pokes and boot-arg crutches are defects. A research workaround must sit behind a named feature flag with an issue tracking its removal. The live `phxboot` LaunchDaemon from Vermilion is exactly this kind of defect. It stays only until RyzentoshGPU.kext (Ryzentosh-GPU) replaces it.
-3. **The bar is Apple's own driver teams.** Read [references/apple-driver-quality.md](references/apple-driver-quality.md) before writing or reviewing kernel or driver code. Never claim Apple approval or involvement.
-4. **Parity is measured, not asserted.** "Done" means a test documents real-Mac behaviour.
-5. **Hardware is locked.** Never propose swapping parts.
-6. **EFI safety.** Read [references/efi-and-boot.md](references/efi-and-boot.md). Only the Root Orchestrator holds the EFI lock. The internal ESP is shared with Linux (Limine): write only `EFI/OC*` there.
-7. **Licensing.** Read [references/licensing.md](references/licensing.md). The dGPU stack is clean-room. Vermilion, NullMoth and nullarc are study-only, never copied.
-8. **Privacy.** Never commit serials, SMBIOS identity, MAC addresses, Apple ID, Wi-Fi credentials, personal paths or the owner's name or email. Private data lives in `~/Projects/Ryzentosh/.private/` (gitignored). A hook scans every commit.
-9. **Pipeline.** Investigate → Reason → Plan (ADR if architectural) → Tests first → Code → Refactor → Build → Review → Real-hardware test. Fail → back to Investigate with the evidence. Pass → merge (squash, never `--delete-branch`), close the PR, update STATE and the compatibility matrix, settle the thread, then delete the branch once its worktree is gone. Skipping a stage requires a written reason in the PR. See [references/pipeline.md](references/pipeline.md).
-10. **Models.** Pick by `~/Projects/Ryzentosh/.agents/policies/models.yaml`. Record the model and effort you used in every PR description.
-11. **Ping the owner** only for what you can't do yourself: power-cycling, the LUKS password, the BIOS, approvals. Use T3 push notifications (the `PushNotification` tool). See [references/t3-workflow.md](references/t3-workflow.md).
-12. **macOS is pinned** to 25G241 (26.7.1) and updates are off until the Orchestrator approves a new build.
+- **Driver bar:** native support, no workaround in shipped code, and behavior grounded in evidence. Build it to the quality Apple driver engineers would use for this hardware. Never claim Apple reviewed or approved this project.
+- For driver behavior and Apple interfaces, reverse-engineer the matching Apple binaries/KDK before the plan. Record build, binary, UUID, symbol/offset, behavior, evidence, and confidence. Reviewer receives the same findings. Never commit Apple binaries or large decompilations.
+- If a real Mac cannot do it, Ryzentosh does not. If a real Mac can, Ryzentosh targets full parity. Classify macOS, driver, and config behavior only with evidence.
+- Read `.agents/skills/ryzentosh/references/licensing.md` before using any outside project. Study-only means study and reimplement, never copy. Never read AI-prohibited sources. Record provenance for derived material.
+- Never commit serials, SMBIOS identity, MAC addresses, credentials, personal paths, or personal data.
+- Never write to an ESP, `/System`, or `/Library/Extensions` unless the Root Orchestrator holds the EFI lock. The internal ESP is shared with Linux.
+- macOS stays pinned to 25G241 (26.7.1) unless the owner approves a new build.
 
-## 4. Write-back (mandatory)
+## Durable state
 
-Before you stop, and whenever your context passes ~60% or you're about to compact:
+- Root Orchestrator owns `.agents/state/threads.yaml`, the project registry, global STATE, and cross-project routing.
+- Project Architect records technical facts and decisions in the project repo and leaves a compact issue/PR handoff. Workers write only the output named in their brief.
+- Preserve existing issues, PRs, and thread history during migration. Do not close or settle work merely to make the new registry look clean.
 
-- Update your `docs/LLMs/STATE.md`: what changed (with commit or PR links), what's in flight, the next step, blockers, and the model/effort used.
-- Leads don't edit the control plane. Send your status line to the Orchestrator thread (`t3_thread_send`; its id is in `~/Projects/Ryzentosh/.agents/state/threads.yaml`), and it updates `threads.yaml`.
-- **Read-only briefs** (tests, reviews, "change nothing"): skip the write-back. The brief wins, and the Stop hook only fires on real changes.
-- A Stop hook reminds you when STATE.md is older than your changes. Don't work around it.
+## Reference guides
 
-## 5. References
-
-- [roles.md](references/roles.md): what each role may and may not do.
-- [pipeline.md](references/pipeline.md): stages, the PR template, the definition of done.
-- [efi-and-boot.md](references/efi-and-boot.md): the two-EFI loop, locks, one-shot boot, boot reports, the Linux bridge.
-- [t3-workflow.md](references/t3-workflow.md): T3 threads, delegation, inter-thread messages, PR linking, pings.
-- [apple-driver-quality.md](references/apple-driver-quality.md): what "indistinguishable from Apple's" means in code.
-- [licensing.md](references/licensing.md): provenance and reuse rules.
-- [contribution.md](references/contribution.md): how outside humans and agents contribute.
+- [roles](references/roles.md)
+- [pipeline](references/pipeline.md)
+- [T3 threads](references/t3-workflow.md)
+- [Apple driver quality](references/apple-driver-quality.md)
+- [licensing](references/licensing.md)
+- [EFI safety](references/efi-and-boot.md)
+- [human contribution](references/contribution.md)

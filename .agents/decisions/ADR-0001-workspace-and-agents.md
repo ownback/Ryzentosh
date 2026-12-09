@@ -1,5 +1,7 @@
 # ADR-0001: Workspace and agent architecture
 
+> **Superseded for agent roles, issue routing, and task lifecycle by ADR-0007 (2026-12-09).** Retained as the historical workspace decision; other sections remain applicable where not superseded.
+
 Status: accepted (2026-11-27, Set-Up Agent Helper; owner decisions 2026-11-26/27)
 
 ## Context

@@ -1,0 +1,42 @@
+name: AI-discovered work
+description: Track an issue identified by an AI agent for a Ryzentosh component
+labels: [agent-discovered, triage]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target component
+      description: Choose the repository responsible for the code or configuration.
+      options:
+        - Ryzentosh-CPU
+        - Ryzentosh-GPU
+        - Ryzentosh-WIRELESS
+        - Ryzentosh-PLATFORM
+        - Ryzentosh-ACPI
+        - Ryzentosh-EFI
+        - Ryzentosh-POST
+    validations: {required: true}
+  - type: textarea
+    id: finding
+    attributes: {label: Finding, description: What was observed and why it matters}
+    validations: {required: true}
+  - type: textarea
+    id: evidence
+    attributes: {label: Evidence, description: Include links, logs, code locations, and confidence; sanitize private data}
+    validations: {required: true}
+  - type: textarea
+    id: parity
+    attributes: {label: Native behavior or acceptance target, description: State the behavior expected on a real Mac or the verifiable engineering condition}
+    validations: {required: true}
+  - type: textarea
+    id: scope
+    attributes: {label: Initial scope and unknowns}
+  - type: checkboxes
+    id: safeguards
+    attributes:
+      label: Safeguards
+      options:
+        - label: This is AI-discovered work; human-created reports belong in the component repository.
+          required: true
+        - label: I removed serials, SMBIOS identity, MAC addresses, credentials, personal paths, and other private data.
+          required: true

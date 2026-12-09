@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Human bug reports and hardware reports
+    url: https://github.com/ownback/Ryzentosh#repositories
+    about: Choose the component repository that owns the affected code, then file the report there.
   - name: Questions and ideas
     url: https://github.com/ownback/Ryzentosh/discussions
     about: Use Discussions for questions and ideas.
