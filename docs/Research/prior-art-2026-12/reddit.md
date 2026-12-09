@@ -108,3 +108,23 @@ Threads were read with all comments unless marked "listing only". Links use `red
 | 2026-11-05 | r/Ryzentosh | [rebar: arm64 to x86_64](https://redd.it/1xobs63) | OverlordDev/rebar (MIT, cloned) |
 | 2026-11-15 | r/Ryzentosh | [iPhone Mirroring via Mirra](https://redd.it/1xwoion) | jailbroken-bridge workaround, list only |
 | 2026-11-12 / 11-11 | r/Ryzentosh | ["AMD macOS 27+ kernel patches"](https://redd.it/1xu6mnh); [Liberator on 9800X3D](https://redd.it/1xtn2hn) | removed by moderators |
+
+## Delta pass 2026-12-09 (#74)
+
+Access log: 43 requests, spaced 10.5 s apart, no 429, 19:56–20:05 UTC on 2026-12-09. Logged-in preview tab, read only. Listings covered r/Ryzentosh and r/hackintosh since 12-07. 16 searches added no new posts. 25 threads were read with comments, including the 7 listed on 12-07 (see below).
+
+| Date | Sub | Post | Note |
+|---|---|---|---|
+| 2026-12-09 | r/hackintosh | [1ygpxp2 Anathema kernel success on Intel](https://redd.it/1ygpxp2) | 0xfel1x fork of summythq/anathema, Coffee Lake UHD630 Metal PoC; Intel only |
+| 2026-12-09 | r/Ryzentosh | [1ygpwv6 Sequoia 15.3 on EPYC 7551P + Vega 56](https://redd.it/1ygpwv6) | EFI-only doc, Zen 2; no code (EpycSequoia, list only); post says 7551P (Naples, Zen 1); README says EPYC Rome (Zen 2) |
+| 2026-12-09 | r/hackintosh | [1ygrc4k Liberator beta 11](https://redd.it/1ygrc4k), [1ygrcfy NVIDIA driver 3.4.1](https://redd.it/1ygrcfy), [1ygenng RTLAirLink 1.1.0](https://redd.it/1ygenng) | known repos. liberator beta 11 and NVIDIA 3.4.1: installer and firmware-download fixes only; no driver change. RTLAirLink 1.1.0: Realtek, not our hardware |
+| 2026-12-09 | r/hackintosh | [1ygfzms HackBench 0.9.8](https://redd.it/1ygfzms), [1yglkrg OpenCore EFI Auditor 1.2](https://redd.it/1yglkrg) | links dead (404 or malformed); skipped |
+| 2026-12-08 | r/Ryzentosh | [1yfxb68 Radeon 610M on Ryzen 5 7520U](https://redd.it/1yfxb68) | RLuf/hackintosh-radeon-610m-sequoia, Metal 3D on Mendocino (GC 10.3.7); cloned |
+| 2026-12-05 | r/hackintosh | [reddit.com/comments/1ydfhsh](https://reddit.com/comments/1ydfhsh): Metal 3 and HW codec in a Tahoe QEMU VM | Intel Xe-LP SR-IOV VF in a VM; lg-macos, vibe-nullmoth-xe3-qemu (list only; repo README: Xe3) |
+| 2026-11-29 | r/hackintosh | [1y84utl macOS 27 on AMD via Stambha](https://redd.it/1y84utl) | Ryzen 5 7535HS; stambha (cloned, parked ARM track) |
+| 2026-10-21 | r/hackintosh | [1xbxl5p WCN7850 via OpenBSD qwz](https://redd.it/1xbxl5p) | f0xeri/qwz-macos (list only, WIRELESS) |
+| 2026-11-14 | r/hackintosh | [1xwgqxk 660M Metal](https://redd.it/1xwgqxk) | rthh21/660m-Metal, already registered |
+| 2026-11-20 | r/hackintosh | [1y17su2 680M Tahoe](https://redd.it/1y17su2) | Radeonized, already registered |
+| 2026-10-20 / 10-29 | r/hackintosh | [1xadwee](https://redd.it/1xadwee), [1xibucz](https://redd.it/1xibucz) | Rembrandt and 780M threads; luuumi-dev/nullarc, already registered |
+
+The 7 threads that were listing-only on 12-07 (1y84utl, 1xbxl5p, 1xwgqxk, 1y17su2, 1xibucz, 1ydfhsh, 1xadwee) are now read.
