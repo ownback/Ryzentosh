@@ -275,11 +275,11 @@ threads:
     next: "Owner review and approval, then the Orchestrator merges. Replaces legacy thread 0ab74331."
 
   - id: null
-    title: "Doc sync follow-up: GPU#57, WIRELESS#31, PLATFORM#19, ACPI#10, EFI#41, POST#3"
+    title: "Doc sync follow-up: GPU#57, WIRELESS#31, PLATFORM#19, ACPI#10, EFI#41, POST#3, CPU#12"
     role: worker
-    repo: "ownback/Ryzentosh-{GPU,WIRELESS,PLATFORM,ACPI,EFI,POST}"
+    repo: "ownback/Ryzentosh-{GPU,WIRELESS,PLATFORM,ACPI,EFI,POST,CPU}"
     branch: docs/adr0007-doc-sync
-    stage: "docs only; developer (sonnet) wrote them, Fable review requested by the Orchestrator"
+    stage: "docs only; developer (sonnet), Fable review findings applied"
     status: waiting-review
     next: "Owner review and approval, then the Orchestrator merges (no --delete-branch); remove the worktrees under ~/Projects/worktrees/Ryzentosh-<X>/adr0007-doc-sync after merge."
 
