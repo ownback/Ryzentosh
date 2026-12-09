@@ -2,6 +2,14 @@
 
 Updated: 2026-12-09 by the Root Orchestrator workflow migration. Entries below the migration note are preserved historical snapshots and may describe superseded roles or stale thread status; consult ADR-0007 and the current T3 ledger for workflow authority.
 
+## 2026-12-09 17:41Z — Owner-approved docs merges (Root Orchestrator, opus-5-5/high)
+
+- **Merged (squash, branches kept):** ACPI#8 875f0f5, GPU#57 0bb7f89, WIRELESS#31 379aed3, PLATFORM#19 11b5be2, ACPI#10 96ff654, EFI#41 e164c87, POST#3 87f00b9, CPU#12 d2a65bb.
+- **In flight:** EFI#39 had a STATE.md conflict; a developer merged main into the branch (0cd627f, docs only, both sides kept). Merge after its CI check passes.
+- **Owner:** don't start CPU#10 yet. Next when the owner says so: CPU#10 PR thread (see threads.yaml ADR-0007 entries).
+- **After merges:** remove worktrees ~/Projects/worktrees/Ryzentosh-<X>/adr0007-doc-sync.
+- **Blockers / owner tests:** Omarchy boot (bridge 0008 A/B/C + 0007), T2a iPhone Hotspot. Bench Mac off.
+
 ## 2026-12-09 14:22Z — ADR-0007 migration completed (owner: "migrate completely")
 
 - **Issues:** all 50 open component-repo issues were AI-filed and moved here (map: `docs/LLMs/history/issue-transfer-2026-12-09.md`), labelled `agent-discovered` + `component:<X>`, with a Target component header. #1/#4/#14/#18 got a Target component; #2 closed as superseded. Component repos now hold no open issues (human reports only from here on).

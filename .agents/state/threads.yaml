@@ -271,8 +271,8 @@ threads:
     pr: https://github.com/ownback/Ryzentosh-ACPI/pull/8
     branch: docs/release-0.1-parity
     stage: "docs only, ready"
-    status: waiting-review
-    next: "Owner review and approval, then the Orchestrator merges. Replaces legacy thread 0ab74331."
+    status: done
+    next: "Merged 2026-12-09 (875f0f5) with owner approval."
 
   - id: null
     title: "Doc sync follow-up: GPU#57, WIRELESS#31, PLATFORM#19, ACPI#10, EFI#41, POST#3, CPU#12"
@@ -280,6 +280,6 @@ threads:
     repo: "ownback/Ryzentosh-{GPU,WIRELESS,PLATFORM,ACPI,EFI,POST,CPU}"
     branch: docs/adr0007-doc-sync
     stage: "docs only; developer (sonnet), Fable review findings applied"
-    status: waiting-review
-    next: "Owner review and approval, then the Orchestrator merges (no --delete-branch); remove the worktrees under ~/Projects/worktrees/Ryzentosh-<X>/adr0007-doc-sync after merge."
+    status: done
+    next: "Merged 2026-12-09 with owner approval. Remove the worktrees under ~/Projects/worktrees/Ryzentosh-<X>/adr0007-doc-sync after merge."
 
