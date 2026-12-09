@@ -1,6 +1,6 @@
 # Research briefs
 
-A research brief turns one open question from a proposed ADR into a scoped job for a Project Lead thread. The Root Orchestrator writes and files them. The Lead runs them (reverse-engineer, web-researcher and architect subagents) and writes its findings into its own repo under `docs/LLMs/re/`. The Orchestrator then links or summarises the result here and re-decides the ADR.
+A research brief turns one open question from a proposed ADR into a scoped job. Since ADR-0008 a brief is filed as an AI issue in `ownback/Ryzentosh` with its target component(s); the Orchestrator only routes it. The component's `<COMP>: Issue #N` thread (Project Architect) runs it through subagents (reverse-engineer, scout-web, repo-scout), has a developer write the findings into its own repo under `docs/LLMs/re/`, and re-decides the ADR through a PR. A control-plane PR links or summarises the result here.
 
 Each brief states: the ADR question it answers, what is known, the questions, the method and allowed sources, the evidence format, what it must not do, and when it's done.
 

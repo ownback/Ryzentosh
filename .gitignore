@@ -11,6 +11,8 @@
 /staging/
 /temp/
 .agents/state/locks/*.lock
+# Live local-only state (ADR-0008): efi-state.yaml, efi-history.jsonl. The tracked copies in .agents/state/ are frozen history.
+.agents/state/local/
 .agents/state/session-*.json
 
 # Claude Code local files
@@ -22,3 +24,6 @@
 ._*
 *.swp
 tools/bin/
+
+# Python bytecode
+__pycache__/

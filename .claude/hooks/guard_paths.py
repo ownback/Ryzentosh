@@ -1,28 +1,42 @@
 #!/usr/bin/python3
 """PreToolUse guard for writes to ESPs, /System and /Library/Extensions.
 
-Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md):
-- Internal ESP: never-touch paths are always blocked. Writable paths need the EFI lock held by the root orchestrator.
-- USB known-good ESP: writes need the EFI lock (promotion only).
-- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons: need the EFI lock (root orchestrator).
+Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, fail closed):
+- Internal ESP: never-touch paths (Limine/Linux) are always blocked with "never allowed". Every other write is blocked
+  for every session too, except the Linux bridge mailbox RYZENTOSH-BRIDGE/. Agents stage only through tools/efi-stage,
+  which writes in-process (not through a tool call) after checking the EFI lock and --pr.
+- USB known-good ESP: always blocked (promotion is an owner step until a lock-checking promote tool exists).
+- /System: always blocked. /Library/Extensions, /Library/LaunchDaemons, /Library/LaunchAgents: always blocked (owner step).
+- The same rules apply to commands sent over ssh (the remote command is parsed the same way).
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
+  The prefix applies only to this check, which runs after the path checks; it never unlocks a path block.
+- Copy/archive/download tools (cp, mv, ln, install, rsync, scp, ditto, tar, unzip, dd, ...): every path argument is
+  checked, sources included, plus every --opt=value and -Xvalue suffix, because bundled short options and GNU
+  long-option abbreviations hide which token is the target. Reading from a protected path with them is blocked too.
+- Fail closed: if evaluating a tool call raises, the call is blocked ("guard error, blocked for safety"). A payload
+  that is not a JSON object, or a Bash call without a command, is not guarded (as before).
 This is a guard rail against mistakes, not a security boundary.
 """
 import os
 import re
 import shlex
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from ryz_common import (ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE,  # noqa: E402
-                        block, lock_held_by_root, read_input, role_for)
+from ryz_common import ESP_INTERNAL, ESP_USB, ESP_NEVER, ESP_WRITABLE, ESP_WRITABLE_RE, block, read_input  # noqa: E402
 
 data = read_input()
+if not isinstance(data, dict):
+    sys.exit(0)  # not a tool-call payload: nothing to guard (benign, as before)
 tool = data.get("tool_name", "")
-inp = data.get("tool_input", {}) or {}
-cwd = data.get("cwd") or os.getcwd()
+inp = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+TEST_FAULT = os.environ.get("RYZENTOSH_GUARD_TEST_FAULT") == "1"  # tests only; a fault can only cause a block
+
+
+def _test_fault(where):
+    if TEST_FAULT:
+        raise RuntimeError("injected test fault in %s" % where)
 
 
 def esp_rel(path):
@@ -32,46 +46,35 @@ def esp_rel(path):
     return None, None
 
 
-def check_path(path, how, lock_ok=None):
-    lock_ok = lock_ok or (lambda: lock_held_by_root(cwd))
+REF = "See .agents/skills/ryzentosh/references/efi-and-boot.md."
+
+
+def check_path(path, how):
+    _test_fault("check_path")
     path = os.path.normpath(os.path.expanduser(path))
     base, rel = esp_rel(path)
     if base == ESP_INTERNAL:
         if any(rel == n or rel.startswith(n + "/") for n in ESP_NEVER) or rel in ("", "EFI"):
             block("%s on '%s' is never allowed: the internal ESP is shared with Linux (Limine). "
-                  "Only EFI/OC*, opencore-*.txt and RYZENTOSH-BRIDGE are writable." % (how, path))
+                  "Only EFI/OC*, opencore-*.txt and RYZENTOSH-BRIDGE are ever writable, and only RYZENTOSH-BRIDGE "
+                  "directly." % (how, path))
         ok = any(rel == w or rel.startswith(w + "/") for w in ESP_WRITABLE) or ESP_WRITABLE_RE.match(rel)
         if not ok:
             block("%s on '%s' is outside the writable ESP paths." % (how, path))
         if rel.startswith("RYZENTOSH-BRIDGE"):
             return
-        if not lock_ok():
-            block("%s on '%s' needs the EFI lock held by the Root Orchestrator (tools/efi-lock acquire)." % (how, path))
-        return
+        block("%s on '%s' is blocked for every session: agents write the internal ESP only through tools/efi-stage "
+              "(EFI lock + --pr). %s" % (how, path, REF))
     if base == ESP_USB:
-        if not lock_ok():
-            block("%s on the known-good USB '%s' needs the EFI lock (promotion only)." % (how, path))
-        return
+        block("%s on the known-good USB '%s' is blocked for every session: promotion is an owner step until a "
+              "lock-checking promote tool exists. %s" % (how, path, REF))
     if path.startswith("/System/") or path == "/System":
         block("%s on '%s': /System is sealed. Never write there." % (how, path))
     for p in ("/Library/Extensions", "/Library/LaunchDaemons", "/Library/LaunchAgents"):
-        if path.startswith(p):
-            if not lock_ok():
-                block("%s on '%s' changes the live system; it needs the EFI lock held by the Root Orchestrator." % (how, path))
+        if path == p or path.startswith(p + "/"):
+            block("%s on '%s' changes the live system and is blocked for every session: it is an owner step. %s"
+                  % (how, path, REF))
 
-
-if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
-    fp = inp.get("file_path") or inp.get("notebook_path") or ""
-    if fp:
-        check_path(fp, tool)
-    sys.exit(0)
-
-if tool != "Bash":
-    sys.exit(0)
-
-cmd = inp.get("command", "")
-if "RYZENTOSH_OWNER_APPROVED=1" in cmd:
-    sys.exit(0)
 
 DESTRUCTIVE = re.compile(
     r"\bdiskutil\s+(erase\w*|partitionDisk|zeroDisk|secureErase|reformat|apfs\s+(delete\w*|eraseVolume)|"
@@ -79,15 +82,17 @@ DESTRUCTIVE = re.compile(
     r"\bdd\b[^|;]*\bof=/dev/|\bnvram\s+-c\b|\bfdisk\b.*-[ey]|\bcsrutil\s+(disable|enable|clear)\b|"
     r"\bmkfs(\.\w+)?\b|\bwipefs\b|\bsfdisk\b|\bblkdiscard\b|\bsgdisk\b[^|;]*\s-[Zzodn]\b|"
     r"\bparted\b[^|;]*\b(mklabel|mkpart|rm|resizepart)\b|\befibootmgr\b[^|;]*\s-[BbnoCc]\b")
-if DESTRUCTIVE.search(cmd):
-    block("Destructive disk/NVRAM/SIP command needs explicit owner approval first "
-          "(see efi-and-boot.md approval matrix). After the owner approves in chat, re-run with RYZENTOSH_OWNER_APPROVED=1.")
-
 PROT = re.compile(r"^(/Volumes/NO NAME|/Volumes/BIOS|/System|/Library/(Extensions|LaunchDaemons|LaunchAgents))(/|$)")
 ALL_ARGS_ARE_TARGETS = {"rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chflags", "tee", "truncate", "bless",
                         "PlistBuddy", "/usr/libexec/PlistBuddy", "plutil", "sed", "perl", "xattr", "kmutil", "launchctl"}
-LAST_ARG_IS_TARGET = {"cp", "rsync", "ditto", "install", "ln", "scp"}
-SOURCE_AND_TARGET = {"mv"}
+# Copy, move, link, archive and download tools: bundled short options (`cp -vt DIR`, `tar -xvC DIR`) and GNU long-option
+# abbreviations (`--target=DIR`, `--direc=DIR`) make "which token is the target" unreliable, so every path argument is
+# checked, sources included (fail closed). Reading from a protected path with these tools is therefore blocked too;
+# use cat, plutil -p, ls or the Read tool for reads. RYZENTOSH-BRIDGE/ stays usable (check_path allows it).
+WRITERS = {"cp", "gcp", "mv", "gmv", "ln", "gln", "install", "ginstall", "rsync", "scp", "ditto", "tar", "gtar",
+           "bsdtar", "unzip", "dd", "cpio", "pax", "7z", "7za", "curl", "wget"}
+WRITER_HOW = ("Bash copy/write (every path argument of a copy, archive or download tool is checked, "
+              "sources too)")
 
 
 def segments(c):
@@ -122,10 +127,29 @@ def segments(c):
     return [x for x in out if x.strip()]
 
 
+def writer_candidates(toks):
+    """Every non-option argument, every `opt=value` / `--opt=value` value and every `-Xvalue` path suffix."""
+    out = []
+    for tok in toks[1:]:
+        if tok in ("-", "--"):
+            continue
+        if not tok.startswith("-"):
+            out.append(tok)
+        elif not tok.startswith("--"):
+            for k in range(2, len(tok)):
+                if tok[k] in "/~":
+                    out.append(tok[k:])  # -vt/Volumes/... or -C/Volumes/...
+                    break
+        if "=" in tok:
+            out.append(tok.split("=", 1)[1])  # --target=DIR, --direc=DIR, dd of=FILE
+    return out
+
+
 def targets_of(seg):
+    """Return (path, how) pairs for every path the segment may write."""
     t = []
     for m in re.finditer(r">>?\s*(\"[^\"]+\"|'[^']+'|(?:\\ |\S)+)", seg):
-        t.append(m.group(1).strip("\"'").replace("\\ ", " "))
+        t.append((m.group(1).strip("\"'").replace("\\ ", " "), "Bash write"))
     seg_nr = re.sub(r"\d*>>?\s*(\"[^\"]+\"|'[^']+'|\S+)", " ", seg)
     try:
         toks = shlex.split(seg_nr)
@@ -149,24 +173,15 @@ def targets_of(seg):
     }
     if verb in conditional:
         if conditional[verb]:
-            t += [a for a in args if a.startswith("/")]
+            t += [(a, "Bash write") for a in args if a.startswith("/")]
     elif verb in ALL_ARGS_ARE_TARGETS or toks[0] in ALL_ARGS_ARE_TARGETS:
-        t += args
-    elif verb in LAST_ARG_IS_TARGET and args:
-        t.append(args[-1])
-    elif verb in SOURCE_AND_TARGET:
-        t += args
-    elif verb == "tar" and "-C" in toks:
-        t.append(toks[toks.index("-C") + 1])
-    elif verb == "unzip" and "-d" in toks:
-        t.append(toks[toks.index("-d") + 1])
-    elif verb == "dd":
-        t += [a[3:] for a in toks if a.startswith("of=")]
+        t += [(a, "Bash write") for a in args]
+    elif verb in WRITERS:
+        t += [(a, WRITER_HOW) for a in writer_candidates(toks)]
     return t
 
 
 SSH_OPTS_WITH_VALUE = set("bcDEeFIiJLlmOopQRSWw")
-MAC_LOCK = "Projects/Ryzentosh/.agents/state/locks/efi.lock"
 
 
 def ssh_split(seg):
@@ -188,32 +203,50 @@ def ssh_split(seg):
     return toks[i], " ".join(toks[i + 1:])
 
 
-def remote_lock(host):
-    """The Root Orchestrator (here, by cwd) holds the EFI lock in the remote checkout (tools/efi-lock runs there)."""
-    def ok():
-        if role_for(cwd)[0] != "root-orchestrator":
-            return False
-        try:
-            r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, "test -f " + MAC_LOCK],
-                               capture_output=True, timeout=20)
-            return r.returncode == 0
-        except Exception:
-            return False
-    return ok
-
-
-def check_command(c, lock_ok=None, depth=0):
+def check_command(c, remote=False, depth=0):
     # A remote command is one shell string; split it on ';', '&&', '|' like a local one.
+    _test_fault("check_command")
     for seg in segments(c):
         host, rcmd = ssh_split(seg)
         if host and depth < 2:
-            check_command(rcmd, remote_lock(host), depth + 1)
+            check_command(rcmd, True, depth + 1)
             continue
-        for tgt in targets_of(seg):
+        for tgt, how in targets_of(seg):
             tp = os.path.normpath(os.path.expanduser(tgt))
             if PROT.match(tp):
-                check_path(tp, "Bash write" + (" (remote)" if lock_ok else ""), lock_ok)
+                check_path(tp, how + (" (remote)" if remote else ""))
 
 
-check_command(cmd)
+def evaluate():
+    if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+        fp = inp.get("file_path") or inp.get("notebook_path") or ""
+        if isinstance(fp, str) and fp:
+            check_path(fp, tool)
+        return
+    if tool != "Bash":
+        return
+    cmd = inp.get("command")
+    if not isinstance(cmd, str) or not cmd.strip():
+        return  # no command: nothing to guard (benign, as before)
+    # Path checks first: no prefix or approval ever unlocks ESP/USB/Library writes or the Limine/Linux never-touch
+    # paths. A parse error must not skip the destructive check below, so it is remembered and blocks afterwards.
+    parse_error = None
+    try:
+        check_command(cmd)
+    except Exception as e:  # block() exits via SystemExit, which is not caught here
+        parse_error = e
+    # RYZENTOSH_OWNER_APPROVED=1 applies only to this destructive-command check (plain regex on the raw command).
+    if DESTRUCTIVE.search(cmd) and "RYZENTOSH_OWNER_APPROVED=1" not in cmd:
+        block("Destructive disk/NVRAM/SIP command needs explicit owner approval first (see efi-and-boot.md approval "
+              "matrix). After the owner approves in chat, re-run it with RYZENTOSH_OWNER_APPROVED=1. The prefix only "
+              "covers this destructive-command check; it never unlocks ESP, USB or /Library path writes.")
+    if parse_error is not None:
+        raise parse_error
+
+
+try:
+    evaluate()
+except Exception as e:  # fail closed: a guard bug must never let a write through
+    block("guard error (%s: %s); blocked for safety. Simplify the command or ask the owner. %s"
+          % (type(e).__name__, e, REF))
 sys.exit(0)

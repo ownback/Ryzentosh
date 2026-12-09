@@ -2,8 +2,13 @@
 """Stage a candidate OpenCore tree onto the internal ESP. Dry-run by default.
 
   tools/efi-stage <candidate-OC-dir>                 # dry run: stages into temp/efi-dryrun/<ts>/ and prints a diff
-  tools/efi-stage <candidate-OC-dir> --apply         # real: needs the EFI lock; writes only EFI/OC and EFI/OC.prev
-  tools/efi-stage --rollback --apply                 # restore EFI/OC.prev -> EFI/OC (keeps the failed tree as EFI/OC.bad)
+  tools/efi-stage <candidate-OC-dir> --apply --pr <PR>   # real: needs the EFI lock for <PR>; writes only EFI/OC(.prev)
+  tools/efi-stage --rollback --apply --pr <PR>           # restore EFI/OC.prev -> EFI/OC (failed tree kept as EFI/OC.bad)
+
+Run it only from the control-plane main checkout on the staging machine (it refuses to run from a worktree copy).
+Acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR.
+--apply refuses unless --pr matches the lock's PR. Promotion to the USB is an owner step until a lock-checking promote
+tool exists (efi-and-boot.md). History is appended to the local-only .agents/state/local/efi-history.jsonl.
 
 <candidate-OC-dir> is an `OC` folder (OpenCore.efi, config.plist, ACPI/, Drivers/, Kexts/, ...), usually a checkout
 of Ryzentosh-EFI's EFI/OC with the new kext release dropped in. The private SMBIOS identity from .private/smbios.json
@@ -28,8 +33,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-LOCK = ROOT / ".agents/state/locks/efi.lock"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from efi_common import (LOCK, ROOT, local_state, require_cwd_root, require_lock_pr,  # noqa: E402
+                        require_main_checkout)
+
 ESP_MOUNT = Path("/Volumes/NO NAME")
 ESP_PARTUUID = "63F7967D-8567-4B43-A507-CEB98095FF48"
 SMBIOS = ROOT / ".private/smbios.json"
@@ -181,7 +188,7 @@ def diff_summary(a, b):
 
 
 def record(entry):
-    log = ROOT / ".agents/state/efi-history.jsonl"
+    log = local_state("efi-history.jsonl")  # live, local-only; the tracked .agents/state copy is frozen history
     with open(log, "a") as f:
         # never record the home path (privacy rule): write it as ~
         f.write(json.dumps(entry).replace(str(Path.home()), "~") + "\n")
@@ -191,17 +198,22 @@ ap = argparse.ArgumentParser()
 ap.add_argument("candidate", nargs="?")
 ap.add_argument("--apply", action="store_true")
 ap.add_argument("--rollback", action="store_true")
+ap.add_argument("--pr", default="", help="with --apply: the PR that holds the EFI lock (must match)")
 ap.add_argument("--accept-issues", default="", help="reason for staging despite ocvalidate issues (recorded)")
 ap.add_argument("--kernel-patches", default=None, help="kernel-patches.json recipe (default: <candidate>/../../kernel-patches.json; must exist)")
 ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-out: stage Kernel/Patch exactly as committed")
 ap.add_argument("--accept-patch-change", default="", help="reason for staging a Kernel/Patch that differs from the live config (recorded)")
 a = ap.parse_args()
 
+
+# Never run from a worktree copy: the lock, backups-local/ and .private/ live only in the main checkout (ADR-0008).
+require_main_checkout("efi-stage")
+
 if a.apply:
-    if Path(os.getcwd()).resolve() != ROOT:
-        die("only the Root Orchestrator may apply (run from %s)" % ROOT)
-    if not LOCK.exists():
-        die("EFI lock not held. Run tools/efi-lock acquire --pr <url> --reason <...> first.")
+    require_cwd_root("efi-stage", "apply")
+    require_lock_pr("efi-stage", a.pr)  # the lock must exist and name the same PR as --pr
+    for _name in ("efi-state.yaml", "efi-history.jsonl"):
+        local_state(_name)  # seed the live local-only files from the frozen tracked copies on first use
     verify_esp()
 
 if a.rollback:
@@ -260,4 +272,4 @@ if sha_tree(current) != hashes:
 subprocess.run(["sync"])
 shutil.rmtree(work)
 record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text())})
-print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: ping the owner to boot internal (F8)." % backup)
+print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: the PR thread asks the owner to boot internal (F8)." % backup)

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
+- **Amended by:** [ADR-0008](ADR-0008-settle-driven-threads.md) (settle-driven short threads; replaces decisions 2, 5 and 6, and the threads.yaml and merge consequences).
 - **Supersedes:** workflow roles and routing in ADR-0001, the 2026-11-27 workflow decisions in `docs/LLMs/DECISIONS.md`, and the setup prompt's live workflow instructions. Those records remain historical.
 
 ## Context

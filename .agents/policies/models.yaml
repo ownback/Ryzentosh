@@ -1,5 +1,6 @@
-# Claude-only model policy for the available subscription.
-# Role defaults are starting points; the Architect chooses per-task effort and model.
+# Claude-only model policy for the available subscription (ADR-0008).
+# Role defaults are starting points; the Architect chooses per-task effort and model within these rules.
+# .claude/agents/*.md frontmatter mirrors these defaults (model + effort: low|medium|high|xhigh|max).
 # T3 modelSelection: {instanceId: claudeAgent, model: <id>, options: [{id: effort, value: <effort>}, {id: ultracode, value: false}, {id: fastMode, value: false}]}
 
 models:
@@ -9,28 +10,32 @@ models:
   haiku: claude-haiku-5-5
 
 defaults:
-  ultracode: false
+  ultracode: false   # off everywhere: it fans out many agents, against the small-context rule
   fastMode: false
+  advisorModel: opus # experimental; set in each repo's .claude/settings.json (see rules)
 
 roles:
-  root-orchestrator: { model: haiku, effort: medium }
-  project-architect: { model: opus, effort: high }
+  root-orchestrator: { model: haiku, effort: low }
+  project-architect: { model: opus, effort: high, xhigh_for: [kernel/driver/GPU/hypervisor/ABI design, re-plan after a failed human test], max: only when the owner asks }
+  reverse-engineer: { model: opus, effort: xhigh }
   issue-investigator: { model: sonnet, effort: medium }
   repo-scout: { model: haiku, effort: low }
-  prior-art-scout: { model: haiku, effort: medium }
-  web-scout: { model: haiku, effort: medium }
-  apple-reverse-engineer: { model: opus, effort: xhigh }
-  developer-small: { model: haiku, effort: medium }
-  developer-standard: { model: sonnet, effort: medium }
-  developer-driver: { model: opus, effort: high }
+  scout-prior-art: { model: haiku, effort: medium }
+  scout-web: { model: haiku, effort: medium }
+  developer-docs: { model: haiku, effort: medium }      # docs-only changes
+  developer-standard: { model: sonnet, effort: high }   # frontmatter default
+  developer-driver: { model: opus, effort: high }       # kernel/driver/ABI code
   tester: { model: sonnet, effort: medium }
-  reviewer: { model: fable, effort: high }
+  reviewer: { model: fable, effort: high, xhigh_for: [kernel/driver code] }
   license-auditor: { model: sonnet, effort: medium }
 
 rules:
-  - Root Orchestrator delegates all investigation and engineering; it performs only intake, routing, thread/PR coordination, and an approved merge.
-  - Project Architect owns technical decisions and planning, and waits for every required investigation report before planning.
+  - Root Orchestrator only routes AI issue links: identify target component(s), launch one Issue thread per target, settle. It reads issue metadata only and writes no files.
+  - Project Architect only reasons (issue, handoffs, subagent reports) and delegates all code reading, edits, git work, builds, tests, review and RE. It waits for every required report before planning.
   - Use the smallest model that can safely complete the scoped task. Never assign kernel, hardware protocol, or architecture decisions to Haiku.
   - Reviewer must use a model distinct from the Developer; use Opus if the Developer used Fable.
   - Reverse engineering of Apple behavior/interfaces is required before planning affected driver work; send findings to both Architect and Reviewer.
-  - Escalate effort when evidence shows the current reasoning is insufficient; routine edits do not use max.
+  - Escalate effort when evidence shows the current reasoning is insufficient; routine edits do not use max. Max is used only when the owner asks.
+  - ultracode and fastMode stay off everywhere.
+  - "/advisor (experimental): advisorModel: opus is set in each repo's .claude/settings.json. Subagents inherit it with a pairing check: the advisor must rank at or above the caller; sessions where it ranks lower run without it. Disable it (/advisor off, or remove the key) if plan usage spikes."
+  - EFI staging (tools/efi-stage) is done only by a tester or developer running on sonnet or above.

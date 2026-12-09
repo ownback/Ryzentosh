@@ -19,11 +19,11 @@ Status: **accepted: option B-manual** (owner, 2026-11-27, relayed by the Set-Up 
 
 ## Decision (accepted 2026-11-27): B-manual
 - **The owner sets the BIOS to boot the USB first.** The default boot is always the USB known-good.
-- The **internal `EFI/OC` is the candidate.** The Orchestrator stages it (`tools/efi-stage`, EFI lock held), then pings the owner: "candidate staged, please boot internal". The owner picks the internal entry with F8.
+- The **internal `EFI/OC` is the candidate.** The staging session stages it (`tools/efi-stage`, EFI lock held; since ADR-0008 the EFI PR thread's tester or developer, previously the Orchestrator), then the PR thread asks the owner: "candidate staged, please boot internal". The owner picks the internal entry with F8.
 - **Fallback is automatic in practice:** the F8 choice is a one-time choice, so any reboot after a panic, and any power-cycle after a hang, comes back up on the USB known-good. No OpenCore config change is needed: `RequestBootVarRouting` stays as it is.
 - **Promotion** = copy the tested internal `EFI/OC` to the USB (the previous USB tree becomes `EFI/OC.prev` on the USB), regenerate `KNOWN-GOOD.*`, tag Ryzentosh-EFI. **Rollback** = restore `EFI/OC.prev` on the internal ESP (or just leave the USB as it is and re-stage).
 - The boot reporter's `booted_from` (internal | usb) is the proof of which tree a test ran on. A test result counts only with `booted_from: internal`. A boot without it is a known-good boot.
-- **First check:** the owner's first USB-first boot is also the first real boot test of the USB known-good. The Orchestrator verifies `booted_from: usb` and no flags in that boot report before staging anything.
+- **First check:** the owner's first USB-first boot is also the first real boot test of the USB known-good. The staging session verifies `booted_from: usb` and no flags in that boot report before staging anything.
 - Cost: every candidate test needs the owner at the machine for one F8 press. So test boots are batched, and Project Architects keep their experiment lists short. The USB must stay plugged in.
 
 ## Optional later step (needs the owner's approval first)

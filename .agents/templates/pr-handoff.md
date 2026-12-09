@@ -9,3 +9,9 @@
 - Risk and rollback:
 - Current test/review state:
 - Next action and owner gate:
+
+A thread resuming from this handoff starts with:
+
+    /goal The PR is merged after explicit owner approval, the main checkout is fast-forwarded, the remote branch is deleted and this thread is settled, or one precise owner question/test request is pending.
+
+After explicit owner approval, close out in this order: (1) `gh pr merge --squash` (never `--delete-branch`); (2) `git -C <repo main checkout> pull --ff-only` (for a control-plane PR that is `~/Projects/Ryzentosh`, so the live skill, agents and hooks update; if the PR touches `tools/efi-*` or `.claude/hooks/`, also pull the bench Mac's clone with the safe procedure in `t3-workflow.md`); (3) for a multi-target AI issue, close the central issue only when every target has a merged PR, otherwise comment which targets remain; (4) `git push origin --delete <branch>` (remote only); (5) `tools/prune-worktrees --mark-settled` inside the thread's worktree; (6) settle, as the last action. `tools/prune-worktrees` removes the marked worktree and its branch later. Until then, end with one precise owner request.

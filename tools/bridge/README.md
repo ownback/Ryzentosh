@@ -1,7 +1,7 @@
 # RYZENTOSH-BRIDGE: macOS ⇄ Omarchy (Linux) task mailbox
 
 Lives on the shared ESP: macOS `/Volumes/NO NAME/RYZENTOSH-BRIDGE/`, Linux `/boot/RYZENTOSH-BRIDGE/` (Omarchy mounts the ESP at /boot; check with `findmnt /boot`).
-Source of truth for task texts: `ownback/Ryzentosh` → `tools/bridge/inbox/`. The macOS Orchestrator copies them to the ESP with `tools/bridge-sync`.
+Source of truth for task texts: `ownback/Ryzentosh` → `tools/bridge/inbox/`. The thread that owns the bridge task copies them to the ESP with `tools/bridge-sync`.
 
 ## For the agent running in Linux (T3 Code in Omarchy)
 1. Read this README, then every `inbox/NNNN-*.md` that has no matching `outbox/NNNN-*/DONE`.

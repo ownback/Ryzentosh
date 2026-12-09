@@ -5,8 +5,9 @@ body:
   - type: dropdown
     id: component
     attributes:
-      label: Target component
-      description: Choose the repository responsible for the code or configuration.
+      label: Target component(s)
+      description: Choose every repository responsible for the code or configuration. The Orchestrator launches one Issue thread per target.
+      multiple: true
       options:
         - Ryzentosh-CPU
         - Ryzentosh-GPU
@@ -15,6 +16,7 @@ body:
         - Ryzentosh-ACPI
         - Ryzentosh-EFI
         - Ryzentosh-POST
+        - Ryzentosh (control plane)
     validations: {required: true}
   - type: textarea
     id: finding

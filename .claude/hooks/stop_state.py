@@ -1,10 +1,15 @@
 #!/usr/bin/python3
-"""Stop: if this repo has uncommitted or fresh work newer than docs/LLMs/STATE.md, ask once for a STATE update."""
+"""Stop (ADR-0008): remind a thread with uncommitted work, once per session, to hand off and settle.
+
+- Control-plane main checkout (Root Orchestrator): never blocks. The Orchestrator writes no files.
+- Any other Ryzentosh checkout or worktree with uncommitted changes: one block per session asking to commit/push
+  via the developer, write the handoff on the issue/PR, and settle the thread when its stage is done.
+"""
 import json
 import os
+import re
 import sys
-import time
-from pathlib import Path
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from ryz_common import git, read_input, role_for  # noqa: E402
@@ -14,44 +19,34 @@ if data.get("stop_hook_active"):
     sys.exit(0)
 cwd = data.get("cwd") or os.getcwd()
 role, _ = role_for(cwd)
-if role == "outside":
+if role != "project-architect":
     sys.exit(0)
 top = git(["rev-parse", "--show-toplevel"], cwd).strip()
 if not top:
     sys.exit(0)
-state = Path(top) / "docs/LLMs/STATE.md"
-changed = [l[3:] for l in git(["status", "--porcelain"], top).splitlines() if l[3:] and "docs/LLMs/STATE.md" not in l]
-last_commit = git(["log", "-1", "--format=%ct"], top).strip()
-newest = 0.0
-for f in changed:
-    try:
-        newest = max(newest, (Path(top) / f).stat().st_mtime)
-    except OSError:
-        pass
-# Count a commit only if it was made during this session (session start = transcript file creation).
-session_start = 0.0
-tp = data.get("transcript_path")
-if tp and os.path.exists(tp):
-    st = os.stat(tp)
-    session_start = getattr(st, "st_birthtime", 0.0)  # macOS only
-    if not session_start:  # Linux: no birth time; use the transcript's first timestamp
+if not git(["status", "--porcelain"], top).strip():
+    sys.exit(0)
+
+# One reminder per session: remember it in a marker under this repo's git dir (falls back to the system temp dir).
+# Without a session_id, stop_hook_active (above) still limits it to one block per stop.
+sid = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("session_id") or ""))[:80]
+if sid:
+    name = "ryzentosh-stop-%s" % sid
+    gitdir = git(["rev-parse", "--absolute-git-dir"], top).strip()
+    dirs = [d for d in (gitdir, tempfile.gettempdir()) if d]
+    if any(os.path.exists(os.path.join(d, name)) for d in dirs):
+        sys.exit(0)
+    for d in dirs:
         try:
-            from datetime import datetime
-            with open(tp) as fh:
-                for _, line in zip(range(200), fh):
-                    ts = json.loads(line).get("timestamp")
-                    if ts:
-                        session_start = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
-                        break
-        except Exception:
-            pass
-        session_start = session_start or st.st_mtime
-if last_commit.isdigit() and session_start and float(last_commit) >= session_start:
-    newest = max(newest, float(last_commit))
-state_m = state.stat().st_mtime if state.exists() else 0.0
-if newest and newest - state_m > 600 and time.time() - newest < 6 * 3600:
-    print(json.dumps({
-        "decision": "block",
-        "reason": "Write-back required: update %s (what changed, in flight, next step, blockers, model/effort) "
-                  "so a fresh thread can continue. Then stop." % state.relative_to(top)}))
+            with open(os.path.join(d, name), "w") as fh:
+                fh.write("1\n")
+            break
+        except OSError:
+            continue
+
+print(json.dumps({
+    "decision": "block",
+    "reason": "Uncommitted changes in this worktree. Commit and push them via the developer subagent, write the "
+              "handoff on the issue/PR (.agents/templates), and settle the thread when its stage is done. "
+              "If you are waiting for the owner, end with one precise question or test request. Then stop."}))
 sys.exit(0)

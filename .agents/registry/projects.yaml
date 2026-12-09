@@ -1,5 +1,7 @@
 # Ryzentosh project registry. Status: planned | created | active | paused | archived
-# t3_project_id: T3 project for t3_thread_launch. Each project has a 'link-shared' script that runs on worktree creation.
+# t3_project_id: T3 project for t3_thread_launch (Issue/PR threads use workspaceStrategy worktree). Each project runs the
+# 'link-shared' script on worktree creation: it links the shared skill/agents into component worktrees and is a no-op
+# success in control-plane worktrees, where they are tracked files.
 projects:
   Ryzentosh:
     repo: ownback/Ryzentosh
