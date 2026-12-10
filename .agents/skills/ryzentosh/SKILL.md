@@ -32,6 +32,7 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 - Architects read the issue, handoffs, subagent reports, and the shared skill, policies, registry, and templates. They do not read the codebase, edit files, run builds/tests, do git branch/commit work, or reverse-engineer. `repo-scout` reads code for them; `developer` edits, commits, pushes, and creates the draft PR; `tester` builds and tests; `reviewer` reviews; `reverse-engineer` does RE.
 - The Issue thread ends after investigation and a durable handoff. The PR thread receives that handoff, not a copied transcript.
 - Do not dump whole STATE files, logs, binaries, or subagent reports into chat. Put durable evidence in the issue, PR, or a named project note and pass short summaries with links and `file:line` anchors.
+- Graph first, then ranged reads: `search_graph`/`get_file_outline`/`get_code_snippet` (`trace_path` for callers), then `Read` only the needed line ranges, once. Architects pass `file:line` anchors in briefs. A worktree session queries its own auto-refreshed project; for another repo pick the project by name from `list_projects` and check `index_status` (a main-checkout index may be stale). Use grep for literals and coverage gaps.
 - Launch only relevant investigators. Wait for every launched task before making the decision that depends on it. Workers do not delegate further.
 - At about 60% context, write the current findings and next action to the stage's durable handoff, then continue in a fresh thread if more context is needed.
 

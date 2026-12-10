@@ -1,6 +1,21 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "advisorModel": "opus",
+  "permissions": {
+    "allow": [
+      "mcp__codebase-memory__search_graph",
+      "mcp__codebase-memory__get_code_snippet",
+      "mcp__codebase-memory__trace_path",
+      "mcp__codebase-memory__get_file_outline",
+      "mcp__codebase-memory__search_code",
+      "mcp__codebase-memory__query_graph",
+      "mcp__codebase-memory__get_architecture",
+      "mcp__codebase-memory__list_projects",
+      "mcp__codebase-memory__index_status",
+      "mcp__codebase-memory__detect_changes",
+      "mcp__codebase-memory__check_index_coverage"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
