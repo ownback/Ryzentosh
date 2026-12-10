@@ -88,7 +88,7 @@ CASES = [
     (bash('cp -vt "/Volumes/NO NAME/RYZENTOSH-BRIDGE/outbox" r.md'), 0, "cp -vt into bridge"),
 ]
 
-# ADR-0009: relative targets after cd/pushd, hook-input cwd, sudo/env prefixes, Linux mounts. Must BLOCK.
+# ADR-0010: relative targets after cd/pushd, hook-input cwd, sudo/env prefixes, Linux mounts. Must BLOCK.
 BYPASS = [
     (bash("cd /Volumes/EFI && cp a EFI/OC/b"), "cd unlabelled ESP, relative cp"),
     (bash("cd /Volumes/EFI; echo x > EFI/OC/config.plist"), "cd ;, relative redirect"),

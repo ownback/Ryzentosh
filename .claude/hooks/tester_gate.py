@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""SubagentStop gate for the tester (ADR-0009): block once if the tester's transcript shows no test or build run.
+"""SubagentStop gate for the tester (ADR-0010): block once if the tester's transcript shows no test or build run.
 
 - Acts only when the input agent_type is "tester" (or ends in ":tester"). If stop_hook_active is true, it allows.
 - Reads agent_transcript_path (JSONL) and looks for a Bash tool_use that actually executes a test, build or

@@ -11,7 +11,7 @@ Authority: ADR-0008 (amends ADR-0007), amended by ADR-0009 (issue first, then PR
 
 ## Owner attention
 
-ADR-0009 (#78):
+ADR-0010 (#78):
 - The T3 sidebar is the only attention channel: Settle, Snooze and thread groups. An unsettled thread needs the owner or is still working.
 - T3 Workflows `ask(...)` gates are Labs/beta: trial only, not part of the pipeline.
 - Notification hooks: none installed. If one is ever added, limit its matcher to `permission_prompt|agent_needs_input`. It is not verified to fire inside T3 (bypass mode skips permission prompts), so it stays disabled.

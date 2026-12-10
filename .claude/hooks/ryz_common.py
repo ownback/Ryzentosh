@@ -12,7 +12,7 @@ PRIVATE = ROOT / ".private"
 
 ESP_INTERNAL = "/Volumes/NO NAME"
 ESP_USB = "/Volumes/BIOS"
-# Other mount points of the same ESPs (ADR-0009). Linux (Omarchy/Limine) mounts the shared internal ESP at /boot
+# Other mount points of the same ESPs (ADR-0010). Linux (Omarchy/Limine) mounts the shared internal ESP at /boot
 # (`findmnt /boot`: vfat); /efi is the other common Linux ESP mount point. Same rules as ESP_INTERNAL.
 ESP_INTERNAL_MOUNTS = (ESP_INTERNAL, "/boot", "/efi")
 # The known-good USB (FAT label BIOS) on macOS and on Linux (udisks: /run/media/<user>/BIOS, older: /media/<user>/BIOS).

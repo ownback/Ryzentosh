@@ -1,4 +1,4 @@
-# ADR-0009: Hook hardening (#78 PR B)
+# ADR-0010: Hook hardening (#78 PR B)
 
 - **Status:** Accepted (pending owner approval of PR #83)
 - **Date:** 2026-12-10

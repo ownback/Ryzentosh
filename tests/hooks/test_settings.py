@@ -1,4 +1,4 @@
-""".claude/settings.json of the checkout under test: guard wiring, lockout-safe new hooks, permissions.deny (ADR-0009)."""
+""".claude/settings.json of the checkout under test: guard wiring, lockout-safe new hooks, permissions.deny (ADR-0010)."""
 import json
 import unittest
 
@@ -49,7 +49,7 @@ class Settings(unittest.TestCase):
     NEW_HOOKS = ("tester_gate.py", "trim_output.py")
 
     def test_guard_secrets_unfiltered(self):
-        # ADR-0009 4d: an `if` filter (Bash(git *), Bash(gh *)) missed /usr/bin/git, `env X=1 git` and `bash -c 'git'`,
+        # ADR-0010 4d: an `if` filter (Bash(git *), Bash(gh *)) missed /usr/bin/git, `env X=1 git` and `bash -c 'git'`,
         # which guard_secrets.py itself scans. One unfiltered entry; the script filters internally.
         secrets = [h for h in commands("PreToolUse") if "guard_secrets.py" in h["command"]]
         self.assertEqual(len(secrets), 1)
@@ -61,7 +61,7 @@ class Settings(unittest.TestCase):
                      "Edit(//Volumes/NO NAME/EFI/**)", "Edit(//boot/EFI/**)", "Edit(//boot/limine*)",
                      "Edit(//run/media/*/BIOS/**)"):
             self.assertIn(rule, deny)
-        self.assertFalse([r for r in deny if r.startswith("Read(")], "no Read denies (ADR-0009)")
+        self.assertFalse([r for r in deny if r.startswith("Read(")], "no Read denies (ADR-0010)")
         # The bridge mailbox on the internal ESP stays writable: never deny the whole ESP root.
         for root in ("//Volumes/NO NAME", "//boot", "//efi"):
             self.assertNotIn("Edit(%s/**)" % root, deny)

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Print a long test/build log trimmed to what matters (ADR-0009, used by .claude/hooks/trim_output.py).
+"""Print a long test/build log trimmed to what matters (ADR-0010, used by .claude/hooks/trim_output.py).
 
 Usage: tools/trim-output LOGFILE
 

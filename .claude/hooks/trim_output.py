@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""PreToolUse(Bash): send long test/build output to a log and show a trimmed view (ADR-0009). Fails open.
+"""PreToolUse(Bash): send long test/build output to a log and show a trimmed view (ADR-0010). Fails open.
 
 Rewrites the command (updatedInput, no permissionDecision) only when its first simple command, after leading
 `cd <dir> &&` steps and VAR=value assignments, is a test/build runner (python3 -m unittest|pytest, pytest,
@@ -7,7 +7,7 @@ tools/ci.sh, make, xcodebuild, swift build|test, cargo build|test, ctest, npm te
 pipe, redirection, heredoc, background `&`, tail/head, exit/exec, and no RYZ_NO_TRIM=1. The POSIX sh wrapper echoes
 the log path first (a timeout still leaves a pointer), runs the command in a brace group in the current shell (cd
 persists), prints tools/trim-output's view (falls back to cat) and preserves the exit code.
-On macOS it is a no-op unless RYZ_TRIM_DARWIN=1 (zsh verification on the bench Mac pending, ADR-0009).
+On macOS it is a no-op unless RYZ_TRIM_DARWIN=1 (zsh verification on the bench Mac pending, ADR-0010).
 """
 import json
 import os
@@ -75,7 +75,7 @@ def decide(data, platform=None):
     if not isinstance(data, dict) or data.get("tool_name") != "Bash":
         return None
     if (platform or sys.platform) == "darwin" and os.environ.get("RYZ_TRIM_DARWIN") != "1":
-        return None  # ADR-0009: the wrapper is not yet verified under zsh on the bench Mac
+        return None  # ADR-0010: the wrapper is not yet verified under zsh on the bench Mac
     inp = data.get("tool_input")
     if not isinstance(inp, dict) or inp.get("run_in_background"):
         return None

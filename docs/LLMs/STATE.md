@@ -2,6 +2,10 @@
 
 Updated: 2026-12-10 by the ADR-0009 control-plane PR. Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
 
+## 2026-12-10 15:04Z — Hook hardening, #78 PR B (control-plane PR #83, opus-5-5)
+
+- PR #83 (draft, Refs #78): guard_paths resolves relative/cd/symlink targets and protects the Linux mounts (`/boot`, `/run/media/*/BIOS`); role_for fixes nested worktrees (were shown as Orchestrator); permissions.deny; guard_secrets `if` filter tried and rejected (coverage loss); quote-aware guard parser with literal-variable tracking, ESP backups allowed again; SubagentStop tester gate; test-output trimming; owner-attention docs; ADR-0010. Takes effect after merge + pull on both machines.
+
 ## 2026-12-10 14:36Z — ADR-0009: issue first, then PR (control-plane PR, sonnet-5-5)
 
 - **Owner rule** (2026-12-10): "It's always going to be an issue first and then a PR. The issue gathers information, the PR fixes the issue!" `.agents/decisions/ADR-0009-issue-first-then-pr.md` amends ADR-0008 decisions 2, 5, 6 and 10 (issue ownback/Ryzentosh#80).
@@ -12,10 +16,6 @@ Updated: 2026-12-10 by the ADR-0009 control-plane PR. Entries below are preserve
 ## 2026-12-10 13:59Z — #77 graph-first code reading (PR #79, draft, opus-5-5)
 
 - Six profiles get the 11 read-only `codebase-memory` tools plus allow rules in `.claude/settings.json`; SKILL.md/t3-workflow/profiles carry the graph-first rule; `reindex.py` also fires after git pull/merge/switch/checkout/reset and `gh pr merge` (tests in `tests/hooks/test_reindex.py`); `.gitignore` keeps nested worktrees out of the index; ADR-0002 amended. Permissions (verified): bypass-permission sessions (T3 threads) need no allow entries; default mode does, and a project `settings.json` allow is honoured only in a trusted workspace. Component `settings.json` copies have no entry; a user-scope allow is pending an owner decision. Orphan worktree index DBs are a follow-up. Next: owner review.
-
-## 2026-12-10 15:04Z — Hook hardening, #78 PR B (control-plane PR #83, opus-5-5)
-
-- PR #83 (draft, Refs #78): guard_paths resolves relative/cd/symlink targets and protects the Linux mounts (`/boot`, `/run/media/*/BIOS`); role_for fixes nested worktrees (were shown as Orchestrator); permissions.deny; guard_secrets `if` filter tried and rejected (coverage loss); quote-aware guard parser with literal-variable tracking, ESP backups allowed again; SubagentStop tester gate; test-output trimming; owner-attention docs; ADR-0009. Takes effect after merge + pull on both machines.
 
 ## 2026-12-09 18:19Z — ADR-0008: settle-driven short threads (control-plane PR, opus-5-5)
 

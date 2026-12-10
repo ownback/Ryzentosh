@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """PreToolUse guard for writes to ESPs, /System and /Library/Extensions.
 
-Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-0009, fail closed):
+Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-0010, fail closed):
 - Internal ESP (macOS /Volumes/NO NAME; Linux /boot or /efi): never-touch paths (Limine/Linux) are always blocked with
   "never allowed". Every other write is blocked for every session too, except the Linux bridge mailbox
   RYZENTOSH-BRIDGE/. Agents stage only through tools/efi-stage, which writes in-process (not through a tool call)
@@ -10,7 +10,7 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-00
   owner step until a lock-checking promote tool exists). An unlabelled ESP (/Volumes/EFI): always blocked.
 - /System: always blocked. /Library/Extensions, /Library/LaunchDaemons, /Library/LaunchAgents: always blocked (owner step).
 - The same rules apply to commands sent over ssh (the remote command is parsed the same way).
-- Parsing (ADR-0009): a quote-aware lexer and parser (operators and redirections only when unquoted; heredoc bodies
+- Parsing (ADR-0010): a quote-aware lexer and parser (operators and redirections only when unquoted; heredoc bodies
   skipped, also inside $(...); function bodies checked in place; braces expanded; globs that could match a protected
   root checked as that root). Relative targets resolve against the hook input `cwd` (fallback: os.getcwd()). The guard keeps a set of
   possible cwds: a cd applies to the rest of its `&&` chain; after `||`, `;`, the end of the list, a pipeline, a

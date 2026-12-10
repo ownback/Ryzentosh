@@ -1,6 +1,6 @@
 """stop_state.py from the checkout under test, run from a scratch control plane (temp dirs only).
 
-Since ADR-0009 4b a linked worktree (also one nested in the main checkout) is a Project Architect, so stop_state.py
+Since ADR-0010 4b a linked worktree (also one nested in the main checkout) is a Project Architect, so stop_state.py
 reminds it once per session about uncommitted work; the main checkout (Root Orchestrator) is never blocked.
 """
 import json
