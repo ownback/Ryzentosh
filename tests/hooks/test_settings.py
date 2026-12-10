@@ -46,7 +46,7 @@ class Settings(unittest.TestCase):
                 p = run(["/bin/sh", "-c", cmd], REPO, extra_env={"HOME": str(home)}, inp="{}")
                 self.assertEqual((p.returncode, p.stdout.strip()), (0, "ran"), p.stderr)
 
-    NEW_HOOKS = ("tester_gate.py",)
+    NEW_HOOKS = ("tester_gate.py", "trim_output.py")
 
     def test_guard_secrets_if_filters(self):
         # Bash(git *) keeps `git -C <dir> commit` coverage (guard_secrets.py filters internally); never Bash(git commit *).

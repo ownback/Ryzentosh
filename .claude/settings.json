@@ -68,6 +68,15 @@
             "command": "/usr/bin/python3 \"$HOME/Projects/Ryzentosh/.claude/hooks/guard_secrets.py\""
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'f=\"$HOME/Projects/Ryzentosh/.claude/hooks/trim_output.py\"; [ -f \"$f\" ] || exit 0; exec /usr/bin/python3 \"$f\"'"
+          }
+        ]
       }
     ],
     "Stop": [
