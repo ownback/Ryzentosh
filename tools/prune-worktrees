@@ -23,8 +23,8 @@ the branch is kept and reported, with one exception (ADR-0009: an Issue thread l
 of a marked worktree with no merged PR head is also deleted when ALL hold: the marker says `no_pr`; the branch has no
 upstream (`git for-each-ref --format='%(upstream)'` is empty); its tip is an ancestor of `origin/main` (no own
 commits); and the delete is a compare-and-swap on the marker's recorded HEAD
-(`git update-ref -d refs/heads/<branch> <head>`). A branch whose upstream is set, even to origin/main, is kept
-(fail-safe). Neither branch delete ever touches `main`, the default branch (origin/HEAD) or a branch still checked
+(`git update-ref -d refs/heads/<branch> <head>`). A PR-less branch whose upstream is set, even to origin/main,
+is kept (fail-safe). Neither branch delete ever touches `main`, the default branch (origin/HEAD) or a branch still checked
 out in a remaining worktree; such a branch is kept and reported. Unmarked worktrees are never touched. Gitignored files inside a removed worktree
 (temp/, build/) go with it.
 The Root Orchestrator runs `--apply --quiet` at the start of each routing thread; the owner may run it any time.
@@ -107,12 +107,18 @@ def orphan_branch(repo, branch, head):
     return True, ""
 
 
-def protected_branch(repo, branch):
-    """Reason string when the branch must never be deleted (main, default branch, checked out somewhere), else ""."""
+def protected_branch(repo, branch, ignore=None):
+    """Reason string when the branch must never be deleted (main, default branch, checked out in another worktree,
+    or the worktree list cannot be read: fail closed), else "". `ignore` is a worktree path about to be removed."""
     default = out(["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], repo)
     if branch in ("main", "master") or (default and branch == default.split("/", 1)[-1]):
         return "it is the main/default branch"
-    for wt in worktrees(repo):
+    wts = worktrees(repo)
+    if not wts:
+        return "cannot list worktrees (treated as protected)"
+    for wt in wts:
+        if ignore is not None and os.path.realpath(wt.get("worktree", "")) == os.path.realpath(str(ignore)):
+            continue
         if wt.get("branch") == "refs/heads/" + branch:
             return "it is checked out in %s" % wt.get("worktree")
     return ""
@@ -233,7 +239,10 @@ def main():
             orphan = bool(branch and not pr_head and info.get("no_pr") is True)
             if not a.apply:
                 removed += 1
-                if branch and pr_head:
+                prot = protected_branch(repo, branch, ignore=path) if branch else ""
+                if prot:
+                    bnote = "kept (%s)" % prot
+                elif branch and pr_head:
                     bnote = "CAS delete at %s" % pr_head[:12]
                 elif orphan and orphan_branch(repo, branch, info["head"])[0]:
                     bnote = "orphan, CAS delete at %s" % info["head"][:12]

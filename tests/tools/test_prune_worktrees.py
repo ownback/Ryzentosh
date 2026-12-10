@@ -207,6 +207,31 @@ class PruneWorktrees(unittest.TestCase):
         self.assertIn("develop", self.branches())
         self.assertIn("main/default branch", p.stdout)
 
+    def test_merged_pr_path_never_deletes_main(self):
+        git(["switch", "-q", "--detach"], self.main)      # free `main` for a linked worktree
+        m = self.t / "wm"
+        git(["worktree", "add", "-q", str(m), "main"], self.main)
+        self.merged("main", m)
+        self.mark(m)
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(m.exists())
+        self.assertIn("main", self.branches())
+        self.assertIn("main/default branch", p.stdout)
+
+    def test_branch_checked_out_in_second_worktree_is_kept(self):
+        x = self.wt("x1", "feat/x")
+        self.merged("feat/x", x)
+        self.mark(x)
+        y = self.t / "x2"
+        git(["worktree", "add", "-q", "--force", str(y), "feat/x"], self.main)
+        dry = self.tool(str(self.main))
+        self.assertIn("kept (it is checked out in", dry.stdout)
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(x.exists())
+        self.assertTrue(y.exists())
+        self.assertIn("feat/x", self.branches())
+        self.assertIn("checked out in", p.stdout)
+
     def test_open_pr_branch_is_kept(self):
         self.origin_main()
         n = self.wt("on", "feat/on", commit=False)
