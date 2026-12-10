@@ -3,7 +3,7 @@ import importlib
 import sys
 import unittest
 
-from ryz_testutil import REPO, init_repo, tmpdir
+from ryz_testutil import REPO, git, init_repo, tmpdir
 
 sys.path.insert(0, str(REPO / ".claude/hooks"))
 ryz_common = importlib.import_module("ryz_common")
@@ -29,6 +29,16 @@ class RoleFor(unittest.TestCase):
         self.assertEqual(self.role(self.root / "Ryzentosh-GPU"), ("project-architect", "Ryzentosh-GPU"))
         self.assertEqual(self.role(self.root / ".worktrees/Ryzentosh-EFI--x"), ("project-architect", "Ryzentosh-EFI"))
         self.assertEqual(self.role(self.root / ".claude/worktrees/agent-1"), ("project-architect", "Ryzentosh"))
+
+    def test_nested_linked_worktree_is_architect(self):
+        # T3 nests control-plane worktrees in the main checkout (<root>/<branch>-<hash>); they are not the main checkout.
+        wt = self.root / "feat-issue-78-hooks-0123abcd"
+        git(["worktree", "add", "-q", "-b", "feat/x", str(wt)], self.root)
+        self.assertEqual(ryz_common.role_for(str(wt)), ("project-architect", "Ryzentosh"))
+        self.assertEqual(self.role(wt / "docs"), ("project-architect", "Ryzentosh"))
+        self.assertEqual(self.role(self.root / "docs"), ("root-orchestrator", None))
+        self.assertTrue(ryz_common.is_linked_worktree(str(wt)))
+        self.assertFalse(ryz_common.is_linked_worktree(str(self.root)))
 
     def test_worktrees_outside_root_by_remote(self):
         cases = [

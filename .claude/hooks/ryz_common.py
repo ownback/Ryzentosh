@@ -53,7 +53,8 @@ def role_for(cwd):
         return "outside", None
     parts = rel.parts
     if not parts:
-        return "root-orchestrator", None
+        # ROOT itself is a linked worktree only when a worktree's own copy of this file runs (tests, manual runs).
+        return ("project-architect", "Ryzentosh") if is_linked_worktree(str(p)) else ("root-orchestrator", None)
     if parts[0].startswith("Ryzentosh-"):
         return "project-architect", parts[0]
     if parts[0] == ".worktrees" and len(parts) > 1:
@@ -61,7 +62,18 @@ def role_for(cwd):
     if parts[:2] == (".claude", "worktrees"):
         # Claude Code worktrees of the control plane are never the Root Orchestrator.
         return "project-architect", "Ryzentosh"
+    if is_linked_worktree(str(p)):
+        # T3 may nest a control-plane worktree directly in the main checkout (~/Projects/Ryzentosh/<branch>-<hash>).
+        # A linked worktree (git-dir differs from git-common-dir) is never the main checkout.
+        return "project-architect", "Ryzentosh"
     return "root-orchestrator", None
+
+
+def is_linked_worktree(cwd):
+    """True when cwd is inside a linked git worktree (its git dir differs from the common dir)."""
+    gd = git(["rev-parse", "--path-format=absolute", "--git-dir"], cwd).strip()
+    cd = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd).strip()
+    return bool(gd and cd) and os.path.realpath(gd) != os.path.realpath(cd)
 
 
 def lock_info():
