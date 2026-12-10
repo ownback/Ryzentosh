@@ -1,6 +1,6 @@
 # Agent development environment architecture
 
-Authority: ADR-0008 (amends ADR-0007). Rule: "Work until fixed and settled; keep conversations short for the sake of the context."
+Authority: ADR-0008 (amends ADR-0007), amended by ADR-0009 (issue first, then PR). Rule: "Work until fixed and settled; keep conversations short for the sake of the context."
 
 ```text
 Human-filed issue (component repo)        AI-filed issue (ownback/Ryzentosh, 1+ targets)
@@ -12,11 +12,11 @@ Human-filed issue (component repo)        AI-filed issue (ownback/Ryzentosh, 1+ 
 <COMP>: Issue #N - <title>  (Project Architect, own worktree; reasons and delegates only)
   ├─ Repo Scout · Issue Investigator · Web Scout · Prior-art Scout
   ├─ Apple Reverse Engineer (required before relevant driver plans)
-  ├─ Developer creates + pushes branch and draft PR, detaches the Issue worktree
-  └─ handoff on the issue → launches the PR thread itself → settles
+  └─ handoff on the issue (no branch, commit or PR yet) → launches the PR thread itself → settles
        ▼
-<COMP>: PR #N - <title>  (Project Architect, own worktree on the PR branch)
-  ├─ Developer → Tester → independent Reviewer (revision loops as needed)
+<COMP>: PR (Issue #N) - <title>  (Project Architect, own worktree on a new branch from origin/main;
+  renamed <COMP>: PR #M - <title> once the draft PR exists)
+  ├─ Developer: first commit, push, draft PR → Tester → independent Reviewer (revision loops as needed)
   ├─ PR ready + one owner review/human test request (denial loops)
   └─ after explicit owner approval: squash merge → main checkout pull --ff-only
      (+ bench Mac clone if EFI tools/hooks changed) → multi-target issue check
@@ -24,7 +24,7 @@ Human-filed issue (component repo)        AI-filed issue (ownback/Ryzentosh, 1+ 
 
 tools/prune-worktrees: threads run --mark-settled at close-out; the Orchestrator (each
 routing thread) or the owner runs --apply, which removes only marked, clean, unused
-worktrees and CAS-deletes their merged branches
+worktrees and CAS-deletes their merged branches and orphan (PR-less, unpushed, zero-commit) branches
 ```
 
 The Project Architect is the planner and technical lead. There is no separate Planner persona. The Root Orchestrator performs no investigation, design, implementation, testing, review, state writing, or merging.

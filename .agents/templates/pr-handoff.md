@@ -1,7 +1,7 @@
 # PR implementation handoff
 
 - Source issue URL / PR URL / target repo:
-- Branch:
+- Branch (the PR thread's developer creates it with the first commit; the PR URL follows once the draft PR is open):
 - Approved plan and acceptance criteria:
 - Test matrix and required commands:
 - Apple reverse-engineering note (or not applicable):

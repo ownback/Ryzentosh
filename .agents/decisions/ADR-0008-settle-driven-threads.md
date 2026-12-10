@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (pending owner approval of this PR)
 - **Date:** 2026-12-09
+- **Amended by:** [ADR-0009](ADR-0009-issue-first-then-pr.md) (issue first, then PR; replaces decisions 2 and 5 where they put the branch, draft PR and Issue-worktree detach in the Issue stage, and amends the `/goal` rule in decision 10).
 - **Amends:** ADR-0007 decisions 2, 5 and 6, and its consequences for `.agents/state/threads.yaml` and merging. Where this ADR and ADR-0007 differ, this ADR wins. Everything else in ADR-0007 still applies.
 
 ## Context

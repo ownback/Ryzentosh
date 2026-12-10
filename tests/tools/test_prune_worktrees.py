@@ -16,8 +16,8 @@ class PruneWorktrees(unittest.TestCase):
         self.main = init_repo(self.t / "main")
         self.gh = self.t / "gh"
         self.gh.mkdir()
-        fake_bin(self.t / "bin", "gh", 'f="%s/$(echo "$3" | tr / _).json"; [ -f "$f" ] && cat "$f" || exit 1\n'
-                 % self.gh)
+        fake_bin(self.t / "bin", "gh", 'f="%s/$(echo "$3" | tr / _).json"; [ -f "$f" ] && cat "$f" || '
+                 '{ echo "no pull requests found for branch \\"$3\\"" >&2; exit 1; }\n' % self.gh)
         self.path = "%s:%s" % (self.t / "bin", env()["PATH"])
 
     def wt(self, name, branch=None, commit=True):
@@ -113,6 +113,83 @@ class PruneWorktrees(unittest.TestCase):
         self.assertFalse(c.exists())
         self.assertIn("feat/c", self.branches())
         self.assertIn("KEPT", p.stdout)
+
+    def origin_main(self):
+        git(["update-ref", "refs/remotes/origin/main", "main"], self.main)
+
+    def test_orphan_branch_without_commits_is_deleted_by_cas(self):
+        # ADR-0009: an Issue thread leaves a zero-commit, unpushed, PR-less branch behind.
+        self.origin_main()
+        o = self.wt("o", "feat/o", commit=False)
+        self.mark(o)
+        dry = self.tool(str(self.main))
+        self.assertIn("orphan, CAS delete", dry.stdout)
+        self.assertIn("feat/o", self.branches())
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(o.exists())
+        self.assertNotIn("feat/o", self.branches())
+        self.assertIn("deleted (orphan", p.stdout)
+
+    def test_orphan_branch_with_own_commit_is_kept(self):
+        self.origin_main()
+        c = self.wt("oc", "feat/oc")                      # one commit beyond origin/main
+        self.mark(c)
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(c.exists())
+        self.assertIn("feat/oc", self.branches())
+        self.assertIn("commits beyond origin/main", p.stdout)
+
+    def test_orphan_branch_with_upstream_is_kept(self):
+        self.origin_main()
+        u = self.wt("ou", "feat/ou", commit=False)
+        git(["config", "branch.feat/ou.remote", "."], self.main)
+        git(["config", "branch.feat/ou.merge", "refs/heads/main"], self.main)
+        self.mark(u)
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(u.exists())
+        self.assertIn("feat/ou", self.branches())
+        self.assertIn("has an upstream", p.stdout)
+
+    def test_orphan_branch_that_moved_since_marking_is_kept(self):
+        self.origin_main()
+        m = self.wt("om", "feat/om", commit=False)
+        self.mark(m)
+        (m / "late").write_text("x")
+        git(["add", "-A"], m)
+        git(["commit", "-qm", "late"], m)
+        p = self.tool("--apply", str(self.main))
+        self.assertTrue(m.exists())                       # HEAD moved: worktree kept, so is the branch
+        self.assertIn("HEAD moved", p.stdout)
+        self.assertIn("feat/om", self.branches())
+
+    def test_orphan_branch_without_origin_main_is_kept(self):
+        q = self.wt("oq", "feat/oq", commit=False)        # no refs/remotes/origin/main in the scratch repo
+        self.mark(q)
+        self.tool("--apply", str(self.main))
+        self.assertIn("feat/oq", self.branches())
+
+    def test_old_marker_without_no_pr_keeps_branch(self):
+        self.origin_main()
+        k = self.wt("ok", "feat/ok", commit=False)
+        self.mark(k)
+        marker = os.path.join(git(["rev-parse", "--absolute-git-dir"], k), "ryzentosh-settled")
+        with open(marker) as fh:
+            info = json.load(fh)
+        del info["no_pr"]
+        with open(marker, "w") as fh:
+            json.dump(info, fh)
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(k.exists())
+        self.assertIn("feat/ok", self.branches())
+        self.assertIn("KEPT", p.stdout)
+
+    def test_open_pr_branch_is_kept(self):
+        self.origin_main()
+        n = self.wt("on", "feat/on", commit=False)
+        (self.gh / "feat_on.json").write_text(json.dumps({"number": 9, "state": "OPEN", "headRefOid": "abc"}))
+        self.mark(n)
+        self.tool("--apply", str(self.main))
+        self.assertIn("feat/on", self.branches())
 
     def test_unmarked_never_touched(self):
         u = self.wt("u", "feat/u")
