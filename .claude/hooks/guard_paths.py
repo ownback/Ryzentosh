@@ -126,7 +126,7 @@ PROT = re.compile(r"^(?:%s|/System|/Library/(?:Extensions|LaunchDaemons|LaunchAg
     [re.escape(b) for b in ESP_INTERNAL_MOUNTS + ESP_UNKNOWN] + list(ESP_USB_PATTERNS)))
 ALL_ARGS_ARE_TARGETS = {"rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chflags", "tee", "truncate", "bless",
                         "PlistBuddy", "/usr/libexec/PlistBuddy", "plutil", "sed", "perl", "xattr", "kmutil", "launchctl",
-                        "mktemp", "mkfifo"}
+                        "mktemp", "mkfifo", "sponge"}
 # Copy tools whose destination is the last operand. Their sources are exempt only when the destination is
 # unambiguous: no target-directory option (-t, bundled `-vt`, --t... abbreviations), no option after the first operand,
 # and at least two operands. Otherwise every path argument is checked, sources included (fail closed): bundled short
@@ -181,6 +181,7 @@ class Word(object):
 
     def __init__(self):
         self.parts, self.subs, self.quoted = [], [], False
+        self.arith = []  # `((...))` / `$((...))` bodies: also checked as commands (sh/dash nested subshells)
 
     @property
     def text(self):
@@ -415,9 +416,19 @@ def lex(c):
 
 
 def _arith_word(body):
-    """A `(( ... ))` command as one word "((" whose command substitutions ($(...), backticks) are kept for checking."""
-    w, k = Word(), 0
+    """A `(( ... ))` command as one word "((" (see _arith_into)."""
+    w = Word()
     w.parts.append("((")
+    _arith_into(w, body)
+    return w
+
+
+def _arith_into(w, body):
+    """Keep the command substitutions ($(...), backticks) of an arithmetic body for checking, and the body itself:
+    bash reads `((...))` as arithmetic, sh/dash/busybox as nested subshells, so both readings are checked. An
+    unclosed substitution makes the body unparseable: blocked (fail closed)."""
+    w.arith.append(body)
+    k = 0
     while k < len(body):
         if body.startswith("$((", k):
             k += 3
@@ -435,7 +446,19 @@ def _arith_word(body):
             k = j + 1
         else:
             k += 2 if body[k] == "\\" else 1
-    return w
+
+
+def _dollar_arith(c, i, w):
+    """`$((...))` at c[i]: an unknown value; its substitutions and its body (as commands) are checked. Not closed by
+    `))`: a command substitution whose body starts with a subshell. Returns the index after it."""
+    w.parts.append(SUBC)
+    e = _arith_end(c, i + 1)
+    if e is None:
+        j = _match_close(c, i + 2)
+        _sub(w, c[i + 2:j])
+        return j + 1
+    _arith_into(w, c[i + 3:e - 1])
+    return e + 1
 
 
 def _lex_word(c, i):
@@ -471,9 +494,7 @@ def _lex_into(c, i, w):
                 w.parts.append(LIT if nx == "$" else (nx if nx in '`"\\\n' else "\\" + nx))
                 i += 2
             elif c.startswith("$((", i):
-                w.parts.append(SUBC)  # arithmetic: an unknown value
-                e = _arith_end(c, i + 1)
-                i = (e if e is not None else _match_close(c, i + 2)) + 1
+                i = _dollar_arith(c, i, w)
             elif c.startswith("$(", i):
                 j = _match_close(c, i + 2)
                 _sub(w, c[i + 2:j])
@@ -491,9 +512,7 @@ def _lex_into(c, i, w):
                 i += 1
         return i + 1
     if c.startswith("$((", i):
-        w.parts.append(SUBC)  # arithmetic: an unknown value
-        e = _arith_end(c, i + 1)
-        return (e if e is not None else _match_close(c, i + 2)) + 1
+        return _dollar_arith(c, i, w)
     if c.startswith("$'", i):  # ANSI-C quoting: never decoded, the value is unknown
         j = i + 2
         while j < n and c[j] != "'":
@@ -677,26 +696,36 @@ class Ctx(object):
 
 
 # Names whose static resolution needs them unassigned: $HOME, $PWD, and the git work-tree inputs of
-# `$(git rev-parse --show-toplevel)`. Any mention other than a `$NAME` reference (assignment, export, for/read/select
-# target, env prefix, `git config core.worktree`) anywhere in the command makes them unknown.
-SPECIAL_NAMES = ("HOME", "PWD", "GIT_DIR", "GIT_WORK_TREE", "core.worktree")
+# `$(git rev-parse --show-toplevel)`. scan_special marks a name when the command may set it.
+ENV_NAMES = ("HOME", "PWD", "GIT_DIR", "GIT_WORK_TREE")
+SPECIAL_NAMES = ENV_NAMES + ("core.worktree",)
 SPECIAL_MENTIONED = set()
+NAME_SETTERS = {"declare", "typeset", "local", "export", "readonly", "unset", "let", "read", "getopts", "mapfile",
+                "readarray"}
+NAMEREF_SETTERS = {"declare", "typeset", "local"}
+LOOP_VERBS = {"for", "select"}
+SCAN_SKIP = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time", "command", "builtin", "exec",
+             "nohup", "sudo", "doas", "env"}
 
 
-NAME_SETTERS = {"declare", "typeset", "read", "export", "local", "readonly"}
+def _dynamic(w):
+    return bool(w.subs) or any(m in w.text for m in ("$", SUBC, UNK, TOP))
 
 
 def scan_special(c, depth=0):
-    """Mark SPECIAL_NAMES mentioned in the lexed words (after quote removal, so `"HO"ME=x` counts), recursing into
-    substitutions and shell strings. A name setter (declare, typeset, read, export, local, printf -v) with a quoted
-    or dynamic name marks them all: the name it sets is unknown."""
+    """Mark SPECIAL_NAMES the command may set, on lexed words after quote removal (`export "HO"ME=x` counts),
+    recursing into substitutions and quoted shell strings. A name counts as set when it is assigned (NAME=, NAME+=),
+    is the variable of for/select, or an argument of read/getopts/mapfile/readarray/declare/typeset/local/export/
+    readonly/unset/let (or printf -v). Plain mentions do not count. All names become unknown for a setter with a
+    quoted or dynamic name, a nameref (declare/typeset/local -n), and eval/source/. with a non-literal argument.
+    Any mention of core.worktree counts."""
     if depth > MAX_NEST:
         SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # too deep to tell: all unknown
         return
-    setter = None
+    verb, nargs, printf_v = None, 0, False
     for t in lex(c):
         if t[0] == "OP":
-            setter = None
+            verb, nargs, printf_v = None, 0, False
             continue
         w = t[1] if t[0] == "W" else t[2]
         if w is None:
@@ -704,23 +733,38 @@ def scan_special(c, depth=0):
         for body in w.subs:
             scan_special(body, depth + 1)
         text = w.text.replace(LIT, "$")
-        bare = re.sub(r"\$\{?(?:HOME|PWD|GIT_DIR|GIT_WORK_TREE)\b", "", text)
-        for name in SPECIAL_NAMES:
-            if re.search(r"(?<![\w.])%s(?![\w.])" % re.escape(name), bare, re.I if "." in name else 0):
-                SPECIAL_MENTIONED.add(name)
-        if t[0] != "W":
-            continue
-        if setter is True and not text.startswith("-") and not re.match(r"^[A-Za-z_]\w*(=|\[|$)", w.text):
-            SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # quoted or dynamic name
-        base = os.path.basename(text)
-        if setter is None and base in NAME_SETTERS:
-            setter = True
-        elif setter is None and base == "printf":
-            setter = "printf"
-        elif setter == "printf" and text.startswith("-v"):
-            setter = True
-            if len(text) > 2 and not re.match(r"^[A-Za-z_]\w*$", w.text[2:]):
-                SPECIAL_MENTIONED.update(SPECIAL_NAMES)
+        if re.search(r"(?<![\w.])core\.worktree(?![\w.])", text, re.I):
+            SPECIAL_MENTIONED.add("core.worktree")
+        m = re.match(r"^([A-Za-z_]\w*)(\[[^\]]*\])?\+?=", w.text)
+        if m and m.group(1) in ENV_NAMES:
+            SPECIAL_MENTIONED.add(m.group(1))  # an assignment, in any position (env prefix, export, env X=)
+        if t[0] == "W":
+            if verb is None:
+                if not m and text not in SCAN_SKIP and not text.startswith("-"):
+                    verb = os.path.basename(text)
+            else:
+                nargs += 1
+                setter = verb in NAME_SETTERS or (verb == "printf" and printf_v)
+                base = re.match(r"^([A-Za-z_]\w*)(\[|\+?=|$)", w.text)  # HOME, HOME[0]=, HOME+=
+                base = base.group(1) if base else None
+                if (setter or (verb in LOOP_VERBS and nargs == 1)) and base in ENV_NAMES:
+                    SPECIAL_MENTIONED.add(base)
+                if verb == "let":
+                    bare = re.sub(r"\$\{?\w+", "", text)
+                    SPECIAL_MENTIONED.update(n for n in ENV_NAMES if re.search(r"(?<!\w)%s(?!\w)" % n, bare))
+                elif setter and not text.startswith("-") and not re.match(r"^[A-Za-z_]\w*(=|\+=|\[|$)", w.text):
+                    SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # quoted or dynamic name
+                if verb in NAMEREF_SETTERS and re.match(r"^-[a-zA-Z]*n", text):
+                    SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # nameref
+                if verb in ("eval", "source", ".") and _dynamic(w):
+                    SPECIAL_MENTIONED.update(SPECIAL_NAMES)
+                if verb == "printf" and text.startswith("-v"):
+                    printf_v = True
+                    rest = re.match(r"^([A-Za-z_]\w*)(\[|$)", w.text[2:])
+                    if w.text[2:] and not rest:
+                        SPECIAL_MENTIONED.update(SPECIAL_NAMES)
+                    elif rest and rest.group(1) in ENV_NAMES:
+                        SPECIAL_MENTIONED.add(rest.group(1))
         if w.quoted and re.search(r"\s", text):
             scan_special(w.text.replace(LIT, "$"), depth + 1)  # a shell string (`sh -c '...'`, eval)
 
@@ -1124,7 +1168,7 @@ COPY_LONG_VALUES = {
 }
 COPY_LONG_PATHS = {"cp": {"target-directory"}, "install": {"target-directory"},
                    "rsync": {"backup-dir", "temp-dir", "log-file", "partial-dir", "write-batch", "only-write-batch"}}
-COPY_LINKS = {"cp": "sl", "gcp": "sl"}
+COPY_LINKS = {"cp": "sl", "gcp": "sl", "install": "l", "ginstall": "l"}  # BSD install -l: link instead of copy
 # Short letters known to take no argument (GNU and BSD/macOS man pages). Any other letter has an uncertain arity:
 # the destination is then ambiguous. (install -S is a value in GNU, a flag in BSD: consuming it only adds checks.)
 COPY_SHORT_BOOL = {"cp": "abcdfHilLnNPpRrsTuvxXZ", "gcp": "abcdfHilLnNPpRrsTuvxXZ", "install": "bcCdDpsvUZ",
@@ -1278,6 +1322,7 @@ def script_file_targets(toks, spec, bsd_i):
     the bundle is the GNU suffix; a lone -i followed by '' or a `.suffix` word is BSD sed's suffix, which is still
     checked as an operand (when unsure, check it). The first operand is the script unless one was given."""
     args, files, suffixes, script_given, i = toks[1:], [], [], False, 0
+    backups = []  # attached -i suffixes (GNU sed, perl): the backup file is written too
     while i < len(args):
         a = args[i]
         i += 1
@@ -1285,7 +1330,9 @@ def script_file_targets(toks, spec, bsd_i):
             files.extend(args[i:])
             break
         if a.startswith("--"):
-            name, eq, _ = a[2:].partition("=")
+            name, eq, val = a[2:].partition("=")
+            if bsd_i and eq and val and "in-place".startswith(name) and len(name) >= 3:
+                backups.append(val)
             if name in spec["long_script"] or name in spec["long_value"]:
                 script_given = script_given or name in spec["long_script"]
                 i += 0 if eq else 1
@@ -1302,6 +1349,8 @@ def script_file_targets(toks, spec, bsd_i):
                     i += 1  # the value is the next word
                 break
             if ch in spec["rest"]:
+                if ch == "i" and a[k + 1:]:
+                    backups.append(a[k + 1:])
                 break
             if ch in spec["digits"]:
                 k += 1
@@ -1309,13 +1358,24 @@ def script_file_targets(toks, spec, bsd_i):
                     k += 1
                 continue
             if bsd_i and ch == "i":
+                if a[k + 1:]:
+                    backups.append(a[k + 1:])
                 if k + 1 == len(a) and i < len(args) and (args[i] == "" or SUFFIX_RE.match(args[i])):
                     if args[i]:
                         suffixes.append(args[i])  # maybe a file named like a suffix: checked anyway
                     i += 1
                 break
             k += 1
-    return suffixes + (files if script_given else files[1:])
+    files = files if script_given else files[1:]
+    out = suffixes + files
+    for suf in backups:  # `*` is the file's name; a suffix with `/` puts the backup elsewhere
+        if "/" in suf:
+            out.append(suf)  # as a glob: covers every file name, even when no file operand was recognised
+        for f in files:
+            base = os.path.basename(f)
+            name = suf.replace("*", base) if "*" in suf else base + suf
+            out.append(name if "/" in suf else os.path.join(os.path.dirname(f), name))
+    return out
 
 
 def unzip_targets(toks):
@@ -1551,6 +1611,8 @@ def eval_simple(cmd, ctx, depth, certain):
     for w in cmd.words + [t for _, t in cmd.redirs if t is not None]:
         for body in w.subs:  # command/process substitutions run in a subshell that starts in the current cwd
             check_command(body, ctx.copy(), depth + 1)
+        for body in w.arith:
+            check_arith_body(body, ctx, depth)
     for op, t in cmd.redirs:  # redirections open files in the shell's cwd, before the command runs
         if t is None or op not in WRITE_REDIRS:
             continue
@@ -1655,6 +1717,8 @@ def eval_command(cmd, ctx, depth, certain):
         for op, t in cmd.redirs:  # a group's redirections resolve against the cwd outside the group
             for body in (t.subs if t is not None else []):
                 check_command(body, ctx.copy(), depth + 1)
+            for body in (t.arith if t is not None else []):
+                check_arith_body(body, ctx, depth)
             if t is None or op not in WRITE_REDIRS:
                 continue
             tgt = final(expand(t, ctx))
@@ -1670,6 +1734,18 @@ def eval_command(cmd, ctx, depth, certain):
                 ctx.cwds |= outer
         return
     eval_simple(cmd, ctx, depth, certain)
+
+
+def check_arith_body(body, ctx, depth):
+    """A `((...))` body read as nested subshells (sh, dash, busybox). A body that is not valid command syntax cannot
+    run that way (it is then only arithmetic), so a parse failure is ignored; evaluation errors still block."""
+    if depth + 1 > MAX_NEST:
+        raise ValueError("command nesting deeper than %d" % MAX_NEST)
+    try:
+        items = parse(lex(body))
+    except Exception:
+        return
+    eval_list(items, ctx.copy(), depth + 1)
 
 
 def check_command(c, ctx, depth=0):
