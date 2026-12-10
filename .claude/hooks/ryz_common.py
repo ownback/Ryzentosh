@@ -12,6 +12,13 @@ PRIVATE = ROOT / ".private"
 
 ESP_INTERNAL = "/Volumes/NO NAME"
 ESP_USB = "/Volumes/BIOS"
+# Other mount points of the same ESPs (ADR-0010). Linux (Omarchy/Limine) mounts the shared internal ESP at /boot
+# (`findmnt /boot`: vfat); /efi is the other common Linux ESP mount point. Same rules as ESP_INTERNAL.
+ESP_INTERNAL_MOUNTS = (ESP_INTERNAL, "/boot", "/efi")
+# The known-good USB (FAT label BIOS) on macOS and on Linux (udisks: /run/media/<user>/BIOS, older: /media/<user>/BIOS).
+ESP_USB_PATTERNS = (re.escape(ESP_USB), r"/run/media/[^/]+/BIOS", r"/media/[^/]+/BIOS")
+# An ESP mounted without a label (macOS default name /Volumes/EFI): identity unknown, every write is blocked.
+ESP_UNKNOWN = ("/Volumes/EFI",)
 ESP_WRITABLE = ("EFI/OC", "EFI/OC.prev", "EFI/OC.bad", "RYZENTOSH-BRIDGE")
 ESP_WRITABLE_RE = re.compile(r"^opencore-[^/]*\.txt$")
 ESP_NEVER = ("EFI/BOOT", "EFI/limine", "EFI/Linux", "EFI/arch", "limine.conf", "loader",
@@ -46,7 +53,8 @@ def role_for(cwd):
         return "outside", None
     parts = rel.parts
     if not parts:
-        return "root-orchestrator", None
+        # ROOT itself is a linked worktree only when a worktree's own copy of this file runs (tests, manual runs).
+        return ("project-architect", "Ryzentosh") if is_linked_worktree(str(p)) else ("root-orchestrator", None)
     if parts[0].startswith("Ryzentosh-"):
         return "project-architect", parts[0]
     if parts[0] == ".worktrees" and len(parts) > 1:
@@ -54,7 +62,18 @@ def role_for(cwd):
     if parts[:2] == (".claude", "worktrees"):
         # Claude Code worktrees of the control plane are never the Root Orchestrator.
         return "project-architect", "Ryzentosh"
+    if is_linked_worktree(str(p)):
+        # T3 may nest a control-plane worktree directly in the main checkout (~/Projects/Ryzentosh/<branch>-<hash>).
+        # A linked worktree (git-dir differs from git-common-dir) is never the main checkout.
+        return "project-architect", "Ryzentosh"
     return "root-orchestrator", None
+
+
+def is_linked_worktree(cwd):
+    """True when cwd is inside a linked git worktree (its git dir differs from the common dir)."""
+    gd = git(["rev-parse", "--path-format=absolute", "--git-dir"], cwd).strip()
+    cd = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd).strip()
+    return bool(gd and cd) and os.path.realpath(gd) != os.path.realpath(cd)
 
 
 def lock_info():

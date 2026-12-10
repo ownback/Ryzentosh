@@ -1,6 +1,10 @@
 # STATE (control plane)
 
-Updated: 2026-12-10 by the ADR-0009 control-plane PR. Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
+Updated: 2026-12-10 by control-plane PR #83 (ADR-0010 hook hardening). Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
+
+## 2026-12-10 17:12Z — Hook hardening, #78 PR B (control-plane PR #83, opus-5-5)
+
+- PR #83 (draft, Refs #78): guard_paths resolves relative/cd/symlink targets and protects the Linux mounts (`/boot`, `/run/media/*/BIOS`); role_for fixes nested worktrees (were shown as Orchestrator); permissions.deny; guard_secrets `if` filter tried and rejected (coverage loss); quote-aware guard parser with literal-variable tracking, ESP backups allowed again; SubagentStop tester gate; test-output trimming; owner-attention docs; ADR-0010 (renumbered: #81 took 0009). Rebased on #79/#81/#82; round 4 closed the review findings (in-chain-only abs cd, copy option values, arithmetic, sed/perl bundles, assigned $HOME/$PWD/git toplevel, fail-closed braces, ANSI-C quoting, link-making copies). Takes effect after merge + pull on both machines.
 
 ## 2026-12-10 14:36Z — ADR-0009: issue first, then PR (control-plane PR, sonnet-5-5)
 

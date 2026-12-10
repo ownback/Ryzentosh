@@ -9,6 +9,13 @@ Authority: ADR-0008 (amends ADR-0007), amended by ADR-0009 (issue first, then PR
 - When a human answer is required, end with that one question and wait. When the answer comes, continue in the same thread if it is still short, or launch a fresh thread from the written handoff.
 - Settle only work that is finished, not actionable (reason recorded on the issue), or handed off. Never settle an unresolved PR, human test, or owner question just to tidy the sidebar.
 
+## Owner attention
+
+ADR-0010 (#78):
+- The T3 sidebar is the only attention channel: Settle, Snooze and thread groups. An unsettled thread needs the owner or is still working.
+- T3 Workflows `ask(...)` gates are Labs/beta: trial only, not part of the pipeline.
+- Notification hooks: none installed. If one is ever added, limit its matcher to `permission_prompt|agent_needs_input`. It is not verified to fire inside T3 (bypass mode skips permission prompts), so it stays disabled.
+
 ## Thread names
 
 | Thread | Name | T3 project | Started by |
