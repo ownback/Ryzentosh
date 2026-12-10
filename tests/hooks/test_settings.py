@@ -25,6 +25,11 @@ class Settings(unittest.TestCase):
                 self.assertIn(MAIN, h["command"])
                 self.assertNotIn("[ -f", h["command"])
 
+    def test_guard_secrets_if_filters(self):
+        # Bash(git *) keeps `git -C <dir> commit` coverage (guard_secrets.py filters internally); never Bash(git commit *).
+        secrets = [h for h in commands("PreToolUse") if "guard_secrets.py" in h["command"]]
+        self.assertEqual(sorted(h.get("if") for h in secrets), ["Bash(gh *)", "Bash(git *)"])
+
     def test_deny_rules(self):
         deny = SETTINGS["permissions"]["deny"]
         for rule in ("Edit(//Volumes/EFI/**)", "Edit(//Volumes/BIOS/**)", "Edit(//System/**)", "Edit(//Library/**)",

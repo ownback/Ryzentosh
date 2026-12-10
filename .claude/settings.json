@@ -59,6 +59,12 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git *)",
+            "command": "/usr/bin/python3 \"$HOME/Projects/Ryzentosh/.claude/hooks/guard_secrets.py\""
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh *)",
             "command": "/usr/bin/python3 \"$HOME/Projects/Ryzentosh/.claude/hooks/guard_secrets.py\""
           }
         ]
