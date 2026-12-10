@@ -39,7 +39,23 @@ Investigators run concurrently only when their questions are independent. Worker
 - Tester failure → send the exact failure and reproduction to Developer. If it disproves the plan, Architect revises the plan first.
 - Blocking review finding → Architect decides whether the design changes; Developer makes scoped fixes; Tester reruns affected checks; Reviewer rechecks the delta.
 - Style suggestion without a defect, acceptance gap, or maintainability cost is optional and does not block.
+- Developer↔reviewer rounds are capped at 2. If blocking findings are still open after the second round, the Architect decides: revise the plan, accept, or ask the owner. Non-blocking style suggestions do not count as a round.
 - Human test failure or owner denial → preserve observations/logs, revise the plan if needed (Architect at xhigh effort), then repeat development, verification, review, and the owner request.
+
+## Review tools
+
+- The `reviewer` agent reviews blind: it writes the grading rubric from the plan, acceptance criteria and Apple findings before it reads the diff, then reports the rubric with the findings.
+- `/code-review` may be a second pass after the `reviewer` agent; it reads the root `REVIEW.md` from origin's default branch. Never use `--fix`. Use `--comment` only with the owner's explicit approval (it posts under the owner's GitHub account).
+
+## Delegation
+
+- Delegate only reading-heavy or large work. Batch small, known-target edits into one `developer` task instead of spawning extra agents.
+- New code with tests: one `developer` task on opus writes the failing tests first. Then a `developer` on a smaller model implements against them: sonnet for kernel, driver or architecture work (models.yaml: no Haiku there), haiku only for docs or tools.
+- One writing subagent at a time. The reviewer model still differs from the developer model.
+
+## Mistakes become checks
+
+- When an agent breaks the same invariant twice, replace the reminder with a test, lint or hook. Do not add more prose.
 
 ## Required durable handoffs
 

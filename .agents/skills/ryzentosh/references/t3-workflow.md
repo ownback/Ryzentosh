@@ -33,6 +33,7 @@ COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the co
 - Every launch prompt **starts with a `/goal <done condition>` line**, then gives the issue or PR URL, target repo, stage, and a compact list of what to read. Templates:
   - Issue thread: `/goal The PR thread for this issue is launched with a written handoff (or a not-actionable report is on the issue) and this thread is settled, or one precise owner question is pending.`
   - PR thread: `/goal The PR is merged after explicit owner approval, the main checkout is fast-forwarded, the remote branch is deleted and this thread is settled, or one precise owner question/test request is pending.`
+- **Bounded goals:** a goal for a long developer or tester loop may add `… or stop after N turns`. Choose N from the plan (default 40). When the cap fires, the thread writes its handoff on the issue/PR and ends with one precise owner question; it never just stops. `CLAUDE_CODE_GOAL_CHECKIN_MINUTES` (default 30): setting it to 0 turns off both idle check-ins and automatic retries. Decide per goal and note the choice in the launch prompt.
 - `/goal` is session-scoped and needs hooks enabled. If a host does not parse it, the rule it states still applies.
 - **PushNotification rule (ADR-0009):** a `/goal` done condition never depends on a successful PushNotification or ping (T3 threads without Remote Control cannot meet it, and the thread loops). If a ping belongs in the condition, word it "a PushNotification (or `tools/ping`) was attempted". Report a push failure once; never retry it in a loop. None of the templates above carries a success-dependent ping.
 - Pick a Claude model and effort from `.agents/policies/models.yaml`. Keep `ultracode` and `fastMode` off.
@@ -71,6 +72,10 @@ COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the co
 - Read code graph-first, then by line range, and keep the call budget (see Keep context small in SKILL.md); briefs carry `file:line` anchors.
 - Never paste full logs, full code, full research reports, or prior thread transcripts into a new thread.
 - At about 60% context, write a checkpoint to the handoff and continue in a fresh thread if more work remains.
+- **Context budget:** CLAUDE.md stays under 200 lines (Claude Code memory docs) and SKILL.md under 500 (skills docs); `tests/docs/test_doc_limits.py` checks both. Detail lives in on-demand references. Skills unrelated to Ryzentosh are reduced to name-only via `skillOverrides` in `.claude/settings.json`. Plugin skills (paradev:, anthropic-skills:, humanizer:, pr-review-toolkit:) are not covered by it; disabling them is an owner step at user scope (`/plugin`).
+- **Measure:** monthly, the Architect or owner checks `/usage` (attribution by skill, subagent, plugin and MCP; the prompt-cache line) and `/insights`. `/insights` writes `~/.claude/usage-data/report.html`; that output stays local and never goes into commits or issues verbatim.
+- **Cold cache:** after a long pause (more than an hour, the longest cache TTL), start a fresh thread from the durable handoff instead of resuming the old one.
+- **Subagent cache TTL:** keep the 5-minute default and do not set `subagentPromptCacheTtl` globally. A 1h TTL (`experimental: { cacheTtl: 1h }` in a subagent's frontmatter) is only for long reviews and is not enabled yet.
 
 ## GitHub
 
