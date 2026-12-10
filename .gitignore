@@ -21,6 +21,8 @@
 # Claude Code local files
 .claude/settings.local.json
 .claude/worktrees/
+.claude/agent-memory-local/
+.claude/agent-memory/
 
 # OS / editor noise
 .DS_Store

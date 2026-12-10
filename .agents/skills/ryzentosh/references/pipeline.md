@@ -39,7 +39,25 @@ Investigators run concurrently only when their questions are independent. Worker
 - Tester failure → send the exact failure and reproduction to Developer. If it disproves the plan, Architect revises the plan first.
 - Blocking review finding → Architect decides whether the design changes; Developer makes scoped fixes; Tester reruns affected checks; Reviewer rechecks the delta.
 - Style suggestion without a defect, acceptance gap, or maintainability cost is optional and does not block.
+- Developer↔reviewer rounds are capped at 2. If blocking findings are still open after the second round, the Architect decides: revise the plan, overrule in writing in the PR handoff and name it in the owner request, or ask the owner. Non-blocking style suggestions do not count as a round.
 - Human test failure or owner denial → preserve observations/logs, revise the plan if needed (Architect at xhigh effort), then repeat development, verification, review, and the owner request.
+
+## Review tools
+
+- The `reviewer` agent reviews blind: rubric first, then the diff (see its profile). Process rule, not measured here.
+- `/code-review` may be a second pass after the `reviewer` agent; it reads the root `REVIEW.md` from origin's default branch. Never use `--fix`. Use `--comment` only with the owner's explicit approval (it posts under the owner's GitHub account). (T3: not verified; REVIEW.md takes effect after merge.)
+
+## Delegation
+
+- Keep the number of agents small: batch small, known-target reads and edits into one subagent task; split work across agents only when it is reading-heavy or large.
+- Standard code with tests: an opus `developer` writes the failing tests first; that task ends with one test run that shows the expected failure. Then a sonnet `developer` implements against them.
+- Kernel, driver and ABI code stays opus for both steps (`models.yaml`, `developer.md`). Haiku implements only docs, never code or `tools/`.
+- One writing subagent at a time. The reviewer model still differs from the developer model.
+- Delegation and tests-first are process rules, not measured here.
+
+## Mistakes become checks
+
+- When an agent breaks the same invariant twice, replace the reminder with a test, lint or hook. Do not add more prose.
 
 ## Required durable handoffs
 
@@ -75,7 +93,7 @@ Human test request: machine/app setup, exact steps and duration, expected result
 ## Definition of done
 
 - Every acceptance criterion passes in the Tester report.
-- Reviewer has no blocking findings.
+- Reviewer has no open blocking findings, or each one is overruled in writing as above.
 - Native behavior is supported by evidence; no workaround is added to shipped code.
 - Required docs, tests, provenance, and Apple RE notes are linked from the PR.
 - Owner's human test and GitHub review pass; owner explicitly approves.

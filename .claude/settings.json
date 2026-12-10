@@ -68,5 +68,22 @@
         ]
       }
     ]
+  },
+  "skillOverrides": {
+    "omarchy": "name-only",
+    "omarchy-contribute": "name-only",
+    "omarchy-diagnose-crash": "name-only",
+    "omarchy-make-app": "name-only",
+    "omarchy-make-game": "name-only",
+    "omarchy-make-plugin": "name-only",
+    "omarchy-make-theme": "name-only",
+    "keybindings-help": "name-only",
+    "claude-approvals": "name-only",
+    "plugin-authoring": "name-only",
+    "dataviz": "name-only",
+    "run": "name-only",
+    "init": "name-only",
+    "fewer-permission-prompts": "name-only",
+    "claude-api": "name-only"
   }
 }

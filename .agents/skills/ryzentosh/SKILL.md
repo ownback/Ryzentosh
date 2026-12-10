@@ -71,6 +71,7 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 - Never commit serials, SMBIOS identity, MAC addresses, credentials, personal paths, or personal data.
 - Agents write the internal ESP only through `tools/efi-stage --apply --pr <PR>`, run by a tester or developer (sonnet or above) whose session holds the EFI lock for that PR: acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR. Promotion and every direct ESP, USB or `/Library` write are owner steps until a lock-checking tool exists. `/System` is never written. See [EFI safety](references/efi-and-boot.md). The internal ESP is shared with Linux.
 - macOS stays pinned to 25G241 (26.7.1) unless the owner approves a new build.
+- When an agent breaks the same invariant twice, replace the reminder with a test, lint or hook (see [pipeline](references/pipeline.md)).
 
 ## Durable state
 
@@ -78,6 +79,7 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 - `.agents/state/threads.yaml` is a frozen historical record (since ADR-0008). Do not update it.
 - A component's `docs/LLMs/STATE.md` is updated by the developer inside the PR that changes the component; the PR thread resolves STATE conflicts before merge. The control-plane `docs/LLMs/STATE.md` is updated only by control-plane PRs.
 - Workers write only the output named in their brief.
+- Context budget: CLAUDE.md under 200 lines, this file under 500, detail in references (see [T3 threads](references/t3-workflow.md)).
 
 ## Reference guides
 
@@ -88,3 +90,4 @@ The Project Architect is the planning role. Do not create a second `planner` ide
 - [licensing](references/licensing.md)
 - [EFI safety](references/efi-and-boot.md)
 - [human contribution](references/contribution.md)
+- [glossary](references/GLOSSARY.md)
