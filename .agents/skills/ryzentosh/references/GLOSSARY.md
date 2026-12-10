@@ -3,10 +3,10 @@
 Use these terms as written. "Not:" lists words to avoid.
 
 - **Root Orchestrator**: the thread in the control-plane main checkout. It only routes links, then settles. Not: dispatcher, manager.
-- **Project Architect**: the planning role of one Issue or PR thread. It reasons and delegates; it does not read code or edit. Not: Lead, planner.
+- **Project Architect**: the planning role of one Issue or PR thread. It reasons and delegates; it does not read code or edit. Not: a separate Lead or planner role.
 - **Worker agent**: a subagent started with a focused brief (`developer`, `tester`, `reviewer`, scouts). It never spawns agents. Not: sub-architect, helper thread.
 - **Issue thread**: gathers information, decides, writes the handoff on the issue, launches the PR thread, and settles. It creates no branch or PR. Not: planning thread.
-- **PR thread**: starts from the handoff, creates the branch and draft PR through a `developer`, then fixes, tests, reviews, asks the owner, merges and settles. Not: implementation thread.
+- **PR thread**: starts from the handoff, on the branch T3 created at launch. A `developer` makes the first commit, pushes and opens the draft PR. The thread then fixes, tests, reviews, asks the owner, merges and settles. Not: implementation thread.
 - **Handoff**: the durable issue or PR comment written from `.agents/templates/`. No transcript is passed. Not: summary, transcript.
 - **Settle / settled marker**: a thread settles itself when its work is finished, handed off or not actionable. `tools/prune-worktrees --mark-settled` writes the marker just before. Not: close, archive.
 - **Worktree / main checkout**: every Issue and PR thread runs in its own worktree. A main checkout stays on main and is only fetched or pulled. Not: clone, copy.

@@ -6,7 +6,7 @@ Read the PR against these checks. Report only concrete defects, each with file:l
 - No serials, SMBIOS identity, MAC addresses, credentials, home paths or personal data in any committed file, log excerpt or test fixture.
 
 ## EFI safety
-- The internal ESP is written only through `tools/efi-stage` with the EFI lock held, and only under `EFI/OC*`.
+- Only `EFI/OC*`, `opencore-*.txt` and `RYZENTOSH-BRIDGE/` are writable on the internal ESP. `EFI/OC*` is written only through `tools/efi-stage` with the EFI lock held. The `RYZENTOSH-BRIDGE/` mailbox needs no lock. The Linux ESP files (Limine) stay untouchable.
 - No direct write to an ESP, the USB (`/Volumes/BIOS`) or `/Library`. Never `/System`.
 - Promotion stays an owner step.
 
@@ -20,10 +20,9 @@ Read the PR against these checks. Report only concrete defects, each with file:l
 
 ## Docs
 - Short and plain. No contradiction with `.agents/skills/ryzentosh/SKILL.md` or the ADRs.
-- CLAUDE.md stays under 200 lines and SKILL.md under 500 (`tests/docs/test_doc_limits.py`).
 
 ## Tests
-- `sh tools/ci.sh` was run and passes. New behavior has a test; a repeated mistake becomes a test, lint or hook, not more prose.
+- `sh tools/ci.sh` was run and passes. New behavior has a test.
 
 ## Out of scope
 - Style-only suggestions. Mark them optional.
