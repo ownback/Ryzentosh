@@ -13,6 +13,10 @@ Updated: 2026-12-10 by the ADR-0009 control-plane PR. Entries below are preserve
 
 - Six profiles get the 11 read-only `codebase-memory` tools plus allow rules in `.claude/settings.json`; SKILL.md/t3-workflow/profiles carry the graph-first rule; `reindex.py` also fires after git pull/merge/switch/checkout/reset and `gh pr merge` (tests in `tests/hooks/test_reindex.py`); `.gitignore` keeps nested worktrees out of the index; ADR-0002 amended. Permissions (verified): bypass-permission sessions (T3 threads) need no allow entries; default mode does, and a project `settings.json` allow is honoured only in a trusted workspace. Component `settings.json` copies have no entry; a user-scope allow is pending an owner decision. Orphan worktree index DBs are a follow-up. Next: owner review.
 
+## 2026-12-10 15:04Z — Hook hardening, #78 PR B (control-plane PR #83, opus-5-5)
+
+- PR #83 (draft, Refs #78): guard_paths resolves relative/cd/symlink targets and protects the Linux mounts (`/boot`, `/run/media/*/BIOS`); role_for fixes nested worktrees (were shown as Orchestrator); permissions.deny; guard_secrets `if` filters; SubagentStop tester gate; test-output trimming; owner-attention docs; ADR-0009. Takes effect after merge + pull on both machines.
+
 ## 2026-12-09 18:19Z — ADR-0008: settle-driven short threads (control-plane PR, opus-5-5)
 
 - **Owner rules recorded** in `.agents/decisions/ADR-0008-settle-driven-threads.md`: "Work until fixed and settled; keep conversations short for the sake of the context." The sidebar is an inbox: every thread settles, or ends with one precise owner question, or is still working.

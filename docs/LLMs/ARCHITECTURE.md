@@ -45,7 +45,7 @@ The Project Architect is the planner and technical lead. There is no separate Pl
 ## Hooks and tools
 
 - `.claude/hooks/session_start.py` injects only the role banner and EFI-lock status. Agents read state on demand.
-- Path/secret guards remain active. The Stop hook no longer asks for STATE edits; in a worktree with uncommitted changes it reminds the thread once per session to commit via the developer, hand off on the issue/PR, and settle.
+- Path/secret guards remain active, pinned to the main-checkout path (ADR-0009): `guard_paths.py` resolves relative targets (session cwd, in-command `cd`, realpath) and covers the Linux ESP/USB mounts; `guard_secrets.py` runs for `git`/`gh` commands; `permissions.deny` is defense in depth. New hooks fail open behind a missing-script wrapper: `trim_output.py` trims long test/build output (`tools/trim-output`), `tester_gate.py` (SubagentStop) blocks a tester once if it ran no tests. The Stop hook no longer asks for STATE edits; in a worktree with uncommitted changes it reminds the thread once per session to commit via the developer, hand off on the issue/PR, and settle.
 - Shared hooks and `/ryzentosh` skill are linked into component repositories through `tools/link-shared.sh` (a no-op success in control-plane worktrees, where they are tracked).
 - T3 project IDs and repo locations are registered in `.agents/registry/projects.yaml`.
 - `tools/prune-worktrees` removes worktrees marked settled (`--mark-settled`) that are clean and unused, and CAS-deletes their merged branches (dry run by default; unmarked worktrees are never touched).
