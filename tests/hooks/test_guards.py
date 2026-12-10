@@ -125,6 +125,58 @@ BYPASS = [
     (bash("cd /media/someone/BIOS && touch x"), "Linux /media USB mount"),
     (write("/Volumes/EFI/EFI/OC/config.plist"), "Write unlabelled ESP"),
     (write("/Volumes/EFI/RYZENTOSH-BRIDGE/x"), "unlabelled ESP: even the bridge name is blocked"),
+    # Fix round 1 (security review). 1: redirects on cd/pushd/popd segments.
+    (bash("cd /tmp > /boot/EFI/OC/x"), "redirect on a cd segment"),
+    (bash("pushd /tmp 2>/Volumes/EFI/EFI/OC/x"), "stderr redirect on a pushd segment"),
+    (bash("popd > /Volumes/BIOS/x"), "redirect on a popd segment"),
+    # 2: a cd that may not run keeps the old cwd as a candidate (hook cwd = Linux ESP).
+    (bash("false && cd /tmp; cp x EFI/OC/y", cwd="/boot"), "cd behind &&"),
+    (bash("(cd /tmp); cp x EFI/OC/y", cwd="/boot"), "cd in a subshell"),
+    (bash("{ cd /tmp; }; cp x EFI/OC/y", cwd="/boot"), "cd in a brace group"),
+    (bash("cd /tmp | true; cp x EFI/OC/y", cwd="/boot"), "cd in a pipeline"),
+    (bash("cd /tmp || exit; cp x EFI/OC/y", cwd="/boot"), "cd || exit"),
+    (bash("if cd /tmp; then :; fi; cp x EFI/OC/y", cwd="/boot"), "cd as an if condition"),
+    (bash("cd /tmp & cp x EFI/OC/y", cwd="/boot"), "backgrounded cd"),
+    (bash("true & cp x /boot/EFI/OC/y"), "write after a background &"),
+    (bash("cd /tmp && cd /boot && cd /tmp && cp x EFI/OC/y"), "chained cd behind && keeps every candidate"),
+    # 3: >&file, &>file, &>>file, >|file.
+    (bash("echo x >& /boot/EFI/OC/x"), ">& file"),
+    (bash("echo x >&/Volumes/BIOS/x"), ">&file attached"),
+    (bash("make &> /Volumes/BIOS/log"), "&> file"),
+    (bash('make &>> "/Volumes/NO NAME/EFI/OC/log"'), "&>> file"),
+    (bash("echo x >| /boot/limine.conf"), ">| file"),
+    # 4: sh -c strings, $(...), backticks, process substitution, eval.
+    (bash("sh -c 'cp x /boot/EFI/OC/y'"), "sh -c"),
+    (bash("sudo sh -c 'cp x /boot/EFI/OC/y'"), "sudo sh -c"),
+    (bash('env FOO=1 bash -lc "cd /Volumes/BIOS && touch x"'), "env bash -lc with cd"),
+    (bash("zsh -c \"dash -c 'rm -rf /boot/EFI/OC'\""), "nested shells"),
+    (bash("bash -c 'cp x EFI/OC/y'", cwd="/boot"), "sh -c starts in the current cwd"),
+    (bash("echo $(cp x /Volumes/BIOS/y)"), "$(...) substitution"),
+    (bash("echo `touch /Volumes/BIOS/x`"), "backtick substitution"),
+    (bash('cat "$(touch /Volumes/BIOS/x)"'), "$(...) inside double quotes"),
+    (bash("x=$(cd /boot && cp a EFI/OC/b)"), "cd inside $(...)"),
+    (bash("diff <(cat a) >(tee /Volumes/BIOS/x)"), "process substitution"),
+    (bash("eval 'cp x /Volumes/BIOS/y'"), "eval"),
+    # 5: per-command directory changes.
+    (bash("env -C /Volumes/BIOS touch x"), "env -C"),
+    (bash("env --chdir=/boot cp a EFI/OC/b"), "env --chdir="),
+    (bash("sudo -D /Volumes/BIOS touch x"), "sudo -D"),
+    (bash('env -C "$d" cp a EFI/OC/b'), "env -C unresolvable, EFI-like target"),
+    (bash("git -C /Volumes/BIOS checkout ."), "git -C checkout"),
+    (bash('git -C "/Volumes/NO NAME" clean -fdx'), "git -C clean"),
+    (bash("cd /boot && git init"), "git init in the ESP"),
+    (bash("git clone https://example.invalid/r /Volumes/BIOS/r"), "git clone into the USB"),
+    (bash("git --work-tree=/Volumes/BIOS checkout -- ."), "git --work-tree="),
+    # 6: remote home must stay inside ~; ~user is unknown.
+    (bash("ssh mac 'cp x ~/../../Volumes/EFI/EFI/OC/y'"), "remote ~/.. climbs out of the home"),
+    (bash("ssh mac 'cp x ~root/EFI/OC/y'"), "remote ~user"),
+    (bash("cp x ~nosuchuser-ryz/EFI/OC/y"), "local unknown ~user"),
+    # 7: unknown cwd blocks every ESP and mount-root name.
+    (bash('cd "$d" && sed -i s/a/b/ limine.conf'), "unknown cwd, limine"),
+    (bash('cd "$d" && cp a loader/entries/x'), "unknown cwd, loader/"),
+    (bash('cd "$d" && cp a Volumes/BIOS/x'), "unknown cwd, Volumes/"),
+    (bash('cd "$d" && rm -rf BOOT/x'), "unknown cwd, BOOT/"),
+    (bash('cd "$d" && touch boot/x'), "unknown cwd, boot/"),
 ]
 
 _SRV = "/srv/x/Projects/Ryzentosh/feat-foo"  # any non-protected absolute path (no home paths in commits)
@@ -146,6 +198,16 @@ ALLOWED = [
     bash("cd Ryzentosh-EFI && cp a EFI/OC/b"), bash("cp a EFI/OC/b"),
     write(str(REPO / "docs/x.md")), write("docs/x.md"), write("/tmp/x.md"),
     bash("cd /tmp && touch x", cwd="/Volumes/BIOS"),
+    # Fix round 1: common forms that must keep working.
+    bash('cd "$wt" && git commit -m x'), bash("cd %s && python3 -m unittest discover -s tests" % REPO),
+    bash("(cd tests && make)"), bash("bash -c 'ls /boot'"), bash('bash -c "cat /boot/limine.conf"'),
+    bash("$(git rev-parse --show-toplevel)/tools/ci.sh"), bash("ssh mac 'cp x ~/Projects/Ryzentosh/staging/y'"),
+    bash("make 2>&1"), bash("make >&2"), bash("exec 3>&-"), bash("ls /boot >/dev/null 2>&1"),
+    bash('git -C "$wt" commit -m x'), bash("git -C %s status" % REPO), bash("git checkout -b x"),
+    bash("cd /boot && git status"), bash("sh -c 'cd /tmp && cp a b'"), bash('echo "$(date)" > /tmp/x'),
+    bash("env -C /tmp touch x"), bash("false && cd /tmp; cp x y"), bash('cd "$d" && cp a b/c'),
+    bash("x=$(ls /boot)"), bash("git log --format='%h -> %s' | head"), bash("echo a &"),
+    bash("cd /tmp || exit 1; make"), bash("git commit -m \"a > b\""),
 ]
 
 
