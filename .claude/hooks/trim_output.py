@@ -7,14 +7,17 @@ tools/ci.sh, make, xcodebuild, swift build|test, cargo build|test, ctest, npm te
 pipe, redirection, heredoc, background `&`, tail/head, exit/exec, and no RYZ_NO_TRIM=1. The POSIX sh wrapper echoes
 the log path first (a timeout still leaves a pointer), runs the command in a brace group in the current shell (cd
 persists), prints tools/trim-output's view (falls back to cat) and preserves the exit code.
+On macOS it is a no-op unless RYZ_TRIM_DARWIN=1 (zsh verification on the bench Mac pending, ADR-0009).
 """
 import json
 import os
 import re
 import shlex
 import sys
+from pathlib import Path
 
-TRIMMER = "$HOME/Projects/Ryzentosh/tools/trim-output"
+# The trimmer of the checkout this hook file lives in (the main checkout for the live hook); cat if it is missing.
+TRIMMER = str(Path(__file__).resolve().parents[2] / "tools" / "trim-output")
 SKIP = re.compile(r"[|<>]|RYZ_NO_TRIM=1|ryz-trim|\b(tail|head|exit|exec)\b")
 
 
@@ -61,16 +64,18 @@ def should_trim(cmd):
 def wrap(cmd, trimmer=TRIMMER):
     """POSIX sh (also bash/zsh) wrapper; `}` sits on its own line so a trailing `# comment` cannot swallow it."""
     body = cmd.rstrip().rstrip(";").rstrip()
-    t = '"%s"' % trimmer
+    t = "'" + trimmer.replace("'", "'\\''") + "'"
     return ('if __l=$(mktemp "${TMPDIR:-/tmp}/ryz-trim.XXXXXX"); then echo "[trim] full log: $__l"; {\n'
             + body + '\n} >"$__l" 2>&1; __rc=$?; '
             'if [ -f ' + t + ' ] && [ -x /usr/bin/python3 ]; then /usr/bin/python3 ' + t + ' "$__l" || cat "$__l"; '
             'else cat "$__l"; fi; (exit $__rc); else {\n' + body + '\n}; fi')
 
 
-def decide(data):
+def decide(data, platform=None):
     if not isinstance(data, dict) or data.get("tool_name") != "Bash":
         return None
+    if (platform or sys.platform) == "darwin" and os.environ.get("RYZ_TRIM_DARWIN") != "1":
+        return None  # ADR-0009: the wrapper is not yet verified under zsh on the bench Mac
     inp = data.get("tool_input")
     if not isinstance(inp, dict) or inp.get("run_in_background"):
         return None

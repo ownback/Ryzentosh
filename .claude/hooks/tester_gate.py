@@ -5,8 +5,8 @@
 - Reads agent_transcript_path (JSONL) and looks for a Bash tool_use whose command runs tests or builds (unittest,
   pytest, tools/ci.sh, make test/check, xcodebuild ... test, swift test, cargo test, ctest, npm test, go test),
   also inside `ssh <host> '...'`. None found: one block asking for the test run or an explicit reason.
-- Fails open: any error or missing field exits 0. With RYZ_HOOK_DEBUG set, the input keys (never values) are
-  appended to logs-local/hook-debug.jsonl (gitignored) for verification inside T3.
+- Fails open: any error or missing field exits 0. With RYZ_HOOK_DEBUG or RYZ_HOOK_DEBUG_LOG set, the input keys (never values) are
+  appended to $RYZ_HOOK_DEBUG_LOG, else logs-local/hook-debug.jsonl (gitignored), for verification inside T3.
 """
 import json
 import os
@@ -56,13 +56,15 @@ def transcript_has_test_run(path):
 
 
 def debug_log(data):
-    if not os.environ.get("RYZ_HOOK_DEBUG"):
+    if not (os.environ.get("RYZ_HOOK_DEBUG") or os.environ.get("RYZ_HOOK_DEBUG_LOG")):
         return
     try:
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-        d = os.path.join(root, "logs-local")
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "hook-debug.jsonl"), "a") as fh:
+        path = os.environ.get("RYZ_HOOK_DEBUG_LOG")
+        if not path:
+            root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+            path = os.path.join(root, "logs-local", "hook-debug.jsonl")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "a") as fh:
             fh.write(json.dumps({"hook": "tester_gate", "keys": sorted(data.keys()),
                                  "agent_type": data.get("agent_type")}) + "\n")
     except Exception:

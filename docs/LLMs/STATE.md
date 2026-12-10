@@ -15,7 +15,7 @@ Updated: 2026-12-10 by the ADR-0009 control-plane PR. Entries below are preserve
 
 ## 2026-12-10 15:04Z — Hook hardening, #78 PR B (control-plane PR #83, opus-5-5)
 
-- PR #83 (draft, Refs #78): guard_paths resolves relative/cd/symlink targets and protects the Linux mounts (`/boot`, `/run/media/*/BIOS`); role_for fixes nested worktrees (were shown as Orchestrator); permissions.deny; guard_secrets `if` filters; SubagentStop tester gate; test-output trimming; owner-attention docs; ADR-0009. Takes effect after merge + pull on both machines.
+- PR #83 (draft, Refs #78): guard_paths resolves relative/cd/symlink targets and protects the Linux mounts (`/boot`, `/run/media/*/BIOS`); role_for fixes nested worktrees (were shown as Orchestrator); permissions.deny; guard_secrets `if` filter tried and rejected (coverage loss); quote-aware guard parser with literal-variable tracking, ESP backups allowed again; SubagentStop tester gate; test-output trimming; owner-attention docs; ADR-0009. Takes effect after merge + pull on both machines.
 
 ## 2026-12-09 18:19Z — ADR-0008: settle-driven short threads (control-plane PR, opus-5-5)
 

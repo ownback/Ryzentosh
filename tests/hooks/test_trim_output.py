@@ -41,15 +41,25 @@ class RewriteDecision(unittest.TestCase):
             with self.subTest(cmd):
                 self.assertFalse(trim_output.should_trim(cmd))
 
+    def test_darwin_noop_unless_opted_in(self):
+        payload = bash("tools/ci.sh")
+        saved = os.environ.pop("RYZ_TRIM_DARWIN", None)
+        self.addCleanup(lambda: os.environ.__setitem__("RYZ_TRIM_DARWIN", saved) if saved is not None
+                        else os.environ.pop("RYZ_TRIM_DARWIN", None))
+        self.assertIsNone(trim_output.decide(payload, platform="darwin"))
+        self.assertIsNotNone(trim_output.decide(payload, platform="linux"))
+        os.environ["RYZ_TRIM_DARWIN"] = "1"
+        self.assertIsNotNone(trim_output.decide(payload, platform="darwin"))
+
     def test_hook_output(self):
-        p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("tools/ci.sh")))
+        p = run([PY, str(HOOK)], REPO, extra_env={"RYZ_TRIM_DARWIN": "1"}, inp=json.dumps(bash("tools/ci.sh")))
         self.assertEqual(p.returncode, 0, p.stderr)
         out = json.loads(p.stdout)["hookSpecificOutput"]
         self.assertEqual(out["hookEventName"], "PreToolUse")
         self.assertNotIn("permissionDecision", out)
         self.assertEqual((out["updatedInput"]["description"], out["updatedInput"]["timeout"]), ("d", 600000))
         self.assertIn("tools/ci.sh", out["updatedInput"]["command"])
-        self.assertIn("$HOME/Projects/Ryzentosh/tools/trim-output", out["updatedInput"]["command"])
+        self.assertIn(str(TRIMMER), out["updatedInput"]["command"])  # resolved from the hook file's checkout
         for raw in (json.dumps(bash("git status")), json.dumps(bash("make", run_in_background=True)), "not json",
                     "[1]", json.dumps({"tool_name": "Write", "tool_input": {"command": "make"}})):
             with self.subTest(raw[:40]):

@@ -48,10 +48,12 @@ class Settings(unittest.TestCase):
 
     NEW_HOOKS = ("tester_gate.py", "trim_output.py")
 
-    def test_guard_secrets_if_filters(self):
-        # Bash(git *) keeps `git -C <dir> commit` coverage (guard_secrets.py filters internally); never Bash(git commit *).
+    def test_guard_secrets_unfiltered(self):
+        # ADR-0009 4d: an `if` filter (Bash(git *), Bash(gh *)) missed /usr/bin/git, `env X=1 git` and `bash -c 'git'`,
+        # which guard_secrets.py itself scans. One unfiltered entry; the script filters internally.
         secrets = [h for h in commands("PreToolUse") if "guard_secrets.py" in h["command"]]
-        self.assertEqual(sorted(h.get("if") for h in secrets), ["Bash(gh *)", "Bash(git *)"])
+        self.assertEqual(len(secrets), 1)
+        self.assertNotIn("if", secrets[0])
 
     def test_deny_rules(self):
         deny = SETTINGS["permissions"]["deny"]

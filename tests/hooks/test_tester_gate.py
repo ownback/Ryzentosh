@@ -22,7 +22,7 @@ class TesterGate(unittest.TestCase):
         return str(p)
 
     def gate(self, payload, raw=None):
-        p = run([PY, str(HOOK)], REPO, extra_env={"RYZ_HOOK_DEBUG": ""},
+        p = run([PY, str(HOOK)], REPO, extra_env={"RYZ_HOOK_DEBUG": "", "RYZ_HOOK_DEBUG_LOG": ""},
                 inp=raw if raw is not None else json.dumps(payload))
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout) if p.stdout.strip() else None
@@ -64,6 +64,20 @@ class TesterGate(unittest.TestCase):
         before = log.read_text() if log.exists() else None
         self.gate(self.payload(self.transcript(tool_use("ls"))))
         self.assertEqual(log.read_text() if log.exists() else None, before)
+
+
+class TesterGateDebugLog(unittest.TestCase):
+    def test_debug_log_path_from_env(self):
+        t = tmpdir(self)
+        log = t / "sub/debug.jsonl"
+        path = t / "agent.jsonl"
+        path.write_text(json.dumps(tool_use("ls")) + "\n")
+        payload = {"agent_type": "tester", "agent_transcript_path": str(path), "secret_value": "do-not-log"}
+        p = run([PY, str(HOOK)], REPO, extra_env={"RYZ_HOOK_DEBUG_LOG": str(log)}, inp=json.dumps(payload))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        entry = json.loads(log.read_text().splitlines()[0])
+        self.assertEqual(entry["keys"], sorted(payload))
+        self.assertNotIn("do-not-log", log.read_text())
 
 
 if __name__ == "__main__":
