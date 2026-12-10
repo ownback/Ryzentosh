@@ -4,19 +4,20 @@ Since ADR-0008 the internal ESP (except RYZENTOSH-BRIDGE), the USB and /Library 
 so no case depends on a lock file.
 """
 import json
+import os
 import unittest
 
-from ryz_testutil import PY, REPO, run
+from ryz_testutil import PY, REPO, run, tmpdir
 
 HOOK = REPO / ".claude/hooks/guard_paths.py"
 
 
-def bash(cmd):
-    return {"tool_name": "Bash", "cwd": str(REPO), "tool_input": {"command": cmd}}
+def bash(cmd, cwd=None):
+    return {"tool_name": "Bash", "cwd": cwd or str(REPO), "tool_input": {"command": cmd}}
 
 
-def write(path):
-    return {"tool_name": "Write", "cwd": str(REPO), "tool_input": {"file_path": path}}
+def write(path, cwd=None):
+    return {"tool_name": "Write", "cwd": cwd or str(REPO), "tool_input": {"file_path": path}}
 
 
 CASES = [
@@ -80,6 +81,73 @@ CASES = [
     (bash('cp -vt "/Volumes/NO NAME/RYZENTOSH-BRIDGE/outbox" r.md'), 0, "cp -vt into bridge"),
 ]
 
+# ADR-0009: relative targets after cd/pushd, hook-input cwd, sudo/env prefixes, Linux mounts. Must BLOCK.
+BYPASS = [
+    (bash("cd /Volumes/EFI && cp a EFI/OC/b"), "cd unlabelled ESP, relative cp"),
+    (bash("cd /Volumes/EFI; echo x > EFI/OC/config.plist"), "cd ;, relative redirect"),
+    (bash("pushd /Volumes/BIOS && touch EFI/OC/x"), "pushd USB, relative touch"),
+    (bash('cd "/Volumes/NO NAME" && cp a EFI/OC/b'), "cd internal ESP, relative cp"),
+    (bash('cd "/Volumes/NO NAME/EFI" && rm -rf BOOT'), "cd ESP/EFI, rm Limine"),
+    (bash('cd /Volumes && cp a "NO NAME/EFI/OC/b"'), "cd /Volumes, relative into ESP"),
+    (bash("cd /Volumes/BIOS/EFI && cd OC && touch x"), "chained relative cd"),
+    (bash('cd /tmp || cd "/Volumes/NO NAME" && mkdir x'), "|| then cd ESP"),
+    (bash("pushd /Volumes/BIOS && pushd /tmp && popd && touch x"), "popd back into USB"),
+    (bash("(cd /Volumes/BIOS && touch x)"), "subshell cd"),
+    (bash("if true; then cp x /Volumes/BIOS/x; fi"), "then keyword prefix"),
+    (bash("touch x", cwd="/Volumes/BIOS"), "hook cwd is the USB"),
+    (bash("echo x > EFI/OC/config.plist", cwd="/Volumes/NO NAME"), "hook cwd is the ESP, relative redirect"),
+    (write("EFI/OC/config.plist", cwd="/Volumes/NO NAME"), "Write relative file_path, cwd ESP"),
+    (write("x.plist", cwd="/Volumes/BIOS/EFI/OC"), "Write relative file_path, cwd USB"),
+    (bash("sudo cp x /Volumes/EFI/EFI/OC/"), "sudo cp"),
+    (bash("sudo -S cp x /Volumes/BIOS/EFI/OC/"), "sudo -S cp"),
+    (bash("sudo -p '' cp x \"/Volumes/NO NAME/EFI/OC/\""), "sudo -p '' cp"),
+    (bash("sudo -u root env FOO=1 cp x /Volumes/BIOS/x"), "sudo -u env cp"),
+    (bash("env -i X=Y cp x /Volumes/BIOS/x"), "env -i cp"),
+    (bash("nohup timeout 5 cp x /Volumes/BIOS/x"), "nohup timeout cp"),
+    (bash('cd "$ESP" && cp a EFI/OC/b'), "unknown cwd ($VAR), EFI-like target"),
+    (bash("cd `pwd` && touch efi/oc/x"), "unknown cwd (backticks), EFI-like target, lower case"),
+    (bash("cd ~someone && touch EFI/OC/x"), "unknown cwd (~user)"),
+    (bash("cd - && cp a EFI/b"), "unknown cwd (cd -)"),
+    (bash("cd \"$D\" && rm -rf EFI"), "unknown cwd, rm EFI"),
+    (bash("ssh bench 'cd \"/Volumes/NO NAME\" && cp a EFI/OC/b'"), "remote cd ESP, relative cp"),
+    (bash("ssh bench 'cd ../../Volumes && cp a EFI/OC/b'"), "remote cd climbs out of home"),
+    (bash("/usr/libexec/PlistBuddy -c 'Set :Misc:Boot:Timeout 5' config.plist", cwd="/Volumes/BIOS/EFI/OC"),
+     "PlistBuddy set, relative, cwd USB"),
+    # Linux mounts of the same ESPs (findmnt: the shared ESP is vfat on /boot; the USB lands in /run/media/<user>/BIOS).
+    (bash("cd /boot && cp a EFI/OC/b"), "Linux ESP: cd /boot, relative cp"),
+    (bash("echo x > /boot/limine.conf"), "Linux ESP: redirect limine.conf"),
+    (bash("cd /boot && sed -i s/a/b/ limine.conf"), "Linux ESP: sed -i limine.conf"),
+    (bash("cp x /boot/EFI/OC/OpenCore.efi"), "Linux ESP: cp into EFI/OC"),
+    (write("/boot/EFI/BOOT/BOOTX64.EFI"), "Linux ESP: Write Limine"),
+    (bash("rm -rf /efi/EFI/OC"), "Linux /efi mount"),
+    (bash("cp x /run/media/someone/BIOS/EFI/OC/"), "Linux USB mount"),
+    (write("/run/media/someone/BIOS/EFI/OC/config.plist"), "Linux USB mount, Write"),
+    (bash("cd /media/someone/BIOS && touch x"), "Linux /media USB mount"),
+    (write("/Volumes/EFI/EFI/OC/config.plist"), "Write unlabelled ESP"),
+    (write("/Volumes/EFI/RYZENTOSH-BRIDGE/x"), "unlabelled ESP: even the bridge name is blocked"),
+]
+
+_SRV = "/srv/x/Projects/Ryzentosh/feat-foo"  # any non-protected absolute path (no home paths in commits)
+# Everyday commands that must stay allowed.
+ALLOWED = [
+    bash("git status"), bash("git commit -m x"), bash("gh pr view 83"), bash("ls /Volumes/EFI"),
+    bash("cat /Volumes/EFI/EFI/OC/config.plist"), bash("ls /boot /boot/EFI"), bash("cat /boot/limine.conf"),
+    bash("findmnt /boot"), bash("python3 -m unittest discover -s tests"), bash("tools/ci.sh"),
+    bash("tools/efi-stage staging/OC"),  # dry run is the default (no --apply); efi-stage has no --dry-run flag
+    bash("cd %s && make" % _SRV), bash('cd "$dir" && make'), bash('cd "$dir" && cp a b'),
+    bash("echo x > /tmp/f"), bash("cp a /tmp/b"), bash("cd /tmp && cp a b && echo x > y"),
+    bash("cd"), bash("cd -"), bash("cd .."), bash("cd -P /tmp && touch x"), bash("popd"), bash("pushd"),
+    bash("popd && touch x"), bash('echo "unbalanced'), bash("cd /boot && ls"), bash("cd /Volumes/BIOS && ls -la 2>&1"),
+    bash("ls 2>&1"), bash("mkdir -p /boot/RYZENTOSH-BRIDGE/outbox/x"),
+    bash("cd /boot/RYZENTOSH-BRIDGE && touch outbox/DONE"), write("/boot/RYZENTOSH-BRIDGE/outbox/r.md"),
+    bash("sudo -n /usr/local/libexec/ryzentosh-priv mount"),
+    bash("ssh bench 'cd ~/Projects/Ryzentosh && git pull --ff-only'"),
+    bash("ssh bench 'cd ~/Projects/Ryzentosh/Ryzentosh-EFI && cp build/x EFI/OC/Kexts/'"),
+    bash("cd Ryzentosh-EFI && cp a EFI/OC/b"), bash("cp a EFI/OC/b"),
+    write(str(REPO / "docs/x.md")), write("docs/x.md"), write("/tmp/x.md"),
+    bash("cd /tmp && touch x", cwd="/Volumes/BIOS"),
+]
+
 
 class GuardPaths(unittest.TestCase):
     def test_cases(self):
@@ -87,6 +155,36 @@ class GuardPaths(unittest.TestCase):
             with self.subTest(label):
                 p = run([PY, str(HOOK)], REPO, inp=json.dumps(inp))
                 self.assertEqual(p.returncode, expected, "%s: %s" % (label, p.stderr.strip()))
+
+    def test_bypass_matrix_blocks(self):
+        for inp, label in BYPASS:
+            with self.subTest(label):
+                p = run([PY, str(HOOK)], REPO, inp=json.dumps(inp))
+                self.assertEqual(p.returncode, 2, "%s: not blocked" % label)
+                self.assertIn("[ryzentosh-guard]", p.stderr)
+                self.assertNotIn("guard error", p.stderr, label)
+
+    def test_still_allowed_corpus(self):
+        for inp in ALLOWED:
+            label = inp["tool_input"].get("command") or inp["tool_input"].get("file_path")
+            with self.subTest(label):
+                p = run([PY, str(HOOK)], REPO, inp=json.dumps(inp))
+                self.assertEqual(p.returncode, 0, "%s: %s" % (label, p.stderr.strip()))
+
+    def test_symlink_into_protected_root(self):
+        # The link target need not exist: os.path.realpath follows the link text and appends the rest.
+        t = tmpdir(self)
+        for name, target in (("usb", "/Volumes/BIOS"), ("esp", "/boot/EFI")):
+            os.symlink(target, str(t / name))
+        cases = [bash("cp a %s/usb/EFI/OC/x" % t), bash("cd %s/usb && touch x" % t),
+                 bash("echo x > %s/esp/OC/config.plist" % t), write("%s/usb/EFI/OC/config.plist" % t),
+                 write("OC/config.plist", cwd=str(t / "esp")), bash("cd %s && cp a usb/x" % t)]
+        for inp in cases:
+            with self.subTest(json.dumps(inp["tool_input"])):
+                p = run([PY, str(HOOK)], REPO, inp=json.dumps(inp))
+                self.assertEqual(p.returncode, 2, p.stderr)
+        p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("cd %s && touch plain" % t)))
+        self.assertEqual(p.returncode, 0, p.stderr)
 
     def test_messages_point_to_policy(self):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("/Volumes/BIOS/EFI/OC/config.plist")))

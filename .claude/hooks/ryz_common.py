@@ -12,6 +12,13 @@ PRIVATE = ROOT / ".private"
 
 ESP_INTERNAL = "/Volumes/NO NAME"
 ESP_USB = "/Volumes/BIOS"
+# Other mount points of the same ESPs (ADR-0009). Linux (Omarchy/Limine) mounts the shared internal ESP at /boot
+# (`findmnt /boot`: vfat); /efi is the other common Linux ESP mount point. Same rules as ESP_INTERNAL.
+ESP_INTERNAL_MOUNTS = (ESP_INTERNAL, "/boot", "/efi")
+# The known-good USB (FAT label BIOS) on macOS and on Linux (udisks: /run/media/<user>/BIOS, older: /media/<user>/BIOS).
+ESP_USB_PATTERNS = (re.escape(ESP_USB), r"/run/media/[^/]+/BIOS", r"/media/[^/]+/BIOS")
+# An ESP mounted without a label (macOS default name /Volumes/EFI): identity unknown, every write is blocked.
+ESP_UNKNOWN = ("/Volumes/EFI",)
 ESP_WRITABLE = ("EFI/OC", "EFI/OC.prev", "EFI/OC.bad", "RYZENTOSH-BRIDGE")
 ESP_WRITABLE_RE = re.compile(r"^opencore-[^/]*\.txt$")
 ESP_NEVER = ("EFI/BOOT", "EFI/limine", "EFI/Linux", "EFI/arch", "limine.conf", "loader",
