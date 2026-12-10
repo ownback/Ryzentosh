@@ -2,6 +2,9 @@
 /Ryzentosh-*/
 /repositories/
 /.worktrees/
+# Nested T3 worktrees at the repo root (t3-<hex>..., <branch-slug>-<16 hex>): keep them out of the code-graph index.
+/t3-*/
+/*-????????????????/
 
 # Local, private or bulky. Never committed.
 /.private/
