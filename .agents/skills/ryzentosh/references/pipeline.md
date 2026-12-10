@@ -49,7 +49,7 @@ Investigators run concurrently only when their questions are independent. Worker
 
 ## Delegation
 
-- Delegate only reading-heavy or large work. Batch small, known-target edits into one `developer` task instead of spawning extra agents.
+- Keep the number of agents small: batch small, known-target reads and edits into one subagent task; split work across agents only when it is reading-heavy or large.
 - New code with tests: one `developer` task on opus writes the failing tests first. Then a `developer` on a smaller model implements against them: sonnet for kernel, driver or architecture work (models.yaml: no Haiku there), haiku only for docs or tools.
 - One writing subagent at a time. The reviewer model still differs from the developer model.
 

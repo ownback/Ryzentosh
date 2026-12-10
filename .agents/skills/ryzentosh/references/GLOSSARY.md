@@ -11,9 +11,9 @@ Use these terms as written. "Not:" lists words to avoid.
 - **Settle / settled marker**: a thread settles itself when its work is finished, handed off or not actionable. `tools/prune-worktrees --mark-settled` writes the marker just before. Not: close, archive.
 - **Worktree / main checkout**: every Issue and PR thread runs in its own worktree. A main checkout stays on main and is only fetched or pulled. Not: clone, copy.
 - **Control plane / component repo**: `ownback/Ryzentosh` holds policies, agents, tools and AI issues. Each `Ryzentosh-*` repo holds one component's code. Not: root project, subproject.
-- **Internal ESP**: the EFI system partition of the internal disk, shared with Linux (Limine). Agents write only `EFI/OC*` there. Not: boot disk, EFI drive.
+- **Internal ESP**: the EFI system partition of the internal disk, shared with Linux (Limine). Agents write only the paths listed in efi-and-boot.md (`EFI/OC*`, `opencore-*.txt`, `RYZENTOSH-BRIDGE/`). Not: boot disk, EFI drive.
 - **Staging**: writing an EFI candidate to `EFI/OC*` with `tools/efi-stage` while holding the EFI lock. Not: install, flash.
-- **Promotion**: making a staged candidate the live EFI. It is an owner step. Not: deploy, release.
+- **Promotion**: copying a tested candidate to the USB, making it the new known-good. It is an owner step. Not: deploy, release.
 - **EFI lock**: `tools/efi-lock`, held by the staging session for its PR until promotion or rollback. Not: mutex file.
 - **Known-good USB**: `/Volumes/BIOS`, the rollback EFI. Never written by an agent. Not: backup stick.
 - **Central AI issue**: an AI-discovered issue filed in `ownback/Ryzentosh`. Human issues stay in the component repo. Not: master issue, tracker issue.
