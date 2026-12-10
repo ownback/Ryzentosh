@@ -175,6 +175,10 @@ WRITE_REDIRS = (">", ">>", ">|", ">!", ">>!", "&>", "&>>", "<>", ">&")
 
 
 # ---------------------------------------------------------------- lexer
+class ShellSyntaxError(ValueError):
+    """Unparseable shell text (an unclosed substitution in arithmetic or `${...}`)."""
+
+
 class Word(object):
     """A shell word after quote removal. `$` that the shell would expand stays '$'; quoted or escaped dollars are LIT;
     each command/process substitution is SUBC (or the temp path of a `$(mktemp ...)`) and its body is in `subs`."""
@@ -424,10 +428,15 @@ def _arith_word(body):
 
 
 def _arith_into(w, body):
-    """Keep the command substitutions ($(...), backticks) of an arithmetic body for checking, and the body itself:
-    bash reads `((...))` as arithmetic, sh/dash/busybox as nested subshells, so both readings are checked. An
-    unclosed substitution makes the body unparseable: blocked (fail closed)."""
+    """The `((...))` command: bash reads it as arithmetic, sh/dash/busybox as nested subshells, so both readings are
+    checked (its substitutions, and the body as commands)."""
     w.arith.append(body)
+    _subs_in(w, body)
+
+
+def _subs_in(w, body):
+    """Keep the command substitutions ($(...), backticks) inside an arithmetic or `${...}` body for checking. An
+    unclosed one makes the text unparseable: blocked (fail closed)."""
     k = 0
     while k < len(body):
         if body.startswith("$((", k):
@@ -435,13 +444,13 @@ def _arith_into(w, body):
         elif body.startswith("$(", k):
             j = _match_close(body, k + 2)
             if j >= len(body):
-                raise ValueError("unclosed $( in (( ))")  # unparseable: blocked (fail closed)
+                raise ShellSyntaxError("unclosed $( in arithmetic or ${...}")  # blocked (fail closed)
             _sub(w, body[k + 2:j])
             k = j + 1
         elif body[k] == "`":
             j = _backtick_end(body, k + 1)
             if j >= len(body):
-                raise ValueError("unclosed backtick in (( ))")
+                raise ShellSyntaxError("unclosed backtick in arithmetic or ${...}")
             _sub(w, body[k + 1:j])
             k = j + 1
         else:
@@ -449,7 +458,7 @@ def _arith_into(w, body):
 
 
 def _dollar_arith(c, i, w):
-    """`$((...))` at c[i]: an unknown value; its substitutions and its body (as commands) are checked. Not closed by
+    """`$((...))` at c[i]: an unknown value, read as arithmetic only; its substitutions are checked. Not closed by
     `))`: a command substitution whose body starts with a subshell. Returns the index after it."""
     w.parts.append(SUBC)
     e = _arith_end(c, i + 1)
@@ -457,7 +466,7 @@ def _dollar_arith(c, i, w):
         j = _match_close(c, i + 2)
         _sub(w, c[i + 2:j])
         return j + 1
-    _arith_into(w, c[i + 3:e - 1])
+    _subs_in(w, c[i + 3:e - 1])
     return e + 1
 
 
@@ -506,6 +515,7 @@ def _lex_into(c, i, w):
             elif c.startswith("${", i):
                 j = _brace_end(c, i + 2)
                 w.parts.append(c[i:j + 1])
+                _subs_in(w, c[i + 2:j])  # ${x:-$(...)}
                 i = j + 1
             else:
                 w.parts.append(c[i])
@@ -531,6 +541,7 @@ def _lex_into(c, i, w):
     if c.startswith("${", i):
         j = _brace_end(c, i + 2)
         w.parts.append(c[i:j + 1])
+        _subs_in(w, c[i + 2:j])  # ${x:-$(...)}
         return j + 1
     if ch == "`":
         j = _backtick_end(c, i + 1)
@@ -701,15 +712,12 @@ ENV_NAMES = ("HOME", "PWD", "GIT_DIR", "GIT_WORK_TREE")
 SPECIAL_NAMES = ENV_NAMES + ("core.worktree",)
 SPECIAL_MENTIONED = set()
 NAME_SETTERS = {"declare", "typeset", "local", "export", "readonly", "unset", "let", "read", "getopts", "mapfile",
-                "readarray"}
+                "readarray", "wait"}
+OPAQUE_VERBS = {"eval", "source", "."}  # run text the guard cannot see: every special name becomes unknown
 NAMEREF_SETTERS = {"declare", "typeset", "local"}
 LOOP_VERBS = {"for", "select"}
 SCAN_SKIP = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time", "command", "builtin", "exec",
              "nohup", "sudo", "doas", "env"}
-
-
-def _dynamic(w):
-    return bool(w.subs) or any(m in w.text for m in ("$", SUBC, UNK, TOP))
 
 
 def scan_special(c, depth=0):
@@ -717,8 +725,9 @@ def scan_special(c, depth=0):
     recursing into substitutions and quoted shell strings. A name counts as set when it is assigned (NAME=, NAME+=),
     is the variable of for/select, or an argument of read/getopts/mapfile/readarray/declare/typeset/local/export/
     readonly/unset/let (or printf -v). Plain mentions do not count. All names become unknown for a setter with a
-    quoted or dynamic name, a nameref (declare/typeset/local -n), and eval/source/. with a non-literal argument.
-    Any mention of core.worktree counts."""
+    quoted or dynamic name, a nameref (declare/typeset/local -n), `wait -p`, any eval/source/. command, and a
+    `((...))` body naming one of them. command/builtin/exec are skipped before the verb. Any mention of core.worktree
+    counts."""
     if depth > MAX_NEST:
         SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # too deep to tell: all unknown
         return
@@ -739,9 +748,14 @@ def scan_special(c, depth=0):
         if m and m.group(1) in ENV_NAMES:
             SPECIAL_MENTIONED.add(m.group(1))  # an assignment, in any position (env prefix, export, env X=)
         if t[0] == "W":
+            for body in w.arith:  # `(( HOME = 1 ))` and friends
+                bare = re.sub(r"\$\{?\w+", "", body)
+                SPECIAL_MENTIONED.update(n for n in ENV_NAMES if re.search(r"(?<!\w)%s(?!\w)" % n, bare))
             if verb is None:
                 if not m and text not in SCAN_SKIP and not text.startswith("-"):
                     verb = os.path.basename(text)
+                    if verb in OPAQUE_VERBS:
+                        SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # eval/source/. with any argument
             else:
                 nargs += 1
                 setter = verb in NAME_SETTERS or (verb == "printf" and printf_v)
@@ -756,8 +770,8 @@ def scan_special(c, depth=0):
                     SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # quoted or dynamic name
                 if verb in NAMEREF_SETTERS and re.match(r"^-[a-zA-Z]*n", text):
                     SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # nameref
-                if verb in ("eval", "source", ".") and _dynamic(w):
-                    SPECIAL_MENTIONED.update(SPECIAL_NAMES)
+                if verb == "wait" and text.startswith("-p"):
+                    SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # wait -p VAR
                 if verb == "printf" and text.startswith("-v"):
                     printf_v = True
                     rest = re.match(r"^([A-Za-z_]\w*)(\[|$)", w.text[2:])
@@ -1331,7 +1345,7 @@ def script_file_targets(toks, spec, bsd_i):
             break
         if a.startswith("--"):
             name, eq, val = a[2:].partition("=")
-            if bsd_i and eq and val and "in-place".startswith(name) and len(name) >= 3:
+            if bsd_i and eq and val and name and "in-place".startswith(name):  # --in-place and abbreviations
                 backups.append(val)
             if name in spec["long_script"] or name in spec["long_value"]:
                 script_given = script_given or name in spec["long_script"]
@@ -1509,7 +1523,7 @@ def command_targets(toks, ctx, env, depth):
     joined = " ".join(toks[1:])
     conditional = {
         "PlistBuddy": re.search(r"-c\s+['\"]?\s*(Set|Add|Delete|Merge|Import|Clear|Save|Copy)\b", joined, re.I),
-        "sed": re.search(r"(^|\s)(-[a-zA-Z]*i|--in-place)", joined),
+        "sed": re.search(r"(^|\s)(-[a-zA-Z]*i|--(i|in|in-|in-p|in-pl|in-pla|in-plac|in-place)(?==|\s|$))", joined),
         "perl": re.search(r"(^|\s)-[a-zA-Z]*i", joined),
         "kmutil": re.search(r"\b(install|load|unload|create|rebuild)\b", joined),
         "launchctl": re.search(r"\b(load|unload|bootstrap|bootout|enable|disable)\b", joined),
@@ -1743,7 +1757,7 @@ def check_arith_body(body, ctx, depth):
         raise ValueError("command nesting deeper than %d" % MAX_NEST)
     try:
         items = parse(lex(body))
-    except Exception:
+    except ShellSyntaxError:
         return
     eval_list(items, ctx.copy(), depth + 1)
 

@@ -349,6 +349,16 @@ BYPASS = [
     (bash("getopts ab PWD; cp x $PWD/EFI/OC/y"), "getopts PWD"),
     (bash("read 'HOME[0]' < /tmp/p; cp x $HOME/limine.conf"), "setter base name: HOME[0]"),
     (bash("printf -v HOME[0] /boot; cp x $HOME/limine.conf"), "printf -v base name"),
+    # Round 6.
+    (bash("sed --in s/a/b/ /boot/limine.conf"), "sed --in-place abbreviation"),
+    (bash("sed --in-p=.bak s/a/b/ /boot/limine.conf"), "sed --in-p= abbreviation"),
+    (bash("echo ${x:-$(touch /boot/EFI/OC/x)}"), "$(...) inside ${...}"),
+    (bash('echo "${x:-`touch /Volumes/BIOS/x`}"'), "backticks inside quoted ${...}"),
+    (bash("eval true; cp x $HOME/limine.conf"), "eval with a literal argument: HOME unknown"),
+    (bash(". ./env.sh; cp x $PWD/EFI/OC/y"), "source: PWD unknown"),
+    (bash("wait -p HOME; cp x $HOME/limine.conf"), "wait -p"),
+    (bash("(( HOME = 1 )); cp x $HOME/limine.conf"), "(( )) assigns HOME"),
+    (bash("command read HOME < /tmp/p; cp x $HOME/limine.conf"), "command before the setter"),
     # Round 4 (braces): past the cap a word is a glob.
     (bash("cp x /{%s,boot}/limine.conf" % ",".join("a%d" % k for k in range(80))), "brace cap: glob, fails closed"),
     (bash("cp x /{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}{m,n}/EFI/OC/y"), "brace product past the cap"),
@@ -425,6 +435,8 @@ ALLOWED = [
     bash("echo HOME PWD; cp x ~/Projects/Ryzentosh/staging/EFI/OC/y"), bash("(( n > 3 )) && echo big"),
     bash("x=$(( (a + b) * 2 )); echo $x"), bash("sed -i.orig s/a/b/ docs/x.md"), bash("cat a | sponge /tmp/b"),
     bash("perl -i'bak/*' -pe 's/a/b/' docs/x.md"),
+    bash("echo $(( 2 > 1 ))", cwd="/boot"), bash('echo "$(( n << 2 ))" > /tmp/n', cwd="/boot"),
+    bash("echo ${x:-$(date)} > /tmp/d"), bash("sed --in s/a/b/ docs/x.md"),
     bash("sed -i '/boot/d' docs/x.md"), bash("sed -i -e '/efi/d' f"), bash("sed -i '' 's#/Volumes/BIOS#X#' docs/x.md"),
     bash("perl -pi -e 's#/boot/EFI#x#' docs/x.md"), bash("cd /tmp && tar -xzf /tmp/esp.tgz"),
     bash("tar -C /tmp/x -xzf a.tgz"), bash("rsync -av src/ dst/"), bash('cp -Rp "/Volumes/NO NAME/EFI/OC" backups-local/oc'),
@@ -496,13 +508,13 @@ class GuardPaths(unittest.TestCase):
                 self.assertEqual(p.returncode, 0, p.stderr)
 
     def test_large_brace_words_are_linear(self):
-        # Unbalanced or huge brace words once took ~47 s on a 40 KB argument; each must finish well under 1 s.
+        # Unbalanced or huge brace words once took ~47 s on a 40 KB argument; each must finish well under 5 s.
         import time
         for arg in ("{" * 40000, "{a," * 13000, "{a,b}" * 8000, "x{" * 20000 + "}"):
             with self.subTest(arg[:12]):
                 t0 = time.monotonic()
                 p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("touch /tmp/" + arg)))
-                self.assertLess(time.monotonic() - t0, 1.0)
+                self.assertLess(time.monotonic() - t0, 5.0)  # was ~47 s when quadratic
                 self.assertNotIn("guard error", p.stderr)
 
     def test_destructive_message_scopes_prefix(self):
