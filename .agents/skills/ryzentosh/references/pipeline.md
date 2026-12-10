@@ -45,7 +45,7 @@ Investigators run concurrently only when their questions are independent. Worker
 ## Review tools
 
 - The `reviewer` agent reviews blind: rubric first, then the diff (see its profile). Process rule, not measured here.
-- `/code-review` may be a second pass after the `reviewer` agent; it reads the root `REVIEW.md` from origin's default branch. Never use `--fix`. Use `--comment` only with the owner's explicit approval (it posts under the owner's GitHub account). (T3: not verified in T3; REVIEW.md takes effect after merge.)
+- `/code-review` may be a second pass after the `reviewer` agent; it reads the root `REVIEW.md` from origin's default branch. Never use `--fix`. Use `--comment` only with the owner's explicit approval (it posts under the owner's GitHub account). (T3: not verified; REVIEW.md takes effect after merge.)
 
 ## Delegation
 

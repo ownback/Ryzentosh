@@ -34,7 +34,7 @@ class Settings(unittest.TestCase):
     def test_ryzentosh_skills_stay_loaded(self):
         overrides = self.settings["skillOverrides"]
         for name in KEEP_FULL:
-            self.assertIn(overrides.get(name, "on"), ("on", "user-invocable-only"), name)
+            self.assertIn(overrides.get(name, "on"), ("on",), name)
 
 
 if __name__ == "__main__":
