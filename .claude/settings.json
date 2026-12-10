@@ -14,6 +14,23 @@
       "mcp__codebase-memory__index_status",
       "mcp__codebase-memory__detect_changes",
       "mcp__codebase-memory__check_index_coverage"
+    ],
+    "deny": [
+      "Edit(//Volumes/BIOS/**)",
+      "Edit(//Volumes/EFI/**)",
+      "Edit(//Volumes/NO NAME/EFI/**)",
+      "Edit(//Volumes/NO NAME/limine*)",
+      "Edit(//Volumes/NO NAME/loader/**)",
+      "Edit(//boot/EFI/**)",
+      "Edit(//boot/limine*)",
+      "Edit(//boot/loader/**)",
+      "Edit(//efi/EFI/**)",
+      "Edit(//efi/limine*)",
+      "Edit(//efi/loader/**)",
+      "Edit(//run/media/*/BIOS/**)",
+      "Edit(//media/*/BIOS/**)",
+      "Edit(//System/**)",
+      "Edit(//Library/**)"
     ]
   },
   "hooks": {
