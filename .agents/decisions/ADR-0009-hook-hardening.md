@@ -22,6 +22,8 @@
   - `GIT_WORK_TREE`/`GIT_DIR` inherited from the outer environment;
   - script files and make recipes;
   - variables that are not literal assignments in the same command (inherited, `read`, loops), and assignments that may not run (a known value becomes unknown);
+  - heredocs fed to shells (`bash <<EOF … EOF`), `$'…'` ANSI-C quoting, and `$(…)` inside unquoted heredoc bodies;
+  - relative targets inside `find -exec`/`xargs` commands when the cwd is on an ESP;
   - a prompt-injected agent deliberately evading the guard.
 - **What still holds against the residuals:**
   - The Edit-tool `permissions.deny` rules. They were verified enforced in bypassPermissions mode with headless `claude -p`.
@@ -33,28 +35,36 @@
 
 1. **Hook commands keep the main-checkout path** (`$HOME/Projects/Ryzentosh/.claude/hooks/...`), not `$CLAUDE_PROJECT_DIR`. A branch cannot weaken the guard it runs under. Consequence: hook changes take effect only after merge and a pull on each machine (bench Mac included).
 2. **Parsing and target resolution** (`guard_paths.py`):
-   - **Lexing and parsing:** a quote-aware lexer and parser. Operators and redirections count only when unquoted, and heredoc bodies are skipped.
+   - **Lexing and parsing:** a quote-aware lexer and parser. Operators and redirections count only when unquoted. Heredoc bodies (`<<EOF`, `<<'EOF'`, `<<-EOF`) are skipped, including inside `$(…)` when finding its closing paren, so `git commit -m "$(cat <<'EOF' … EOF)"` with quotes or parens in the body parses correctly. Function bodies (`f() { …; }`, `function f { …; }`) are checked in place.
    - **Base directory:** relative targets resolve against the hook input `cwd`, which follows `cd` between calls (fallback `os.getcwd()`).
    - **Set of possible cwds:**
-     - A `cd`/`pushd`/`popd` applies to the rest of its `&&` chain.
+     - A `cd`/`pushd`/`popd` applies to the rest of its `&&` chain. A definite `cd /abs` at the head of an `&&` chain drops the old cwds.
      - After `||`, `;`, the end of the list, a pipeline, a background job or an `if`/`while` condition, the earlier cwds stay candidates: a failed cd leaves the shell where it was. Every candidate is checked.
      - `( … )` never changes the outer cwd, and a group's redirections resolve against the cwd outside the group.
    - **Symlinks:** every target is checked normalised and via `os.path.realpath`.
    - **Variables:**
      - Literal assignments in the same command (`V=…`, `export V=…`) are expanded in targets and cd arguments, and `X=$(mktemp …)` is a temp path.
+     - `$HOME`, `$PWD` (from a single known cwd) and `$(git rev-parse --show-toplevel)` (walk up to `.git`, no git process) resolve too.
      - Any other `$(…)`, backtick or unknown variable makes the value unknown.
      - An assignment behind `&&`/`||` becomes unknown after its list.
-   - **Unknown directory or value:** the target is blocked if it names an ESP path or mount root (`EFI`, `OC`, `BOOT`, `loader`, `limine*`, `Volumes`, `boot`, `efi`). Other unknown targets stay allowed, so `cd "$dir" && make` keeps working. The one exception: a known prefix already inside a protected root lets the path rules decide (e.g. `RYZENTOSH-BRIDGE/$f`).
+   - **Unknown directory or value:**
+     - An unknown prefix (the target starts with the unknown part), an unknown cwd, or a known directory that is an ancestor of a protected root (`/`, `/Volumes`, `/run/media/<user>`): the target is blocked if it names an ESP path or mount root (`EFI`, `OC`, `BOOT`, `BIOS`, `loader`, `limine*`, `Volumes`, `boot`, `efi`, or the Linux machine-id directory on the ESP).
+     - An unknown suffix behind a known, unprotected directory is allowed (`backups-local/esp-$(date +%F)/EFI`, `staging/EFI/OC/Kexts/$k.kext`, `/tmp/stage-$$/EFI/OC`), unless `..` follows the unknown part and the path names an ESP path.
+     - Inside a protected root the path rules decide: an unknown component directly under an ESP root is blocked, while an unknown final part under `RYZENTOSH-BRIDGE/` is allowed. A later literal ESP or never-touch component, or any `..`, after the unknown part is blocked.
+     - Other unknown targets stay allowed, so `cd "$dir" && make` keeps working.
+   - **Globs and braces:** brace groups (`{a,b}`) are expanded, and a glob that could expand into a protected root (`/Volumes/*/EFI/OC`, `/Vol*`) is checked as that root.
    - **One-command directory changes:** `env -C`, `sudo -D` and `git -C` change one command's directory.
    - **git:** subcommands that write the work tree count as writes to it. This includes `--work-tree`, `-c core.worktree=` and `GIT_WORK_TREE`/`GIT_DIR` assigned in the command.
    - **Recursion:** `sh|bash|zsh|dash -c` strings (option values such as `-o pipefail` skipped), `eval`, `flock -c`, `env -S`, command and process substitutions, and ssh remote commands are parsed recursively. ssh's local redirections are checked locally, and wrappers before ssh are stripped.
    - **ssh remote paths:** ssh commands start in the remote home, and remote `~` paths must stay inside it. `scp`/`rsync` `host:path` operands are checked as remote paths.
    - **find and xargs:** `find -delete/-fprint/-exec/-execdir` and `xargs CMD` are checked: absolute targets, with `{}` meaning the find start paths.
-   - **Wrappers:** sudo, doas, env, nice, timeout, nohup, setsid, flock, ionice, stdbuf, time, busybox, command and exec are stripped.
+   - **Wrappers:** sudo (also `--user X`), doas, env, nice, timeout, nohup, setsid, flock, ionice, stdbuf, time, busybox, caffeinate, command and exec are stripped. zsh `>!`/`>>!` count as redirections; a leading `//` is normalised to `/`.
    - **Copy sources:** reading from an ESP to back it up is core rollback workflow. The old "every argument, sources too" rule existed only because the destination can be ambiguous (code comment; no ADR states a read risk). Now:
-     - Copy tools (cp, install, rsync, scp, ditto) check only the last operand when the destination is unambiguous: no `-t`/`--t…` option, no option after the first operand, at least two operands. Otherwise they still check every path argument.
+     - Copy tools (cp, install, rsync, scp, ditto) check only the last operand plus `=` option values when the destination is unambiguous: no `-t`/`--t…` option, no option that takes a separate value (e.g. rsync `--backup-dir`, `-T`/`--temp-dir`, `--partial-dir`, `--log-file`, `--write-batch`, `-e`; cp `-S`/`--suffix`; any unknown or abbreviated long option), no option after the first operand, and at least two operands. Otherwise they check every path argument. `ln` always checks every argument and option value.
      - Tools that modify their sources (mv, `rsync --remove-source-files`, `tar --remove-files`, tar extract) always check every argument.
-     - tar create checks its `-f` archive, unzip its `-d` directory and members, dd its `of=`, and `plutil -o` its output.
+     - tar create checks its `-f` archive. tar extract checks every argument plus the extraction directory (`-C`, else the cwd candidates). GNU long-option abbreviations (`--ext`, `--rem`, `--cr`) are resolved; an unknown or ambiguous long option is treated like extract.
+     - unzip checks its `-d` directory and members, dd its `of=`, and `plutil -o` its output.
+     - `sed -i`/`perl -i` check only their file operands: the script (`-e`, `-f`, or the first operand) is not a path.
 3. **Protected mounts:**
    - The shared ESP on Linux is `/boot` (`findmnt`: vfat). `/boot` and `/efi` get the internal-ESP rules: only `RYZENTOSH-BRIDGE/` is directly writable, and Limine/loader paths are never writable.
    - The USB on Linux is `/run/media/*/BIOS` (or `/media/*/BIOS`), matched by pattern, so no user names are committed.
@@ -75,11 +85,12 @@
    - So there is one unfiltered entry, and the script filters internally.
 9. **`trim_output.py`** (PreToolUse Bash) rewrites plain test/build commands via `updatedInput`, without a `permissionDecision`.
    - The new command is a POSIX sh wrapper. It logs to `mktemp`, echoes the log path first, keeps `cd` in the current shell, preserves the exit code, and prints the view of `tools/trim-output` from the hook file's own checkout (`cat` if that tool is missing).
-   - `tools/trim-output` shows logs of 150 lines or fewer in full. Longer logs get a header, every failure block (at most 40 lines each, 300 lines in total; a cap that hits is reported) and the last 100 lines.
+   - `tools/trim-output` shows logs of 150 lines or fewer in full. Longer logs get a header, every failure block (FAIL, ERROR, `error:`, `error[E`, `npm ERR!`, `fatal:`, Traceback, …; at most 40 lines each, 300 lines in total; a cap that hits is reported) and the last 100 lines. Each run deletes `ryz-trim.*` logs older than 7 days.
    - `RYZ_NO_TRIM=1` opts out.
    - **Mac pending a zsh verification:** on Darwin the hook is a no-op unless `RYZ_TRIM_DARWIN=1`, because the bench Mac was unreachable.
 10. **`tester_gate.py`** (SubagentStop) acts only when `agent_type` is tester (or `*:tester`).
-    - If the tester's transcript has no Bash test or build run, it blocks once (`stop_hook_active` allows the second stop).
+    - If the tester's transcript has no Bash command that executes a test, build or on-target check, it blocks once (`stop_hook_active` allows the second stop).
+    - Matching is on the command head after `&&`/`;`/`|`, assignments and wrappers, so a mention such as `grep -rn unittest docs/` does not count. Counted: `python -m unittest|pytest`, pytest, `tools/ci.sh`, make, xcodebuild, `swift build|test`, `cargo build|test`, ctest, `npm test`, `go test|build`, ninja, `cmake --build`. `sh -c` and `ssh '…'` are searched recursively, and inside ssh, kextstat, kmutil, ioreg, `log show|stream` and system_profiler also count.
     - It fails open.
     - With `RYZ_HOOK_DEBUG` or `RYZ_HOOK_DEBUG_LOG` set, it logs input keys (never values) to `$RYZ_HOOK_DEBUG_LOG`, else to `logs-local/hook-debug.jsonl`.
 11. **Owner attention (#78 item 7):**

@@ -11,7 +11,8 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-00
 - /System: always blocked. /Library/Extensions, /Library/LaunchDaemons, /Library/LaunchAgents: always blocked (owner step).
 - The same rules apply to commands sent over ssh (the remote command is parsed the same way).
 - Parsing (ADR-0009): a quote-aware lexer and parser (operators and redirections only when unquoted; heredoc bodies
-  skipped). Relative targets resolve against the hook input `cwd` (fallback: os.getcwd()). The guard keeps a set of
+  skipped, also inside $(...); function bodies checked in place; braces expanded; globs that could match a protected
+  root checked as that root). Relative targets resolve against the hook input `cwd` (fallback: os.getcwd()). The guard keeps a set of
   possible cwds: a cd applies to the rest of its `&&` chain; after `||`, `;`, the end of the list, a pipeline, a
   background job or an if/while condition the earlier cwds stay candidates. Every target is checked against every
   candidate, normalised and through os.path.realpath (symlinks into protected roots). `( )` never changes the outer
@@ -23,15 +24,17 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-00
   `<(...)`/`>(...)` and ssh remote commands are parsed recursively; ssh's local redirections are checked locally.
   `find -delete/-exec/-fprint` and `xargs CMD` are checked (absolute targets; `{}` = the find start paths). Wrappers
   (sudo, doas, env, nice, timeout, nohup, setsid, flock, ionice, stdbuf, time, busybox, command, exec) are stripped.
-  An unknown directory or value blocks a target naming an ESP path or mount root (EFI, OC, BOOT, loader, limine*,
-  Volumes, boot, efi); other unknown targets stay allowed. Remote (ssh) commands start in the remote home and `~`
+  An unknown prefix, cwd or root-ancestor directory blocks a target naming an ESP path or mount root (EFI, OC, BOOT,
+  BIOS, loader, limine*, Volumes, boot, efi); an unknown suffix behind a known unprotected directory is allowed;
+  inside a protected root `..` or a literal ESP component after the unknown part blocks (see _unknown_verdict). Remote (ssh) commands start in the remote home and `~`
   paths must stay inside it. Reads (the Read tool, cat, ls, plutil -p) stay unguarded.
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
   The prefix applies only to this check, which runs after the path checks; it never unlocks a path block.
 - Copy tools (cp, install, rsync, scp, ditto): the destination is the last operand and sources are not checked
-  (backups from an ESP are rollback workflow), unless the destination is ambiguous (a -t/--target... option, an
-  option after the first operand, fewer than two operands): then every path argument is checked, sources included.
+  (backups from an ESP are rollback workflow), unless the destination is ambiguous (a -t/--target... option, a
+  value-taking or unknown option, an option after the first operand, fewer than two operands): then every path
+  argument is checked, sources included. ln: every argument. sed/perl -i: file operands only.
   mv, rsync --remove-source-files, tar --remove-files/extract, cpio, pax, 7z, curl and wget: every path argument.
   tar create checks only its -f archive; unzip its -d directory and members; dd its of=; plutil -o its output.
 - Fail closed: if evaluating a tool call raises, the call is blocked ("guard error, blocked for safety"). A payload
@@ -41,6 +44,7 @@ This is a guard rail against mistakes, not a security boundary.
 import os
 import re
 import sys
+from fnmatch import fnmatchcase
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from ryz_common import (ESP_INTERNAL_MOUNTS, ESP_NEVER, ESP_UNKNOWN, ESP_USB_PATTERNS, ESP_WRITABLE,  # noqa: E402
@@ -120,14 +124,14 @@ PROT = re.compile(r"^(?:%s|/System|/Library/(?:Extensions|LaunchDaemons|LaunchAg
     [re.escape(b) for b in ESP_INTERNAL_MOUNTS + ESP_UNKNOWN] + list(ESP_USB_PATTERNS)))
 ALL_ARGS_ARE_TARGETS = {"rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chflags", "tee", "truncate", "bless",
                         "PlistBuddy", "/usr/libexec/PlistBuddy", "plutil", "sed", "perl", "xattr", "kmutil", "launchctl",
-                        "mktemp", "mkfifo", "ln", "gln"}
+                        "mktemp", "mkfifo"}
 # Copy tools whose destination is the last operand. Their sources are exempt only when the destination is
 # unambiguous: no target-directory option (-t, bundled `-vt`, --t... abbreviations), no option after the first operand,
 # and at least two operands. Otherwise every path argument is checked, sources included (fail closed): bundled short
 # options and GNU long-option abbreviations make "which token is the target" unreliable. Commands that modify their
 # sources (mv, rsync --remove-source-files, tar --remove-files) always check them.
 COPY_DEST_LAST = {"cp", "gcp", "install", "ginstall", "rsync", "scp", "ditto"}
-WRITERS = {"cp", "gcp", "mv", "gmv", "install", "ginstall", "rsync", "scp", "ditto", "tar", "gtar",
+WRITERS = {"cp", "gcp", "mv", "gmv", "ln", "gln", "install", "ginstall", "rsync", "scp", "ditto", "tar", "gtar",
            "bsdtar", "unzip", "dd", "cpio", "pax", "7z", "7za", "curl", "wget"}
 WRITER_HOW = ("Bash copy/write (every path argument of a copy, archive or download tool is checked when the "
               "destination is ambiguous or sources are modified)")
@@ -139,6 +143,8 @@ DECLARE = {"export", "declare", "typeset", "local", "readonly"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "mksh"}
 SHELL_OPTS_WITH_VALUE = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
 SUDO_OPTS_WITH_VALUE = set("ugpChrtTUR")
+SUDO_LONG_WITH_VALUE = {"--user", "--group", "--prompt", "--close-from", "--host", "--role", "--type", "--other-user",
+                        "--command-timeout"}
 ENV_OPTS_WITH_VALUE = {"-u", "-P", "--unset"}
 GIT_OPTS_WITH_VALUE = {"--git-dir", "--namespace", "--exec-path", "--config-env", "--super-prefix"}
 # git subcommands that write the work tree (checked as a write to the work tree directory).
@@ -149,13 +155,21 @@ XARGS_OPTS_WITH_VALUE = {"-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-J", "
 SSH_OPTS_WITH_VALUE = set("bcDEeFIiJLlmOopQRSWw")
 # Unknown cwd or unknown value: a target naming an ESP path or a protected mount root (component-anchored,
 # case-insensitive) is blocked; other targets stay allowed (`cd "$dir" && make` must keep working).
-EFI_LIKE = re.compile(r"(^|/)(EFI|OC|BOOT|loader|Volumes|efi|666a6cbfa3c24f47a6865da2e07f2d64)(/|$)|(^|/)limine", re.I)
+EFI_LIKE = re.compile(r"(^|/)(EFI|OC|BOOT|BIOS|loader|Volumes|efi|666a6cbfa3c24f47a6865da2e07f2d64)(/|$)|(^|/)limine",
+                      re.I)
+# A literal component after an unknown part inside a protected root that names an ESP or never-touch path.
+NEVER_COMPONENT = re.compile(r"^(EFI|OC|OC\.\w+|BOOT|loader|Linux|arch|limine.*|666a6cbfa3c24f47a6865da2e07f2d64)$",
+                             re.I)
+# Concrete protected roots (with * for a user-name component), for globs and ancestor checks.
+PROT_ROOTS = list(ESP_INTERNAL_MOUNTS) + list(ESP_UNKNOWN) + [
+    "/Volumes/BIOS", "/run/media/*/BIOS", "/media/*/BIOS", "/System", "/Library/Extensions", "/Library/LaunchDaemons",
+    "/Library/LaunchAgents"]
 UNKNOWN = object()  # resolve() marker: EFI-like target with an unknown directory or value
 # Markers inside expanded words: a command substitution result, an unknown variable, a literal '$'.
-SUBC, UNK, LIT = "\x01", "\x02", "\x03"
+SUBC, UNK, LIT, TOP = "\x01", "\x02", "\x03", "\x04"  # TOP: $(git rev-parse --show-toplevel)
 MAX_NEST = 8
 OPS = ("&&", "||", ";;", "|&", ";", "|", "&", "\n", "(", ")")
-WRITE_REDIRS = (">", ">>", ">|", "&>", "&>>", "<>", ">&")
+WRITE_REDIRS = (">", ">>", ">|", ">!", ">>!", "&>", "&>>", "<>", ">&")
 
 
 # ---------------------------------------------------------------- lexer
@@ -171,9 +185,41 @@ class Word(object):
         return "".join(self.parts)
 
 
+def _heredoc_delim(c, j):
+    """The delimiter word of a heredoc starting at c[j] (quotes removed) and the index after it."""
+    out, n = [], len(c)
+    while j < n and c[j] not in " \t\n;&|()<>":
+        if c[j] in "'\"":
+            k = c.find(c[j], j + 1)
+            k = n if k < 0 else k
+            out.append(c[j + 1:k])
+            j = k + 1
+        elif c[j] == "\\" and j + 1 < n:
+            out.append(c[j + 1])
+            j += 2
+        else:
+            out.append(c[j])
+            j += 1
+    return "".join(out), j
+
+
+def _skip_heredocs(c, i, heredocs):
+    """Skip the bodies of pending heredocs starting at c[i] (just after a newline); return the index after them."""
+    n = len(c)
+    for delim, strip_tabs in heredocs:
+        while i < n:
+            j = c.find("\n", i)
+            line = c[i:] if j < 0 else c[i:j]
+            i = n if j < 0 else j + 1
+            if (line.lstrip("\t") if strip_tabs else line) == delim:
+                break
+    return i
+
+
 def _match_close(c, i):
-    """Index of the ')' closing a '(' that ends just before c[i] (quote and nesting aware); len(c) if unclosed."""
-    depth, q = 1, None
+    """Index of the ')' closing a '(' that ends just before c[i] (quote, nesting and heredoc aware); len(c) if
+    unclosed. Heredoc bodies (`<<EOF`, `<<'EOF'`, `<<-EOF`) inside the substitution are skipped."""
+    depth, q, heredocs = 1, None, []
     while i < len(c):
         ch = c[i]
         if q == "'":
@@ -192,6 +238,20 @@ def _match_close(c, i):
             q = ch
         elif ch == "`":
             i = _backtick_end(c, i + 1) + 1
+            continue
+        elif c.startswith("<<", i) and not c.startswith("<<<", i):
+            j = i + 2
+            strip = c.startswith("-", j)
+            j += 1 if strip else 0
+            while j < len(c) and c[j] in " \t":
+                j += 1
+            delim, i = _heredoc_delim(c, j)
+            if delim:
+                heredocs.append((delim, strip))
+            continue
+        elif ch == "\n" and heredocs:
+            i = _skip_heredocs(c, i + 1, heredocs)
+            heredocs = []
             continue
         elif ch == "(":
             depth += 1
@@ -248,6 +308,9 @@ def _mktemp_value(body):
 
 def _sub(word, body):
     word.subs.append(body)
+    if re.match(r"^\s*git\s+rev-parse\s+--show-toplevel\s*$", body):
+        word.parts.append(TOP)
+        return
     tmp = _mktemp_value(body)
     word.parts.append(tmp if tmp else SUBC)
 
@@ -287,15 +350,17 @@ def lex(c):
                 _sub(word, c[i + 2:j])
                 i = j + 1
                 continue
-            m = re.match(r"&>>|&>|>>|>\||>&|<<<|<<-|<<|<>|<&|>|<", c[i:])
+            m = re.match(r"&>>|&>|>>!|>>|>!|>\||>&|<<<|<<-|<<|<>|<&|>|<", c[i:])
             op = m.group(0)
             i += len(op)
             while i < n and c[i] in " \t":
                 i += 1
+            start = i
             tw, i = _lex_word(c, i)
             toks.append(("R", op, tw))
-            if op in ("<<", "<<-") and tw is not None:
-                heredocs.append((tw.text.replace(LIT, "$"), op == "<<-"))
+            if op in ("<<", "<<-"):
+                delim, _ = _heredoc_delim(c, start)
+                heredocs.append((delim, op == "<<-"))
             continue
         op = next((o for o in OPS if c.startswith(o, i)), None)
         if op:
@@ -304,13 +369,7 @@ def lex(c):
             op = {"|&": "|", ";;": ";"}.get(op, op)
             toks.append(("OP", op))
             if op == "\n" and heredocs:
-                for delim, strip_tabs in heredocs:
-                    while i < n:
-                        j = c.find("\n", i)
-                        line = c[i:] if j < 0 else c[i:j]
-                        i = n if j < 0 else j + 1
-                        if (line.lstrip("\t") if strip_tabs else line) == delim:
-                            break
+                i = _skip_heredocs(c, i, heredocs)
                 heredocs = []
             continue
         if word is None:
@@ -474,6 +533,13 @@ def parse(toks):
             pos[0] += 1
             g = Group("{", parse_list("}"))
             return redirs_after(g)
+        if is_word(t, "function"):  # function name [()] body
+            pos[0] += 2
+            if peek() == ("OP", "(") and pos[0] + 1 < len(toks) and toks[pos[0] + 1] == ("OP", ")"):
+                pos[0] += 2
+            while peek() == ("OP", "\n"):
+                pos[0] += 1
+            return parse_command(closer)
         s = Simple()
         while True:
             t = peek()
@@ -482,9 +548,13 @@ def parse(toks):
             if closer == "}" and is_word(t, "}") and not s.words:
                 return s
             pos[0] += 1
-            if t[0] == "OP":  # name() function definition: skip "(" ")"
+            if t[0] == "OP":  # name() body: a function definition; its body is checked as a group in place
                 if peek() == ("OP", ")"):
                     pos[0] += 1
+                    if len(s.words) == 1 and not s.redirs:
+                        while peek() == ("OP", "\n"):
+                            pos[0] += 1
+                        return parse_command(closer)
                 continue
             if t[0] == "R":
                 s.redirs.append((t[1], t[2]))
@@ -523,6 +593,7 @@ class Ctx(object):
         self.remote = remote
         self.stack = [set(s) for s in (stack or [])]
         self.vars = dict(vars_ or {})
+        self.abs_cd = False
 
     def copy(self):
         return Ctx(self.cwds, self.remote, self.stack, self.vars)
@@ -537,6 +608,8 @@ class Ctx(object):
 def expand(w, ctx):
     """Expand $NAME / ${NAME} from ctx.vars; anything else unknown becomes UNK. A leading ~ is kept (resolved later)."""
     s = w.text if isinstance(w, Word) else w
+    if TOP in s:
+        s = s.replace(TOP, _toplevel(ctx))
     if "$" not in s:
         return s
 
@@ -544,24 +617,107 @@ def expand(w, ctx):
         name = m.group(1) or m.group(2)
         if name and name in ctx.vars:
             return ctx.vars[name]
+        if name == "HOME":
+            return "~" if ctx.remote else os.path.expanduser("~")
+        if name == "PWD":
+            only = list(ctx.cwds)
+            return only[0] if len(only) == 1 and only[0] is not None else UNK
         if not name and m.group(0) == "$":
             return "$"
         return UNK
     return re.sub(r"\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)|\$\{[^}]*\}|\$[0-9#?@*$!-]|\$", var, s)
 
 
+def _toplevel(ctx):
+    """`$(git rev-parse --show-toplevel)` without running git: walk up from the single known cwd to a .git entry."""
+    only = list(ctx.cwds)
+    if ctx.remote or len(only) != 1 or only[0] is None:
+        return SUBC
+    d = only[0]
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return SUBC
+        d = up
+
+
 def final(s):
     return s.replace(LIT, "$")
 
 
+def _norm(p):
+    p = os.path.normpath(p)
+    return "/" + p.lstrip("/") if p.startswith("//") else p  # POSIX keeps a leading //; macOS treats it as /
+
+
 def _candidates(path, remote):
     """The normalised path, plus its realpath for local paths (symlinks into protected roots)."""
-    out = [os.path.normpath(path)]
+    out = [_norm(path)]
     if not remote:
-        real = os.path.realpath(path)
+        real = _norm(os.path.realpath(path))
         if real not in out:
             out.append(real)
     return out
+
+
+def _root_parent(d):
+    """True if directory d is a proper ancestor of a protected root (e.g. /, /Volumes, /run/media/<user>)."""
+    dc = [c for c in d.split("/") if c]
+    for root in PROT_ROOTS:
+        rc = [c for c in root.split("/") if c]
+        if len(dc) < len(rc) and all(fnmatchcase(dc[k], rc[k]) for k in range(len(dc))):
+            return True
+    return False
+
+
+def glob_roots(p):
+    """Protected paths an absolute glob pattern may expand into (`/Volumes/*/EFI/OC` -> `/Volumes/BIOS/EFI/OC`)."""
+    comps, out = p.split("/"), []
+    for root in PROT_ROOTS:
+        rc = root.split("/")
+        n = min(len(comps), len(rc))
+        if all(fnmatchcase(rc[k], comps[k]) or fnmatchcase(comps[k], rc[k]) for k in range(n)):
+            concrete = [comps[k] if rc[k] == "*" and not re.search(r"[*?\[]", comps[k]) else
+                        (rc[k] if rc[k] != "*" else "user") for k in range(len(rc))]
+            out.append("/".join(concrete + comps[len(rc):]))
+    return out
+
+
+def brace_expand(w, limit=64):
+    """Shell brace expansion of {a,b} groups (sequences like {1..3} stay literal); the word itself past the limit."""
+    done, todo = [], [w]
+    while todo:
+        x = todo.pop()
+        r = _brace_once(x)
+        if r is None:
+            done.append(x)
+        else:
+            todo.extend(r)
+        if len(done) + len(todo) > limit:
+            return [w]
+    return done
+
+
+def _brace_once(w):
+    for i, ch in enumerate(w):
+        if ch != "{":
+            continue
+        depth, commas = 0, []
+        for j in range(i, len(w)):
+            if w[j] == "{":
+                depth += 1
+            elif w[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    if commas:
+                        cuts = [i] + commas + [j]
+                        return [w[:i] + w[a + 1:b] + w[j + 1:] for a, b in zip(cuts, cuts[1:])]
+                    break
+            elif w[j] == "," and depth == 1:
+                commas.append(j)
+    return None
 
 
 def _resolve_one(t, cwd, remote):
@@ -583,23 +739,56 @@ def _resolve_one(t, cwd, remote):
     return [UNKNOWN] if EFI_LIKE.search(n) or EFI_LIKE.search(t) else []  # climbed out of the remote home
 
 
+def _unknown_verdict(t, ctx):
+    """For a target with an unknown part ($(...), backticks, unknown variable): True if it must be UNKNOWN.
+
+    - Unknown prefix (the target starts with the unknown part), or an unknown cwd: UNKNOWN if it names an ESP path.
+    - Known directory that is an ancestor of a protected root (/, /Volumes, /run/media/<user>): same.
+    - Known directory inside a protected root: UNKNOWN if `..` or a literal ESP/never-touch component follows the
+      unknown part (the path rules then decide the rest, e.g. RYZENTOSH-BRIDGE/$f is allowed).
+    - Known, unprotected directory: allowed unless `..` follows the unknown part and it names an ESP path.
+    """
+    k = min(t.index(m) for m in (SUBC, UNK) if m in t)
+    prefix, raw = t[:k], t.replace(SUBC, "$S").replace(UNK, "$U")
+    rest = t[k:].split("/")[1:]
+    climbs, efi = ".." in rest, bool(EFI_LIKE.search(raw))
+    if not ctx.remote and prefix.startswith("~"):
+        if not _remote_home(prefix):
+            return efi  # ~user: unknown
+        prefix = os.path.expanduser("~") + prefix[1:]
+    if k == 0:
+        return efi
+    pdir = prefix.rpartition("/")[0] if "/" in prefix else ""
+    if prefix.startswith("/"):
+        bases = {pdir or "/"}
+    elif ctx.remote and _remote_home(prefix):
+        return climbs and efi  # inside the remote home
+    else:
+        bases = {(os.path.join(c, pdir) if pdir else c) if c is not None else None for c in ctx.cwds}
+    for d in bases:
+        if d is None or d.startswith("~"):
+            if efi and (d is None or climbs):
+                return True
+            continue
+        for dd in _candidates(d, ctx.remote):
+            if PROT.match(dd):
+                if climbs or any(NEVER_COMPONENT.match(c) for c in rest if not is_unknown(c)):
+                    return True
+            elif _root_parent(dd) or climbs:
+                if efi:
+                    return True
+    return False
+
+
 def resolve(tgt, ctx):
     """Candidate absolute paths for a target over every possible cwd; UNKNOWN for an EFI-like unresolvable one.
-
-    A target with an unknown part (command substitution, unknown variable) is checked as written, and it is also
-    UNKNOWN if it looks like an ESP path, unless its known prefix already lies in a protected root (then the path
-    rules decide, e.g. RYZENTOSH-BRIDGE/$f).
-    """
+    A target with an unknown part is checked as written, plus the _unknown_verdict rules."""
     out = []
     t = tgt
     if is_unknown(t):
-        k = min(t.index(m) for m in (SUBC, UNK) if m in t)
-        pdir = t[:k].rpartition("/")[0]
-        raw = t.replace(SUBC, "$S").replace(UNK, "$U")
-        in_prot = bool(pdir) and os.path.isabs(pdir) and bool(PROT.match(os.path.normpath(pdir)))
-        if not in_prot and EFI_LIKE.search(raw):
+        if _unknown_verdict(t, ctx):
             out.append(UNKNOWN)
-        t = raw
+        t = t.replace(SUBC, "$S").replace(UNK, "$U")
     if not ctx.remote and t.startswith("~"):
         t = os.path.expanduser(t)
     for cwd in ctx.cwds:
@@ -629,7 +818,15 @@ def resolve_dir(arg, cwd, remote):
 
 
 def check_target(tgt, how, ctx):
+    for t in brace_expand(tgt):
+        _check_one(t, how, ctx)
+
+
+def _check_one(tgt, how, ctx):
     for p in resolve(tgt, ctx):
+        if p is not UNKNOWN and re.search(r"[*?\[]", p):  # a glob may expand into a protected root
+            for g in glob_roots(p):
+                check_path(g, how + " (glob)")
         if p is UNKNOWN:
             shown = tgt.replace(SUBC, "$(...)").replace(UNK, "$?")
             block("%s on '%s' with an unknown directory or value ($VAR, $(...), backticks, ~user, cd -, a path "
@@ -666,7 +863,7 @@ def strip_prefixes(toks):
                     chdirs.append(o.split("=", 1)[1])
                 elif o.startswith("-D"):
                     chdirs.append(o[2:])
-                elif len(o) == 2 and o[1] in SUDO_OPTS_WITH_VALUE:
+                elif len(o) == 2 and o[1] in SUDO_OPTS_WITH_VALUE or o in SUDO_LONG_WITH_VALUE:
                     i += 1
         elif base == "env":
             i += 1
@@ -710,6 +907,10 @@ def strip_prefixes(toks):
             i += 1
             while i < len(toks) and toks[i].startswith("-"):
                 i += 2 if toks[i] in ("-i", "-o", "-e") else 1
+        elif base == "caffeinate":
+            i += 1
+            while i < len(toks) and toks[i].startswith("-"):
+                i += 2 if toks[i] in ("-t", "-w") else 1
         elif base == "setsid":
             i += 1
             while i < len(toks) and toks[i].startswith("-"):
@@ -762,53 +963,140 @@ def _option_values(toks):
     return [t for t in writer_candidates(toks) if t not in [x for x in toks[1:] if not x.startswith("-")]]
 
 
+# Options of the copy tools that take a separate value, and long options known to take none. A value-taking option
+# (short letter in a bundle, or a long option without "=" that is not a known boolean) makes the destination
+# ambiguous, so every path argument is checked.
+COPY_SHORT_VALUES = {"cp": "St", "gcp": "St", "install": "mogStBfNlhM", "ginstall": "mogStBfNlhM",
+                     "rsync": "eTBfM", "scp": "iPoFcSlJDX", "ditto": ""}
+COPY_LONG_BOOL = {
+    "cp": {"recursive", "archive", "verbose", "force", "interactive", "no-clobber", "preserve", "parents",
+           "dereference", "no-dereference", "link", "symbolic-link", "update", "one-file-system", "remove-destination",
+           "strip-trailing-slashes", "attributes-only", "no-target-directory", "copy-contents", "debug", "backup"},
+    "install": {"directory", "compare", "preserve-timestamps", "strip", "verbose", "backup", "no-target-directory",
+                "debug"},
+    "rsync": {"archive", "recursive", "verbose", "delete", "delete-before", "delete-during", "delete-delay",
+              "delete-after", "delete-excluded", "progress", "partial", "dry-run", "checksum", "compress",
+              "human-readable", "stats", "itemize-changes", "update", "times", "perms", "owner", "group", "links",
+              "hard-links", "devices", "specials", "no-perms", "no-owner", "no-group", "no-times", "inplace", "append",
+              "whole-file", "sparse", "ignore-existing", "existing", "size-only", "quiet", "mkpath", "relative",
+              "no-relative", "copy-links", "safe-links", "executability", "acls", "xattrs", "numeric-ids",
+              "one-file-system", "prune-empty-dirs", "force", "ignore-times", "cvs-exclude", "from0", "protect-args",
+              "list-only", "no-motd", "omit-dir-times", "omit-link-times", "crtimes", "atimes", "backup", "info"},
+    "scp": set(),
+    "ditto": {"keepParent", "sequesterRsrc", "rsrc", "norsrc", "extattr", "noextattr", "qtn", "noqtn", "acl", "noacl",
+              "persistRootless", "nopersistRootless", "clone", "noclone", "hfsCompression", "nohfsCompression",
+              "preserveHFSCompression", "nopreserveHFSCompression"},
+}
+COPY_LONG_BOOL["gcp"], COPY_LONG_BOOL["ginstall"] = COPY_LONG_BOOL["cp"], COPY_LONG_BOOL["install"]
+
+
 def copy_targets(verb, toks):
-    operands, opt_after, tdir, end = [], False, False, False
+    """Destination (last operand) plus option values when unambiguous, else every path argument."""
+    operands, ambiguous, end = [], False, False
+    shorts, longs = COPY_SHORT_VALUES.get(verb, ""), COPY_LONG_BOOL.get(verb, set())
     for tok in toks[1:]:
         if not end and tok == "--":
             end = True
             continue
         if not end and tok.startswith("-") and tok != "-":
-            opt_after = opt_after or bool(operands)
+            ambiguous = ambiguous or bool(operands)  # an option after the first operand
             if tok.startswith("--"):
-                if verb != "rsync" and tok[2:3] == "t" or tok.startswith("--remove"):
-                    tdir = True
-            elif verb not in ("rsync", "scp", "ditto") and "t" in tok[1:]:
-                tdir = True
-            if verb in ("install", "ginstall") and "d" in tok[1:] and not tok.startswith("--"):
-                tdir = True  # install -d: every operand is a directory to create
+                name = tok[2:].split("=", 1)[0]
+                if name.startswith("remove") or (verb not in ("rsync", "ditto") and name[:1] == "t"):
+                    ambiguous = True  # --remove-source-files, --target-directory (and abbreviations)
+                elif "=" not in tok and name not in longs:
+                    ambiguous = True  # takes a separate value, or unknown/abbreviated
+            else:
+                if any(ch in shorts for ch in tok[1:]):
+                    ambiguous = True
+                if verb in ("install", "ginstall") and "d" in tok[1:]:
+                    ambiguous = True  # install -d: every operand is a directory to create
             continue
         operands.append(tok)
-    if tdir or opt_after or len(operands) < 2:
+    if ambiguous or len(operands) < 2:
         return writer_candidates(toks)
     return [operands[-1]] + _option_values(toks)
 
 
+TAR_LONG = {  # GNU tar / bsdtar long options -> takes a separate value
+    "create": 0, "append": 0, "update": 0, "catenate": 0, "concatenate": 0, "extract": 0, "get": 0, "delete": 0,
+    "list": 0, "diff": 0, "compare": 0, "remove-files": 0, "to-command": 1, "to-stdout": 0, "file": 1, "directory": 1,
+    "gzip": 0, "gunzip": 0, "bzip2": 0, "xz": 0, "zstd": 0, "lzma": 0, "lzip": 0, "auto-compress": 0, "verbose": 0,
+    "exclude": 1, "exclude-from": 1, "files-from": 1, "null": 0, "transform": 1, "xform": 1, "strip-components": 1,
+    "owner": 1, "group": 1, "mode": 1, "mtime": 1, "numeric-owner": 0, "no-same-owner": 0, "same-owner": 0,
+    "preserve-permissions": 0, "same-permissions": 0, "keep-old-files": 0, "overwrite": 0, "wildcards": 0,
+    "anchored": 0, "totals": 0, "sort": 1, "format": 1, "posix": 0, "warning": 1, "one-file-system": 0,
+    "dereference": 0, "hard-dereference": 0, "sparse": 0, "absolute-names": 0, "ignore-failed-read": 0,
+    "use-compress-program": 1, "no-recursion": 0, "recursion": 0, "xattrs": 0, "acls": 0, "selinux": 0,
+    "no-xattrs": 0, "label": 1, "blocking-factor": 1, "record-size": 1, "keep-newer-files": 0, "unlink-first": 0,
+    "recursive-unlink": 0, "touch": 0, "exclude-vcs": 0, "exclude-caches": 0, "checkpoint": 0, "newer": 1,
+    "options": 1, "uid": 1, "gid": 1, "uname": 1, "gname": 1, "include": 1, "fast-read": 0, "no-mac-metadata": 0,
+    "mac-metadata": 0, "disable-copyfile": 0, "help": 0, "version": 0, "show-transformed-names": 0}
+
+
+def _tar_long(tok):
+    """Full name of a (possibly abbreviated) tar long option, or None when unknown or ambiguous."""
+    name = tok[2:].split("=", 1)[0]
+    if name in TAR_LONG:
+        return name
+    hits = [k for k in TAR_LONG if k.startswith(name)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def tar_targets(toks):
+    """Create: only the -f archive. Extract: every path argument plus the extraction directory (-C, or the cwd).
+    Source-modifying, unknown or ambiguous long options: like extract (fail closed). List/compare: nothing."""
     args = toks[1:]
-    modes = ""
-    if args and not args[0].startswith("-"):
-        modes = args[0]  # old-style bundle: tar czf archive ...
+    modes = args[0] if args and not args[0].startswith("-") else ""  # old-style bundle: tar czf archive ...
     modes += "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
-    longs = " ".join(a for a in args if a.startswith("--"))
-    if "x" in modes or re.search(r"--(extract|get|delete|remove-files|to-command)", longs):
-        return writer_candidates(toks)  # extraction / source-modifying: every path argument (fail closed)
-    if not (set(modes) & set("cruA") or re.search(r"--(create|append|update|catenate|concatenate)", longs)):
+    longs = [_tar_long(a) for a in args if a.startswith("--") and a != "--"]
+    has_dir = "C" in modes or "directory" in longs
+
+    def extract_like():
+        return writer_candidates(toks) + ([] if has_dir else ["."])
+    if None in longs or "x" in modes or set(longs) & {"extract", "get", "delete", "remove-files", "to-command"}:
+        return extract_like()
+    if not (set(modes) & set("cruA") or set(longs) & {"create", "append", "update", "catenate", "concatenate"}):
         return []  # list / compare: reads only
     for i, a in enumerate(args):
-        if a.startswith("--file="):
-            return [] if a[7:] == "-" else [a[7:]]
-        if a == "--file":
-            return [] if i + 1 >= len(args) or args[i + 1] == "-" else [args[i + 1]]
+        if a.startswith("--") and _tar_long(a) == "file":
+            v = a.split("=", 1)[1] if "=" in a else (args[i + 1] if i + 1 < len(args) else "-")
+            return [] if v == "-" else [v]
         if (i == 0 and not a.startswith("-") or a.startswith("-") and not a.startswith("--")) and "f" in a:
             if a.startswith("-f") and len(a) > 2:
                 return [] if a[2:] == "-" else [a[2:]]
             if not a.endswith("f"):
-                return writer_candidates(toks)  # f not last in the bundle: ambiguous
+                return extract_like()  # f not last in the bundle: ambiguous
             if i + 1 >= len(args):
                 return []
             return [] if args[i + 1] == "-" else [args[i + 1]]
     return []  # no -f: the archive goes to stdout or the default tape device
+
+
+def script_file_targets(toks, value_opts, script_opts):
+    """File operands of sed/perl: skip option values; the first operand is the script unless -e/-f gave one."""
+    args, files, script_given, i = toks[1:], [], False, 0
+    while i < len(args):
+        a = args[i]
+        if a in script_opts or a.startswith(tuple(o + "=" for o in script_opts if o.startswith("--"))):
+            script_given = True
+            i += 1 if "=" in a else 2
+        elif a == "-i" and i + 1 < len(args) and (args[i + 1] == "" or args[i + 1].startswith(".")):
+            i += 2  # BSD sed -i '' / -i .bak
+        elif a in value_opts:
+            i += 2
+        elif a.startswith("-") and a != "-" and not a.startswith("--"):
+            if a[-1] in "".join(o[1:] for o in script_opts if len(o) == 2):  # bundled -ne 'script', -pe 'code'
+                script_given = True
+                i += 2
+            else:
+                i += 1
+        elif a.startswith("--"):
+            i += 1
+        else:
+            files.append(a)
+            i += 1
+    return files if script_given else files[1:]
 
 
 def unzip_targets(toks):
@@ -942,7 +1230,7 @@ def command_targets(toks, ctx, env, depth):
     joined = " ".join(toks[1:])
     conditional = {
         "PlistBuddy": re.search(r"-c\s+['\"]?\s*(Set|Add|Delete|Merge|Import|Clear|Save|Copy)\b", joined, re.I),
-        "sed": re.search(r"(^|\s)-[a-zA-Z]*i", joined),
+        "sed": re.search(r"(^|\s)(-[a-zA-Z]*i|--in-place)", joined),
         "perl": re.search(r"(^|\s)-[a-zA-Z]*i", joined),
         "kmutil": re.search(r"\b(install|load|unload|create|rebuild)\b", joined),
         "launchctl": re.search(r"\b(load|unload|bootstrap|bootout|enable|disable)\b", joined),
@@ -950,6 +1238,12 @@ def command_targets(toks, ctx, env, depth):
     }
     if verb == "plutil":
         return [(a, "Bash write", ctx) for a in plutil_targets(toks, args)]
+    if verb in ("sed", "gsed"):
+        files = script_file_targets(toks, {"-l", "--line-length"}, {"-e", "-f", "--expression", "--file"})
+        return [(a, "Bash write", ctx) for a in files] if conditional["sed"] else []
+    if verb == "perl":
+        files = script_file_targets(toks, {"-I", "-M", "-m"}, {"-e", "-E"})
+        return [(a, "Bash write", ctx) for a in files] if conditional["perl"] else []
     if verb in conditional:
         return [(a, "Bash write", ctx) for a in args] if conditional[verb] else []
     if verb in ALL_ARGS_ARE_TARGETS or toks[0] in ALL_ARGS_ARE_TARGETS:
@@ -1073,7 +1367,11 @@ def eval_simple(cmd, ctx, depth, certain):
         check_command(rcmd, Ctx({"~"}, remote=True), depth + 1)
         return
     if toks[0] in CD_VERBS:
-        apply_cd(toks, ctx, certain and not keyword_led and not chdirs)
+        definite = certain and not keyword_led and not chdirs
+        apply_cd(toks, ctx, definite)
+        args = [a for a in toks[1:] if not a.startswith("-")]
+        ctx.abs_cd = (definite and toks[0] == "cd" and len(args) == 1 and os.path.isabs(args[0])
+                      and None not in ctx.cwds)
         return
     cctx = ctx.chdir(chdirs)
     inner = shell_c_string(toks)
@@ -1118,9 +1416,12 @@ def eval_andor(andor, ctx, depth, background):
         if op == "||":
             ctx.cwds |= seen
         before = dict(ctx.vars)
+        ctx.abs_cd = False
         eval_pipeline(pipe, ctx, depth, certain=not background)
         if k > 0 or background:
             late |= {n for n in ctx.vars if ctx.vars.get(n) != before.get(n)}
+        if k == 0 and ctx.abs_cd and len(andor) > 1 and andor[1][1] == "&&" and not background:
+            seen = set()  # a definite `cd /abs &&` at the head of an && chain: the old cwds are dropped
         seen |= ctx.cwds
     ctx.cwds |= seen
     for n in late:

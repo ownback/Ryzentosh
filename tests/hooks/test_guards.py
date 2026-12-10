@@ -227,6 +227,51 @@ BYPASS = [
     (bash("git -c core.worktree=/Volumes/BIOS checkout ."), "git -c core.worktree"),
     (bash("export GIT_DIR=/boot/x; GIT_DIR=$GIT_DIR git init"), "GIT_DIR"),
     (bash("scp x mac:\"/Volumes/NO NAME/EFI/OC/y\""), "scp to a remote ESP path"),
+    # Fix round 3. B1: heredoc bodies inside $(...) are skipped when matching the closing paren.
+    (bash("git commit -m \"$(cat <<'EOF'\nit's done\nEOF\n)\" && cp x /Volumes/BIOS/y"), "quote in heredoc body"),
+    (bash("gh pr create --title t --body \"$(cat <<'EOF'\nWhat's new (1\nEOF\n)\" && rm -rf /boot/EFI/OC"),
+     "PR body heredoc, then ESP rm"),
+    (bash("x=\"$(cat <<EOF\nit's\nEOF\n)\"; cp x /Volumes/BIOS/y"), "unquoted heredoc delimiter"),
+    (bash("x=\"$(cat <<-EOF\n\tit's )\n\tEOF\n)\"; cp x /Volumes/BIOS/y"), "<<- heredoc"),
+    # S1: unknown parts inside or above a protected root.
+    (bash("cp x /boot/RYZENTOSH-BRIDGE/$X/../EFI/OC/y"), ".. after an unknown inside the bridge"),
+    (bash('cp x "/boot/RYZENTOSH-BRIDGE/$T/EFI/BOOT/x"'), "literal EFI component after an unknown"),
+    (bash("cp x /boot/$X"), "unknown component directly under the ESP root"),
+    (bash('cp x "/Volumes/$V/EFI/OC/"'), "unknown volume name"),
+    (bash('cp x "/run/media/$USER/BIOS/EFI/OC/"'), "unknown user under /run/media"),
+    # S2: tar extraction writes into the cwd or -C; abbreviations and unknown long options fail closed.
+    (bash("cd /boot && tar -xzf /tmp/esp.tgz"), "tar extract into the ESP cwd"),
+    (bash("tar --ext -f /tmp/a.tar -C /Volumes/BIOS"), "tar --ext abbreviation"),
+    (bash('tar --cr --rem -f /tmp/a.tar "/Volumes/NO NAME/EFI/OC"'), "tar --cr --rem abbreviations"),
+    (bash("tar --frobnicate -f /tmp/a.tar", cwd="/boot"), "unknown tar long option"),
+    # S3: sed/perl file operands.
+    (bash("sed -i -e 's/x/y/' \"/Volumes/NO NAME/limine.conf\""), "sed -i -e on limine"),
+    (bash("perl -pi -e 's/a/b/' /boot/limine.conf"), "perl -pi on limine"),
+    # S5: functions, globs, braces, wrappers, zsh redirections, //.
+    (bash("f() { cp x /Volumes/BIOS/y; }; f"), "function body"),
+    (bash("function g { rm -rf /boot/EFI/OC; }"), "function keyword body"),
+    (bash("rm -rf /Volumes/*/EFI/OC"), "glob under /Volumes"),
+    (bash("rm -rf /Vol*"), "glob covering /Volumes"),
+    (bash("cp x /Volumes/{BIOS,EFI}/y"), "brace expansion"),
+    (bash("caffeinate -i cp x /Volumes/BIOS/y"), "caffeinate"),
+    (bash("sudo --user root cp x /Volumes/BIOS/y"), "sudo --user"),
+    (bash("sudo -u root cp x /Volumes/BIOS/y"), "sudo -u"),
+    (bash("echo x >! /boot/limine.conf"), "zsh >!"),
+    (bash("echo x >>! /Volumes/BIOS/x"), "zsh >>!"),
+    (bash("ssh mac 'cp x //Volumes/BIOS/y'"), "remote //Volumes"),
+    (bash("cp x //Volumes/BIOS/y"), "local //Volumes"),
+    # Round-2 regressions: ln options, value-taking copy options.
+    (bash("ln --target-directory=/Volumes/BIOS x"), "ln --target-directory="),
+    (bash("ln -t/Volumes/BIOS x"), "ln -tDIR"),
+    (bash("rsync -a --backup-dir /Volumes/BIOS/bak src/ dst/"), "rsync --backup-dir"),
+    (bash("rsync -a -T /Volumes/BIOS/tmp src/ dst/"), "rsync -T"),
+    (bash("rsync --partial-dir /boot/EFI/p src dst"), "rsync --partial-dir"),
+    (bash("rsync --log-file /Volumes/BIOS/log src dst"), "rsync --log-file"),
+    (bash("rsync --write-batch /boot/b src dst"), "rsync --write-batch"),
+    (bash('cp -S .bak "/Volumes/NO NAME/EFI/OC/x" b'), "cp -S makes sources checked"),
+    (bash('cp --suffix .bak "/Volumes/BIOS/x" b'), "cp --suffix makes sources checked"),
+    # Nits: $HOME, $PWD.
+    (bash('cp x "$PWD/limine.conf"', cwd="/boot"), "$PWD in the ESP"),
 ]
 
 _SRV = "/srv/x/Projects/Ryzentosh/feat-foo"  # any non-protected absolute path (no home paths in commits)
@@ -276,6 +321,18 @@ ALLOWED = [
     bash('ssh mac \'cat "/Volumes/NO NAME/EFI/OC/config.plist"\' > /tmp/config.plist'),
     bash("scp mac:\"/Volumes/NO NAME/EFI/OC/config.plist\" /tmp/"),
     bash("mkdir -p /boot/RYZENTOSH-BRIDGE/outbox/$TASK && cp r.md /boot/RYZENTOSH-BRIDGE/outbox/$TASK/"),
+    # Fix round 3.
+    bash("git commit -m \"$(cat <<'EOF'\nnotes\n1) `cp x /Volumes/BIOS/y` is blocked\nEOF\n)\""),
+    bash("gh pr create --title t --body \"$(cat <<'EOF'\n## Summary\n- 1) guard: `rm -rf /boot/EFI` is blocked\n"
+         "- it's fine (really\nEOF\n)\""),
+    bash('cp -R /boot/EFI "backups-local/esp-$(date +%F)/EFI"'), bash('cp a "staging/EFI/OC/Kexts/$name"'),
+    bash("for k in A B; do cp -R build/$k.kext staging/EFI/OC/Kexts/$k.kext; done"),
+    bash("mkdir -p /tmp/stage-$$/EFI/OC"), bash("cp r.md /boot/RYZENTOSH-BRIDGE/outbox/$T/r.md"),
+    bash("sed -i '/boot/d' docs/x.md"), bash("sed -i -e '/efi/d' f"), bash("sed -i '' 's#/Volumes/BIOS#X#' docs/x.md"),
+    bash("perl -pi -e 's#/boot/EFI#x#' docs/x.md"), bash("cd /tmp && tar -xzf /tmp/esp.tgz"),
+    bash("tar -C /tmp/x -xzf a.tgz"), bash("rsync -av src/ dst/"), bash('cp -Rp "/Volumes/NO NAME/EFI/OC" backups-local/oc'),
+    bash('cp x "$HOME/tmp/y"'), bash('cp x "$(git rev-parse --show-toplevel)/staging/"'), bash("rm -f /tmp/ryz-*"),
+    bash("rm -rf build/*"), bash("echo x >! /tmp/x"), bash("f() { cp x /tmp/y; }; f"),
 ]
 
 

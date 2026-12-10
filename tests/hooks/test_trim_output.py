@@ -83,6 +83,23 @@ class Trimmer(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         return p.stdout.splitlines(), str(log)
 
+    def test_new_failure_patterns_and_old_log_cleanup(self):
+        t = tmpdir(self)
+        old, fresh, other = t / "ryz-trim.AAAAAA", t / "ryz-trim.BBBBBB", t / "unrelated.txt"
+        for f in (old, fresh, other):
+            f.write_text("x\n")
+        os.utime(str(old), (1, 1))
+        os.utime(str(other), (1, 1))
+        log = t / "ryz-trim.CCCCCC"
+        lines = ["ok %d" % i for i in range(400)]
+        lines[50], lines[100], lines[150] = "error[E0425]: cannot find value", "npm ERR! missing", "fatal: bad ref"
+        log.write_text("\n".join(lines) + "\n")
+        p = run([PY, str(TRIMMER), str(log)], REPO)
+        for s in ("error[E0425]", "npm ERR! missing", "fatal: bad ref"):
+            self.assertIn(s, p.stdout)
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.exists() and other.exists() and log.exists())
+
     def test_short_output_untouched(self):
         lines = ["x %d" % i for i in range(150)] + []
         out, _ = self.trim(lines)

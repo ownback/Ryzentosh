@@ -33,7 +33,9 @@ class TesterGate(unittest.TestCase):
 
     def test_blocks_without_test_run(self):
         path = self.transcript(tool_use("git status"), tool_use("cat tests/x.py"), "not json",
-                               tool_use("python3 -m unittest", name="Write"))
+                               tool_use("python3 -m unittest", name="Write"), tool_use("grep -rn unittest docs/"),
+                               tool_use("echo 'run make test later'"), tool_use("rg 'cargo test' -n"),
+                               tool_use("ssh mac 'grep -c kextstat notes.txt'"), tool_use("kextstat | head"))
         out = self.gate(self.payload(path))
         self.assertEqual(out["decision"], "block")
         self.assertIn("Tester gate: no test run found", out["reason"])
@@ -43,7 +45,11 @@ class TesterGate(unittest.TestCase):
         for cmd in ("tools/ci.sh", "/usr/bin/python3 -m unittest discover -s tests", "cd x && pytest -q",
                     "make -j4 check", "make test", "xcodebuild -scheme X -destination y test", "swift test",
                     "cargo test --release", "ctest --output-on-failure", "npm test", "npm run test", "go test ./...",
-                    "ssh bench 'cd ~/Projects/Ryzentosh-GPU && xcodebuild -scheme Y test'"):
+                    "ssh bench 'cd ~/Projects/Ryzentosh-GPU && xcodebuild -scheme Y test'",
+                    "xcodebuild -scheme X build", "make", "swift build", "cargo build", "timeout 600 make -C k",
+                    "env FOO=1 python3 -m pytest", "bash -c 'tools/ci.sh'", "ssh mac 'kextstat | grep Ryz'",
+                    "ssh mac 'kmutil showloaded'", "ssh mac 'log show --last 5m'", "ssh mac 'ioreg -l | head'",
+                    "ssh -p 22 mac 'sudo system_profiler SPDisplaysDataType'", "cd build && ninja"):
             with self.subTest(cmd):
                 path = self.transcript(tool_use("ls"), tool_use(cmd))
                 self.assertIsNone(self.gate(self.payload(path)))

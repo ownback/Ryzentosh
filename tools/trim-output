@@ -5,21 +5,27 @@ Usage: tools/trim-output LOGFILE
 
 - At most 150 lines: print everything.
 - Longer: a header (total lines, log path), then every failure block before the tail (a line matching FAIL, ERROR,
-  Error:, error:, Traceback, AssertionError, panic, Exception or ** BUILD FAILED **, plus its following context:
+  Error:, error:, error[E, npm ERR!, fatal:, Traceback, AssertionError, panic, Exception or ** BUILD FAILED **, plus
+  its following context:
   indented lines, separators and the traceback up to its summary line; at most 40 lines per block, 300 lines in
   total), then the last 100 lines. When a cap is hit it says so and points at the log; no failure block is dropped
   silently (the line numbers of blocks past the cap are listed).
-Python 3.9 compatible, stdlib only.
+Each run deletes ryz-trim.* logs older than 7 days in the log's directory. Python 3.9 compatible, stdlib only.
 """
+import glob
+import os
 import re
 import sys
+import time
 
 MAX_ALL = 150
 TAIL = 100
 BLOCK_MAX = 40
 EXCERPT_CAP = 300
 LIST_MAX = 30
-FAIL_RE = re.compile(r"FAIL|ERROR|Error:|error:|Traceback|AssertionError|panic|Exception|\*\* BUILD FAILED \*\*")
+FAIL_RE = re.compile(r"FAIL|ERROR|Error:|error:|error\[E|npm ERR!|fatal:|Traceback|AssertionError|panic|Exception|"
+                     r"\*\* BUILD FAILED \*\*")
+KEEP_DAYS = 7
 CONT_PREFIXES = ("---", "===", "E ", ">")
 
 
@@ -79,10 +85,22 @@ def trim(lines, path):
     return out
 
 
+def prune_old_logs(log):
+    """Delete ryz-trim.* logs older than KEEP_DAYS days next to this log (never the current one)."""
+    cutoff = time.time() - KEEP_DAYS * 86400
+    for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(log)), "ryz-trim.??????")):
+        try:
+            if os.path.abspath(p) != os.path.abspath(log) and os.path.isfile(p) and os.path.getmtime(p) < cutoff:
+                os.remove(p)
+        except OSError:
+            pass
+
+
 def main(argv):
     if len(argv) != 2:
         sys.stderr.write("usage: trim-output LOGFILE\n")
         return 2
+    prune_old_logs(argv[1])
     with open(argv[1], "rb") as fh:
         lines = fh.read().decode("utf-8", "replace").splitlines()
     sys.stdout.write("\n".join(trim(lines, argv[1])) + ("\n" if lines else ""))
