@@ -10,9 +10,9 @@
 - Proposed plan, risks, and test matrix:
 - Next action:
 
-Before launching: the developer has pushed the PR branch and draft PR (`Fixes`, or `Refs ownback/Ryzentosh#N` for a multi-target AI issue) and switched this Issue worktree off that branch (detached at `origin/main`).
+Before launching: this Issue stage has created no branch, commit, push or PR; the handoff above is its only output.
 
-Then launch the PR thread (`<COMP>: PR #N - <title>`, same T3 project, `workspaceStrategy: worktree`, PR branch) with a prompt whose first line is:
+Launch the PR thread (`<COMP>: PR (Issue #N) - <title>`, same T3 project, `workspaceStrategy: worktree`, `baseRef: origin/main`, `startFromOrigin: true`, a new branch `fix/<N>-<slug>` or `feat/<N>-<slug>` that is not this worktree's branch) with a prompt whose first line is (a `/goal` never depends on a successful PushNotification or ping; see `t3-workflow.md`):
 
     /goal The PR is merged after explicit owner approval, the main checkout is fast-forwarded, the remote branch is deleted and this thread is settled, or one precise owner question/test request is pending.
 

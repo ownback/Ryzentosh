@@ -1,6 +1,6 @@
 # T3 threads and GitHub
 
-Authority: ADR-0008 (amends ADR-0007). Rule: **"Work until fixed and settled; keep conversations short for the sake of the context."**
+Authority: ADR-0008 (amends ADR-0007), amended by ADR-0009 (issue first, then PR). Rule: **"Work until fixed and settled; keep conversations short for the sake of the context."**
 
 ## The sidebar is an inbox
 
@@ -15,25 +15,26 @@ Authority: ADR-0008 (amends ADR-0007). Rule: **"Work until fixed and settled; ke
 |---|---|---|---|
 | Routing | `Ryzentosh Orchestrator` | control plane, main checkout | owner (one per link) |
 | Issue | `<COMP>: Issue #N - <title>` | the component's project | owner (human issue) or Orchestrator (AI issue) |
-| PR | `<COMP>: PR #N - <title>` | same project as the Issue thread | the Issue Architect itself |
+| PR | `<COMP>: PR (Issue #N) - <title>` until the PR exists, then `<COMP>: PR #M - <title>` | same project as the Issue thread | the Issue Architect itself (an existing PR link: the Orchestrator, on that PR's branch) |
 
 COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the control plane. For AI issues, N in the Issue thread name is the central `ownback/Ryzentosh` issue number. An owner-opened thread renames itself to the right name first. A thread that finds itself in a repo's main checkout relaunches the same task as a new thread with `workspaceStrategy: worktree` in the same project, passes the link, and settles.
 
 ## Flows
 
-- **Human-filed issue:** owner files it in the component repo → owner opens a new thread in that component's T3 project and sends the link → the thread renames itself `<COMP>: Issue #N - <title>` and runs as Issue Architect → a developer creates and pushes the branch + draft PR, then detaches the Issue worktree at `origin/main` → the Architect writes the handoff on the issue, launches `<COMP>: PR #N - <title>` itself, and settles → the PR Architect runs developer → tester → reviewer, asks the owner for review/human test, loops on denial, and after explicit approval merges, fast-forwards the main checkout, deletes the remote branch, and settles last.
+- **Human-filed issue:** owner files it in the component repo → owner opens a new thread in that component's T3 project and sends the link → the thread renames itself `<COMP>: Issue #N - <title>` and runs as Issue Architect → the Architect gathers information only (no branch, commit or PR), writes the handoff on the issue, launches `<COMP>: PR (Issue #N) - <title>` itself, and settles → in the PR thread a developer makes the first commit, pushes and opens the draft PR, and the PR Architect renames the thread `<COMP>: PR #M - <title>` and runs developer → tester → reviewer, asks the owner for review/human test, loops on denial, and after explicit approval merges, fast-forwards the main checkout, deletes the remote branch, and settles last.
 - **AI-filed issue:** filed in `ownback/Ryzentosh` with one or more target components → owner opens a `Ryzentosh Orchestrator` thread in `~/Projects/Ryzentosh` and sends the link → the Orchestrator launches one Issue thread per target (link + target only) and settles → the same pipeline runs. Single target: the PR uses `Fixes ownback/Ryzentosh#N`. Several targets: each PR uses `Refs ownback/Ryzentosh#N`, and each PR thread, after merging, closes the issue only when every target has a merged PR (see below).
-- **Other links sent to the Orchestrator:** a component-repo issue link → it launches that component's Issue thread and settles; a PR link → it launches a `<COMP>: PR #N - <title>` thread on that PR's branch and settles; anything else → one owner question.
+- **Other links sent to the Orchestrator:** a component-repo issue link → it launches that component's Issue thread and settles; a PR link → it launches a `<COMP>: PR #M - <title>` thread on that PR's branch and settles; anything else → one owner question.
 - **Control-plane research/registry work:** an AI issue with target `Ryzentosh (control plane)`. The Orchestrator launches `Ryzentosh: Issue #N - <title>` in the control-plane T3 project, in a control-plane worktree; that thread is the control-plane Architect. Reddit stays read-only via the logged-in T3 preview browser, at least 10 s per page, backing off (10 minutes) on HTTP 429.
 
 ## Launch details
 
 - Project IDs and canonical component paths are in `.agents/registry/projects.yaml`.
-- Use `t3_thread_launch` with `workspaceStrategy: worktree` for every Issue and PR thread: one worktree and one branch per thread, never a repo's main checkout. PR threads attach to the PR branch the developer created and pushed; the Issue worktree must already be off that branch (detached at `origin/main`), because git checks a branch out in only one worktree.
+- Use `t3_thread_launch` with `workspaceStrategy: worktree` for every Issue and PR thread: one worktree and one branch per thread, never a repo's main checkout. The PR thread launched by an Issue Architect (no PR yet) uses `baseRef: origin/main`, `startFromOrigin: true` and an explicit new `branch` `fix/<N>-<slug>` or `feat/<N>-<slug>`, never the Issue worktree's own branch, because git checks a branch out in only one worktree. A PR thread launched for an existing PR link attaches to that PR's branch.
 - Every launch prompt **starts with a `/goal <done condition>` line**, then gives the issue or PR URL, target repo, stage, and a compact list of what to read. Templates:
   - Issue thread: `/goal The PR thread for this issue is launched with a written handoff (or a not-actionable report is on the issue) and this thread is settled, or one precise owner question is pending.`
   - PR thread: `/goal The PR is merged after explicit owner approval, the main checkout is fast-forwarded, the remote branch is deleted and this thread is settled, or one precise owner question/test request is pending.`
 - `/goal` is session-scoped and needs hooks enabled. If a host does not parse it, the rule it states still applies.
+- **PushNotification rule (ADR-0009):** a `/goal` done condition never depends on a successful PushNotification or ping (T3 threads without Remote Control cannot meet it, and the thread loops). If a ping belongs in the condition, word it "a PushNotification (or `tools/ping`) was attempted". Report a push failure once; never retry it in a loop. None of the templates above carries a success-dependent ping.
 - Pick a Claude model and effort from `.agents/policies/models.yaml`. Keep `ultracode` and `fastMode` off.
 - Do not copy uncommitted changes across worktrees.
 
@@ -41,12 +42,12 @@ COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the co
 
 - Parallel agents never share a folder. Main checkouts stay on main and are only fetched/pulled; the control-plane main checkout holds the live shared skill and agents used by every worktree.
 - Inside a thread, one writing subagent at a time; read-only subagents may share the worktree. Parallel work happens across threads, each in its own worktree.
-- A thread cannot remove the folder it runs in. The PR thread deletes only the remote branch. Every Issue and PR thread runs `tools/prune-worktrees --mark-settled` inside its worktree just before settling. `tools/prune-worktrees --apply` removes only worktrees that carry a settled marker (written by `tools/prune-worktrees --mark-settled` inside the worktree at close-out), are clean, have no running process with its cwd inside, and are not a main checkout or the caller's cwd. It never forces, deletes the local branch only by compare-and-swap on the merged PR's head (`git update-ref -d`), and keeps and reports a branch that moved. Unmarked worktrees are never touched (`--list-unmarked` lists them for the owner). The Orchestrator runs `--apply --quiet` at the start of each routing thread; the owner may run it any time.
+- A thread cannot remove the folder it runs in. The PR thread deletes only the remote branch. Every Issue and PR thread runs `tools/prune-worktrees --mark-settled` inside its worktree just before settling. `tools/prune-worktrees --apply` removes only worktrees that carry a settled marker (written by `tools/prune-worktrees --mark-settled` inside the worktree at close-out), are clean, have no running process with its cwd inside, and are not a main checkout or the caller's cwd. It never forces, deletes the local branch only by compare-and-swap on the merged PR's head (`git update-ref -d`), or, for a PR-less branch with no upstream and no commits beyond `origin/main` (an Issue thread's orphan branch), by compare-and-swap on the marker's HEAD, and keeps and reports any other branch (a PR-less branch whose upstream is set, even to `origin/main`, is kept; `main`, the default branch and a branch checked out in another worktree are never deleted). Unmarked worktrees are never touched (`--list-unmarked` lists them for the owner). The Orchestrator runs `--apply --quiet` at the start of each routing thread; the owner may run it any time.
 
 ## Subagents
 
 - The Project Architect delegates to named `.claude/agents/*.md` profiles using the native Claude Agent tool. It does not read code, edit, build, test, commit, or reverse-engineer itself.
-- Use only the roles needed for the issue. For driver work, reverse-engineer Apple behavior before the plan and pass the same durable RE note to Developer and Reviewer.
+- Use only the roles needed for the issue. For driver work, reverse-engineer Apple behavior before the plan and pass the same durable RE note to Developer and Reviewer. Issue-stage agents write no files in the Issue worktree; durable evidence (including RE findings) goes in the issue comment/handoff.
 - Wait for every launched task before relying on its results. Architect writes the concise synthesis into the handoff.
 - Workers do not spawn workers. Do not use another provider.
 
@@ -60,7 +61,7 @@ COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the co
 
 - **Multi-target central issue.** After merging, read the targets from the issue (`gh issue view N -R ownback/Ryzentosh --json body,labels`, the "Target component(s)" field) and, per target repo, look for a merged PR that references it (`gh pr list -R ownback/Ryzentosh-<X> --state merged --search "ownback/Ryzentosh#N in:body"`; the control plane: `-R ownback/Ryzentosh`). If every target has one, `gh issue close N -R ownback/Ryzentosh --comment "<merged PRs>"`; otherwise `gh issue comment` naming the targets that remain. Re-closing an already closed issue is harmless.
 - **Bench Mac clone.** When the merged PR touches `tools/efi-*` or `.claude/hooks/`, also update the bench Mac's control-plane clone over the documented ssh route: `ssh ryzentosh-mac 'cd ~/Projects/Ryzentosh && git status --short && git pull --ff-only'`. Live EFI state lives in the untracked `.agents/state/local/`, so a pull does not touch it. If the pull refuses (local changes in a file the merge changes, or a diverged branch) or the Mac is off, do not stash, reset, or force: end with one owner request instead.
-- **Mark settled** (`tools/prune-worktrees --mark-settled`, inside the worktree) is the step just before the settle call. It records the branch and the merged PR's head for the later compare-and-swap branch delete.
+- **Mark settled** (`tools/prune-worktrees --mark-settled`, inside the worktree) is the step just before the settle call. It records the branch, the HEAD, the merged PR's head (if any) and `no_pr` (true only when `gh` says the branch has no PR) for the later compare-and-swap branch delete. A PR-less branch whose upstream is set (even to `origin/main`) is kept; `main`, the default branch and any branch still checked out in another worktree are never deleted.
 
 ## Durable state and context budget
 
@@ -75,4 +76,4 @@ COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the co
 
 - `gh` and the connected GitHub tools may be used for read-only inspection and the actions assigned to the current role.
 - Component PRs must link to their source issue and include test/review evidence plus a human test checklist.
-- The Orchestrator does not mutate PRs. The Architect's own GitHub actions are handoff comments, marking a PR ready, requesting owner review, and the approved merge plus remote-branch deletion; branches, commits, pushes, and draft PRs come from the developer.
+- The Orchestrator does not mutate PRs. The Architect's own GitHub actions are handoff comments, marking a PR ready, requesting owner review, and the approved merge plus remote-branch deletion; branches are created by T3 at PR-thread launch; commits, pushes, and draft PRs come from the developer in the PR thread, never in the Issue stage.

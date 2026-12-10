@@ -1,6 +1,6 @@
 # Issue-to-PR pipeline
 
-Authority: ADR-0008 (amends ADR-0007). Rule: **"Work until fixed and settled; keep conversations short for the sake of the context."**
+Authority: ADR-0008 (amends ADR-0007), amended by ADR-0009 (issue first, then PR). Rule: **"Work until fixed and settled; keep conversations short for the sake of the context."**
 
 ## Tracking rules
 
@@ -12,12 +12,12 @@ Authority: ADR-0008 (amends ADR-0007). Rule: **"Work until fixed and settled; ke
 
 | Stage | Owner | Required output |
 |---|---|---|
-| 1. Route (AI issues, or any link sent to the Orchestrator) | Root Orchestrator | `tools/prune-worktrees --apply --quiet` first. One `<COMP>: Issue #N - <title>` thread per target component (component issue link: that component's Issue thread; PR link: a `<COMP>: PR #N` thread on the PR's branch), launched with the link, the target, and a `/goal` line; then the Orchestrator settles. Missing/ambiguous target or other input: one owner question. Human issues normally skip this stage: the owner opens the Issue thread directly. |
+| 1. Route (AI issues, or any link sent to the Orchestrator) | Root Orchestrator | `tools/prune-worktrees --apply --quiet` first. One `<COMP>: Issue #N - <title>` thread per target component (component issue link: that component's Issue thread; PR link: a `<COMP>: PR #M` thread on the PR's branch), launched with the link, the target, and a `/goal` line; then the Orchestrator settles. Missing/ambiguous target or other input: one owner question. Human issues normally skip this stage: the owner opens the Issue thread directly. |
 | 2. Investigate | Issue Architect + selected investigators | Reproduction/evidence, relevant code paths, prior art, Apple behavior where relevant, unknowns. Architect waits for every launched task. |
 | 3. Decide and plan | Issue Architect | Actionability decision, parity target, acceptance criteria, risk, implementation plan, and test matrix. Driver work requires Apple RE before this stage. Not actionable: reason on the issue, settle. |
-| 4. Prepare PR | Developer (briefed by Issue Architect) | `fix/<issue>-<slug>` or `feat/<issue>-<slug>` branch pushed, draft PR with the `Fixes` (or multi-target `Refs`) link, then the Issue worktree switched off that branch (detached at `origin/main`) so the PR thread can check it out. |
-| 5. Hand off and launch PR thread | Issue Architect | Handoff comment on the issue; fresh `<COMP>: PR #N - <title>` thread launched by the Issue Architect (same T3 project, `workspaceStrategy: worktree`, PR branch, `/goal` first line); `tools/prune-worktrees --mark-settled`; Issue thread settles. No transcript is passed. |
-| 6. Implement | Developer | Smallest coherent change within the plan; update docs, provenance, and the component `docs/LLMs/STATE.md` touched by the implementation. |
+| 4. Issue handoff | Issue Architect | Handoff written on the issue (`.agents/templates/issue-handoff.md`). No branch, commit, push or PR exists yet: the Issue stage only gathers information. |
+| 5. Launch PR thread | Issue Architect | Fresh `<COMP>: PR (Issue #N) - <title>` thread launched by the Issue Architect (same T3 project, `workspaceStrategy: worktree`, `baseRef: origin/main`, `startFromOrigin: true`, a new `fix/<N>-<slug>` or `feat/<N>-<slug>` branch that is not the Issue worktree's, `/goal` first line); `tools/prune-worktrees --mark-settled`; Issue thread settles. No transcript is passed. |
+| 6. Implement | Developer | First commit, push and draft PR with the `Fixes` (or multi-target `Refs`) link (the PR Architect then renames the thread `<COMP>: PR #M - <title>`); smallest coherent change within the plan; update docs, provenance, and the component `docs/LLMs/STATE.md` touched by the implementation. |
 | 7. Verify | Tester | Build/test results against every acceptance criterion, with commands, outputs, and failures. Re-run after code changes. |
 | 8. Review | Reviewer | Read-only findings on correctness risks, plan/Apple evidence conformance, maintainability, and code clarity. Findings have severity, file/line, and a failure scenario. Tips are non-blocking unless tied to a concrete defect or requirement. |
 | 9. Human gate | Owner (asked by PR Architect) | PR marked ready; one precise review/test request as the thread's last message; observed results and explicit approval or denial. Denial loops back to stage 3 or 6 as needed. |

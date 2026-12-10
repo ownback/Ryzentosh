@@ -8,7 +8,8 @@
   tools/prune-worktrees --list-unmarked  # owner: list linked worktrees without a marker (never touched)
 
 --mark-settled writes <git-dir>/ryzentosh-settled (JSON: branch, local HEAD, merged PR head from `gh pr view` when
-the worktree is on a branch with a PR). It refuses in a main checkout.
+the worktree is on a branch with a PR, and `no_pr`: true only when `gh` said the branch has no pull request at all).
+It refuses in a main checkout. Markers written before `no_pr` existed are read as "PR status unknown".
 
 Scans the control-plane main checkout and every Ryzentosh-* main checkout inside it (or the repos given). A linked
 worktree is removed only if ALL hold:
@@ -18,7 +19,13 @@ worktree is removed only if ALL hold:
   - it is not a main checkout and not the caller's cwd.
 Removal is `git worktree remove` (never --force). Then the marked branch is deleted with a compare-and-swap on the
 merged PR's head: `git update-ref -d refs/heads/<branch> <pr_head>`. If the branch moved (or no PR head was recorded),
-the branch is kept and reported. Unmarked worktrees are never touched. Gitignored files inside a removed worktree
+the branch is kept and reported, with one exception (ADR-0009: an Issue thread leaves an orphan branch). The branch
+of a marked worktree with no merged PR head is also deleted when ALL hold: the marker says `no_pr`; the branch has no
+upstream (`git for-each-ref --format='%(upstream)'` is empty); its tip is an ancestor of `origin/main` (no own
+commits); and the delete is a compare-and-swap on the marker's recorded HEAD
+(`git update-ref -d refs/heads/<branch> <head>`). A PR-less branch whose upstream is set, even to origin/main,
+is kept (fail-safe). Neither branch delete ever touches `main`, the default branch (origin/HEAD) or a branch still checked
+out in a remaining worktree; such a branch is kept and reported. Unmarked worktrees are never touched. Gitignored files inside a removed worktree
 (temp/, build/) go with it.
 The Root Orchestrator runs `--apply --quiet` at the start of each routing thread; the owner may run it any time.
 """
@@ -88,6 +95,35 @@ def process_cwds():
     return cwds
 
 
+def orphan_branch(repo, branch, head):
+    """(True, "") when the branch is an orphan that may be CAS-deleted at `head`, else (False, reason)."""
+    cur = out(["rev-parse", "--verify", "-q", "refs/heads/" + branch], repo)
+    if cur != head:
+        return False, "it no longer points at the recorded HEAD %s" % head[:12]
+    if out(["for-each-ref", "--format=%(upstream)", "refs/heads/" + branch], repo):
+        return False, "it has an upstream"
+    if git(["merge-base", "--is-ancestor", head, "refs/remotes/origin/main"], repo).returncode != 0:
+        return False, "it has commits beyond origin/main (or origin/main is unknown)"
+    return True, ""
+
+
+def protected_branch(repo, branch, ignore=None):
+    """Reason string when the branch must never be deleted (main, default branch, checked out in another worktree,
+    or the worktree list cannot be read: fail closed), else "". `ignore` is a worktree path about to be removed."""
+    default = out(["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], repo)
+    if branch in ("main", "master") or (default and branch == default.split("/", 1)[-1]):
+        return "it is the main/default branch"
+    wts = worktrees(repo)
+    if not wts:
+        return "cannot list worktrees (treated as protected)"
+    for wt in wts:
+        if ignore is not None and os.path.realpath(wt.get("worktree", "")) == os.path.realpath(str(ignore)):
+            continue
+        if wt.get("branch") == "refs/heads/" + branch:
+            return "it is checked out in %s" % wt.get("worktree")
+    return ""
+
+
 def mark_settled():
     here = Path.cwd()
     gd, cd = git_dirs(here)
@@ -97,12 +133,13 @@ def mark_settled():
         sys.exit("prune-worktrees: --mark-settled refuses in a main checkout; run it inside the thread's worktree")
     ref = out(["symbolic-ref", "-q", "HEAD"], here)
     branch = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else ""
-    info = {"branch": branch, "head": out(["rev-parse", "HEAD"], here), "pr_head": "", "pr": None}
+    info = {"branch": branch, "head": out(["rev-parse", "HEAD"], here), "pr_head": "", "pr": None, "no_pr": False}
     if branch:
         try:
             p = subprocess.run(["gh", "pr", "view", branch, "--json", "number,state,headRefOid"], cwd=str(here),
                                capture_output=True, text=True, timeout=60)
             pr = json.loads(p.stdout) if p.returncode == 0 and p.stdout.strip() else {}
+            info["no_pr"] = p.returncode != 0 and "no pull requests found" in p.stderr.lower()
         except Exception:
             pr = {}
         if pr.get("state") == "MERGED":
@@ -112,7 +149,9 @@ def mark_settled():
         fh.write("\n")
     note = ("branch %s will be deleted only if it still points at merged PR #%s head %s"
             % (branch, info["pr"], info["pr_head"][:12]) if info["pr_head"] else
-            ("branch %s has no merged PR head; it will be kept" % branch if branch else "detached; no branch"))
+            ("branch %s has no PR; it will be deleted only if it has no upstream, no commits beyond origin/main and "
+             "still points at %s" % (branch, info["head"][:12]) if info["no_pr"] else
+             "branch %s has no merged PR head; it will be kept" % branch if branch else "detached; no branch"))
     print("prune-worktrees: marked settled (%s)" % note)
 
 
@@ -197,10 +236,19 @@ def main():
                 keep("a running process has its cwd inside it")
                 continue
             branch, pr_head = info.get("branch", ""), info.get("pr_head", "")
+            orphan = bool(branch and not pr_head and info.get("no_pr") is True)
             if not a.apply:
                 removed += 1
-                say("REMOVE  %s (dry run; branch: %s)" % (label, "CAS delete at %s" % pr_head[:12] if branch and pr_head
-                                                         else ("keep" if branch else "none")))
+                prot = protected_branch(repo, branch, ignore=path) if branch else ""
+                if prot:
+                    bnote = "kept (%s)" % prot
+                elif branch and pr_head:
+                    bnote = "CAS delete at %s" % pr_head[:12]
+                elif orphan and orphan_branch(repo, branch, info["head"])[0]:
+                    bnote = "orphan, CAS delete at %s" % info["head"][:12]
+                else:
+                    bnote = "keep" if branch else "none"
+                say("REMOVE  %s (dry run; branch: %s)" % (label, bnote))
                 continue
             r = git(["worktree", "remove", str(path)], repo)
             if r.returncode:
@@ -208,12 +256,22 @@ def main():
                 continue
             removed += 1
             say("removed %s" % label, important=True)
-            if branch and pr_head:
+            prot = protected_branch(repo, branch) if branch else ""
+            if prot:
+                say("        branch %s: KEPT: %s" % (branch, prot), important=True)
+            elif branch and pr_head:
                 d = git(["update-ref", "-d", "refs/heads/" + branch, pr_head], repo)
                 say("        branch %s: %s" % (branch, "deleted (was merged PR head %s)" % pr_head[:12]
                                                if d.returncode == 0 else
                                                "KEPT: it no longer points at the merged PR head %s" % pr_head[:12]),
                     important=True)
+            elif orphan:
+                ok, why = orphan_branch(repo, branch, info["head"])
+                if ok:
+                    d = git(["update-ref", "-d", "refs/heads/" + branch, info["head"]], repo)
+                    ok, why = d.returncode == 0, "it moved while pruning"
+                say("        branch %s: %s" % (branch, "deleted (orphan: no PR, no upstream, no commits beyond origin/main)"
+                                               if ok else "KEPT: %s" % why), important=True)
             elif branch:
                 say("        branch %s: KEPT (no merged PR head recorded at --mark-settled)" % branch, important=True)
     if a.list_unmarked:
