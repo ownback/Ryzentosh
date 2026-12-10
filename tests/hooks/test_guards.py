@@ -21,7 +21,10 @@ def write(path, cwd=None):
 
 
 CASES = [
-    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/'), 2, "copy from ESP (sources are checked too)"),
+    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/'), 0, "backup copy from ESP (destination unambiguous)"),
+    (bash('cp -t temp/ "/Volumes/NO NAME/EFI/OC/config.plist"'), 2, "cp -t: ambiguous, sources checked"),
+    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/ -v'), 2, "option after operands: sources checked"),
+    (bash('mv "/Volumes/NO NAME/EFI/OC/x" temp/'), 2, "mv modifies its source"),
     (bash('cat "/Volumes/NO NAME/EFI/OC/config.plist" > temp/config.plist'), 0, "read ESP with cat"),
     (bash('cp x.efi "/Volumes/NO NAME/EFI/BOOT/BOOTX64.EFI"'), 2, "write Limine"),
     (bash("rm -rf /Volumes/NO\\ NAME/EFI/OC"), 2, "rm OC"),
@@ -35,7 +38,8 @@ CASES = [
     (bash("ls /Volumes/BIOS > temp/x.txt; cat /System/Library/x"), 0, "reads only"),
     (bash("echo hi > /System/Library/foo"), 2, "redirect into /System"),
     (bash("git status && echo ok | tee -a temp/log"), 0, "harmless tee"),
-    (bash('rsync -a "/Volumes/NO NAME/EFI/OC/" backups-local/x/'), 2, "rsync from ESP (sources are checked too)"),
+    (bash('rsync -a "/Volumes/NO NAME/EFI/OC/" backups-local/x/'), 0, "rsync backup from ESP"),
+    (bash('rsync -a --remove-source-files "/Volumes/NO NAME/EFI/OC/" b/'), 2, "rsync --remove-source-files"),
     (bash('cp -R "/Volumes/NO NAME/RYZENTOSH-BRIDGE/files/rb0010" temp/'), 0, "copy from bridge"),
     (bash('rsync -a staging/OC/ "/Volumes/NO NAME/EFI/OC/"'), 2, "rsync to ESP"),
     (bash("ssh bench 'rsync -a staging/OC/ \"/Volumes/NO NAME/EFI/OC/\"'"), 2, "remote rsync to ESP"),
@@ -62,7 +66,10 @@ CASES = [
     (bash('cp -t "/Volumes/BIOS/EFI/OC" a b'), 2, "cp -t USB"),
     (bash("cp --target-directory=/Volumes/BIOS/EFI/OC a"), 2, "cp --target-directory USB"),
     (bash('rsync -a -- src "/Volumes/BIOS/EFI/OC/"'), 2, "rsync -- to USB"),
-    (bash('rsync -t "/Volumes/BIOS/EFI/OC/config.plist" backups-local/'), 2, "rsync -t from USB (sources checked)"),
+    (bash('rsync -t "/Volumes/BIOS/EFI/OC/config.plist" backups-local/'), 0, "rsync -t (times) backup from USB"),
+    (bash('tar czf - -C "/Volumes/NO NAME" EFI/OC > backups-local/oc.tgz'), 0, "tar create from ESP to stdout"),
+    (bash('tar --remove-files -czf b.tgz "/Volumes/NO NAME/EFI/OC"'), 2, "tar --remove-files"),
+    (bash('tar czf "/Volumes/BIOS/x.tgz" src'), 2, "tar archive into USB"),
     (bash("rsync -t staging/a backups-local/"), 0, "rsync -t, unprotected paths"),
     # Bundled short options and GNU long-option abbreviations (every path argument is checked).
     (bash("cp -vt /Volumes/BIOS/EFI/OC f"), 2, "cp -vt USB"),
@@ -138,7 +145,8 @@ BYPASS = [
     (bash("if cd /tmp; then :; fi; cp x EFI/OC/y", cwd="/boot"), "cd as an if condition"),
     (bash("cd /tmp & cp x EFI/OC/y", cwd="/boot"), "backgrounded cd"),
     (bash("true & cp x /boot/EFI/OC/y"), "write after a background &"),
-    (bash("cd /tmp && cd /boot && cd /tmp && cp x EFI/OC/y"), "chained cd behind && keeps every candidate"),
+    (bash("cd /boot && cd /tmp; cp x EFI/OC/y"), "after the && list ends every cwd stays a candidate"),
+    (bash("cd /tmp; cp x EFI/OC/y", cwd="/boot"), "cd X; keeps the old cwd (a failed cd stays put)"),
     # 3: >&file, &>file, &>>file, >|file.
     (bash("echo x >& /boot/EFI/OC/x"), ">& file"),
     (bash("echo x >&/Volumes/BIOS/x"), ">&file attached"),
@@ -177,6 +185,48 @@ BYPASS = [
     (bash('cd "$d" && cp a Volumes/BIOS/x'), "unknown cwd, Volumes/"),
     (bash('cd "$d" && rm -rf BOOT/x'), "unknown cwd, BOOT/"),
     (bash('cd "$d" && touch boot/x'), "unknown cwd, boot/"),
+    # Fix round 2. F1: quote-aware lexing (operators only when unquoted).
+    (bash('echo ">" >/boot/limine.conf'), "quoted > before a real redirect"),
+    (bash("echo x>/Volumes/BIOS/x"), "redirect glued to a word"),
+    (bash("printf '%s' \"a b\" >\"/Volumes/BIOS/EFI/OC/x\""), "quoted target"),
+    # F2: a group's redirect resolves against the cwd outside the group.
+    (bash("(cd /tmp && ls) > EFI/OC/x", cwd="/boot"), "subshell redirect, outer cwd"),
+    (bash("{ cd /tmp; ls; } > limine.conf", cwd="/boot"), "brace group redirect, outer cwd"),
+    # F3: local redirects of ssh; wrappers before ssh.
+    (bash("ssh mac 'ls' > /boot/limine.conf"), "local redirect on an ssh command"),
+    (bash("sudo ssh mac 'cp x \"/Volumes/NO NAME/EFI/OC/y\"'"), "sudo ssh"),
+    (bash("nice ssh mac 'cp a /Volumes/BIOS/x'"), "nice ssh"),
+    # F4: literal assignments in the same command.
+    (bash("x=/boot/limine.conf; echo hi > $x"), "assigned redirect target"),
+    (bash('ESP=/Volumes/EFI; cp x "$ESP/EFI/OC/"'), "assigned copy destination"),
+    (bash("export U=/Volumes/BIOS && touch $U/x"), "export assignment"),
+    (bash('V="/Volumes/NO NAME"; cd "$V" && rm -rf EFI/OC'), "assigned cd target"),
+    (bash('M="/Volumes/NO NAME" && for f in "$M"/x*; do :; done && rm -rf "$M/EFI/OC.bad"'),
+     "assignment behind && becomes unknown after the list"),
+    # Unknown values ($(...), unset variables) are UNKNOWN regardless of cwd.
+    (bash("cp x $(get_esp)/EFI/OC/"), "substitution + EFI path"),
+    (bash('echo > "$(pwd)/../EFI/OC/x"'), "substitution in a redirect target"),
+    (bash('cp x "$UNSET_ESP/EFI/OC/"'), "unknown variable + EFI path"),
+    (bash('cd /tmp && rm -rf "$(get)/limine.conf"'), "substitution + limine"),
+    # Wrappers, shell options, find/xargs, git work trees, scp remote paths.
+    (bash("setsid cp x /Volumes/BIOS/x"), "setsid"),
+    (bash("flock /tmp/l cp x /Volumes/BIOS/x"), "flock file cmd"),
+    (bash("flock -x /tmp/l -c 'cp x /boot/EFI/OC/y'"), "flock -c string"),
+    (bash("ionice -c3 cp x /Volumes/BIOS/x"), "ionice"),
+    (bash("stdbuf -oL cp x /Volumes/BIOS/x"), "stdbuf"),
+    (bash("time -p cp x /Volumes/BIOS/x"), "time -p"),
+    (bash("timeout -s KILL 5 cp x /Volumes/BIOS/x"), "timeout -s"),
+    (bash("busybox cp x /Volumes/BIOS/x"), "busybox applet"),
+    (bash("env -S 'cp x /Volumes/BIOS/x'"), "env -S string"),
+    (bash("bash -o pipefail -c 'cp x /boot/EFI/OC/y'"), "bash -o value before -c"),
+    (bash("find /Volumes/BIOS -name '*.txt' -delete"), "find -delete in the USB"),
+    (bash("find . -exec cp {} /Volumes/BIOS/ \\;"), "find -exec absolute target"),
+    (bash("find /boot/EFI -name x -exec rm {} +"), "find -exec rm {} in the ESP"),
+    (bash("ls | xargs -I{} cp {} /Volumes/BIOS/"), "xargs absolute target"),
+    (bash("GIT_WORK_TREE=/Volumes/BIOS git checkout ."), "GIT_WORK_TREE prefix"),
+    (bash("git -c core.worktree=/Volumes/BIOS checkout ."), "git -c core.worktree"),
+    (bash("export GIT_DIR=/boot/x; GIT_DIR=$GIT_DIR git init"), "GIT_DIR"),
+    (bash("scp x mac:\"/Volumes/NO NAME/EFI/OC/y\""), "scp to a remote ESP path"),
 ]
 
 _SRV = "/srv/x/Projects/Ryzentosh/feat-foo"  # any non-protected absolute path (no home paths in commits)
@@ -208,6 +258,24 @@ ALLOWED = [
     bash("env -C /tmp touch x"), bash("false && cd /tmp; cp x y"), bash('cd "$d" && cp a b/c'),
     bash("x=$(ls /boot)"), bash("git log --format='%h -> %s' | head"), bash("echo a &"),
     bash("cd /tmp || exit 1; make"), bash("git commit -m \"a > b\""),
+    # Fix round 2: redacted shapes of the replay-corpus false positives (FP1-7) and common idioms.
+    bash('echo "x >| /boot/limine.conf"'), bash('git commit -m "guard: handle >| and &> on /boot/limine.conf"'),
+    bash('(cd "/Volumes/NO NAME/EFI/OC" && find . -type f -exec shasum {} +) > out.sha256'),
+    bash("ssh mac 'cd ~/R && D=logs/t-$(date +%s) && mkdir -p $D && (cd \"/Volumes/NO NAME/EFI/OC\" && find . -type f "
+         "| sort | xargs -I{} shasum -a 256 \"{}\") > $D/live.sha256'"),
+    bash('V="/Volumes/NO NAME"; cd "$V/EFI" && plutil -convert json -o - OC/config.plist'),
+    bash('M="/Volumes/NO NAME" && A=backups-local/esp && mkdir -p $A && (cd "$M" && tar czf - opencore-*.txt) > '
+         '$A/logs.tgz && cp -Rp "$M/EFI/OC.bad" $A/OC.bad'),
+    bash("D=/tmp/scratch/oc; mkdir -p $D && cd $D && unzip -q -o X.zip 'X64/EFI/OC/OpenCore.efi'"),
+    bash('cp x "$(mktemp -d)/y"'), bash("cp x $(git rev-parse --show-toplevel)/staging/"),
+    bash("T=$(mktemp -d) && cd $T && unzip -o x.zip EFI/OC/OpenCore.efi"),
+    bash("bash -o pipefail -c 'make | tee /tmp/log'"), bash("find . -name '*.pyc' -delete"),
+    bash("find tests -exec grep -l x {} +"), bash("ls | xargs -I{} cp {} /tmp/out/"),
+    bash("cat > /tmp/n.md <<'EOF'\ncp a /Volumes/BIOS/x\necho y > /boot/limine.conf\nEOF\necho done"),
+    bash("flock /tmp/l make"), bash("env -S 'FOO=1 make'"), bash("stdbuf -oL make"), bash("time -p make"),
+    bash('ssh mac \'cat "/Volumes/NO NAME/EFI/OC/config.plist"\' > /tmp/config.plist'),
+    bash("scp mac:\"/Volumes/NO NAME/EFI/OC/config.plist\" /tmp/"),
+    bash("mkdir -p /boot/RYZENTOSH-BRIDGE/outbox/$TASK && cp r.md /boot/RYZENTOSH-BRIDGE/outbox/$TASK/"),
 ]
 
 
