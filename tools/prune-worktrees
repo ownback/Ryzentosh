@@ -23,7 +23,9 @@ the branch is kept and reported, with one exception (ADR-0009: an Issue thread l
 of a marked worktree with no merged PR head is also deleted when ALL hold: the marker says `no_pr`; the branch has no
 upstream (`git for-each-ref --format='%(upstream)'` is empty); its tip is an ancestor of `origin/main` (no own
 commits); and the delete is a compare-and-swap on the marker's recorded HEAD
-(`git update-ref -d refs/heads/<branch> <head>`). Unmarked worktrees are never touched. Gitignored files inside a removed worktree
+(`git update-ref -d refs/heads/<branch> <head>`). A branch whose upstream is set, even to origin/main, is kept
+(fail-safe). Neither branch delete ever touches `main`, the default branch (origin/HEAD) or a branch still checked
+out in a remaining worktree; such a branch is kept and reported. Unmarked worktrees are never touched. Gitignored files inside a removed worktree
 (temp/, build/) go with it.
 The Root Orchestrator runs `--apply --quiet` at the start of each routing thread; the owner may run it any time.
 """
@@ -103,6 +105,17 @@ def orphan_branch(repo, branch, head):
     if git(["merge-base", "--is-ancestor", head, "refs/remotes/origin/main"], repo).returncode != 0:
         return False, "it has commits beyond origin/main (or origin/main is unknown)"
     return True, ""
+
+
+def protected_branch(repo, branch):
+    """Reason string when the branch must never be deleted (main, default branch, checked out somewhere), else ""."""
+    default = out(["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], repo)
+    if branch in ("main", "master") or (default and branch == default.split("/", 1)[-1]):
+        return "it is the main/default branch"
+    for wt in worktrees(repo):
+        if wt.get("branch") == "refs/heads/" + branch:
+            return "it is checked out in %s" % wt.get("worktree")
+    return ""
 
 
 def mark_settled():
@@ -234,7 +247,10 @@ def main():
                 continue
             removed += 1
             say("removed %s" % label, important=True)
-            if branch and pr_head:
+            prot = protected_branch(repo, branch) if branch else ""
+            if prot:
+                say("        branch %s: KEPT: %s" % (branch, prot), important=True)
+            elif branch and pr_head:
                 d = git(["update-ref", "-d", "refs/heads/" + branch, pr_head], repo)
                 say("        branch %s: %s" % (branch, "deleted (was merged PR head %s)" % pr_head[:12]
                                                if d.returncode == 0 else

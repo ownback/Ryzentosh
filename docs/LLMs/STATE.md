@@ -1,17 +1,17 @@
 # STATE (control plane)
 
-Updated: 2026-12-10 by the #77 control-plane PR (PR #79). Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007), and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
-
-## 2026-12-10 13:59Z — #77 graph-first code reading (PR #79, draft, opus-5-5)
-
-- Six profiles get the 11 read-only `codebase-memory` tools plus allow rules in `.claude/settings.json`; SKILL.md/t3-workflow/profiles carry the graph-first rule; `reindex.py` also fires after git pull/merge/switch/checkout/reset and `gh pr merge` (tests in `tests/hooks/test_reindex.py`); `.gitignore` keeps nested worktrees out of the index; ADR-0002 amended. Permissions (verified): bypass-permission sessions (T3 threads) need no allow entries; default mode does, and a project `settings.json` allow is honoured only in a trusted workspace. Component `settings.json` copies have no entry; a user-scope allow is pending an owner decision. Orphan worktree index DBs are a follow-up. Next: owner review.
+Updated: 2026-12-10 by the ADR-0009 control-plane PR. Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
 
 ## 2026-12-10 14:36Z — ADR-0009: issue first, then PR (control-plane PR, sonnet-5-5)
 
 - **Owner rule** (2026-12-10): "It's always going to be an issue first and then a PR. The issue gathers information, the PR fixes the issue!" `.agents/decisions/ADR-0009-issue-first-then-pr.md` amends ADR-0008 decisions 2, 5 and 10 (issue ownback/Ryzentosh#80).
 - **Flow:** the Issue thread only investigates, writes the handoff and launches `<COMP>: PR (Issue #N) - <title>` (worktree from `origin/main`, new `fix/`/`feat/<N>-<slug>` branch); no branch, commit, push, PR or worktree detach in the Issue stage. The PR thread's developer makes the first commit and opens the draft PR; the PR Architect then renames the thread `<COMP>: PR #M - <title>`. Orchestrator routing of an existing PR link is unchanged.
-- **`/goal`:** a done condition never depends on a successful PushNotification or ping; word it "a PushNotification was attempted (or `tools/ping`)"; a push failure is reported once, never looped.
+- **`/goal`:** a done condition never depends on a successful PushNotification or ping; word it "a PushNotification (or `tools/ping`) was attempted"; a push failure is reported once, never looped.
 - **`tools/prune-worktrees`:** `--apply` also CAS-deletes (on the marker's HEAD) the local branch of a marked worktree that has no PR, no upstream and no commits beyond `origin/main`; `--mark-settled` now records `no_pr`, older markers keep their branch.
+
+## 2026-12-10 13:59Z — #77 graph-first code reading (PR #79, draft, opus-5-5)
+
+- Six profiles get the 11 read-only `codebase-memory` tools plus allow rules in `.claude/settings.json`; SKILL.md/t3-workflow/profiles carry the graph-first rule; `reindex.py` also fires after git pull/merge/switch/checkout/reset and `gh pr merge` (tests in `tests/hooks/test_reindex.py`); `.gitignore` keeps nested worktrees out of the index; ADR-0002 amended. Permissions (verified): bypass-permission sessions (T3 threads) need no allow entries; default mode does, and a project `settings.json` allow is honoured only in a trusted workspace. Component `settings.json` copies have no entry; a user-scope allow is pending an owner decision. Orphan worktree index DBs are a follow-up. Next: owner review.
 
 ## 2026-12-09 18:19Z — ADR-0008: settle-driven short threads (control-plane PR, opus-5-5)
 

@@ -183,6 +183,30 @@ class PruneWorktrees(unittest.TestCase):
         self.assertIn("feat/ok", self.branches())
         self.assertIn("KEPT", p.stdout)
 
+    def test_gh_error_is_not_no_pr_and_keeps_branch(self):
+        self.origin_main()
+        fake_bin(self.t / "bin", "gh", 'echo "HTTP 401: bad credentials" >&2; exit 1\n')
+        e = self.wt("oe", "feat/oe", commit=False)
+        self.mark(e)
+        marker = os.path.join(git(["rev-parse", "--absolute-git-dir"], e), "ryzentosh-settled")
+        with open(marker) as fh:
+            self.assertIs(json.load(fh)["no_pr"], False)
+        self.tool("--apply", str(self.main))
+        self.assertFalse(e.exists())
+        self.assertIn("feat/oe", self.branches())
+
+    def test_default_branch_is_never_deleted(self):
+        # The repo's default branch (origin/HEAD) is kept even when it looks like an orphan.
+        self.origin_main()
+        git(["update-ref", "refs/remotes/origin/develop", "main"], self.main)
+        git(["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop"], self.main)
+        d = self.wt("od", "develop", commit=False)
+        self.mark(d)
+        p = self.tool("--apply", str(self.main))
+        self.assertFalse(d.exists())
+        self.assertIn("develop", self.branches())
+        self.assertIn("main/default branch", p.stdout)
+
     def test_open_pr_branch_is_kept(self):
         self.origin_main()
         n = self.wt("on", "feat/on", commit=False)

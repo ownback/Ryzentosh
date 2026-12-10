@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Implements a bounded change from the Architect's approved plan and acceptance criteria; owns branch, commit, push, and draft PR work. Default sonnet/high; the Architect launches haiku/medium for docs-only and opus/high for kernel/driver/ABI code.
+description: Implements a bounded change from the Architect's approved plan and acceptance criteria; owns branch, commit, push, and draft PR work (PR thread only). Default sonnet/high; the Architect launches haiku/medium for docs-only and opus/high for kernel/driver/ABI code.
 tools: Read,Grep,Glob,Bash,Write,Edit,mcp__codebase-memory__search_graph,mcp__codebase-memory__get_code_snippet,mcp__codebase-memory__trace_path,mcp__codebase-memory__get_file_outline,mcp__codebase-memory__search_code,mcp__codebase-memory__query_graph,mcp__codebase-memory__get_architecture,mcp__codebase-memory__list_projects,mcp__codebase-memory__index_status,mcp__codebase-memory__detect_changes,mcp__codebase-memory__check_index_coverage
 model: sonnet
 effort: high
