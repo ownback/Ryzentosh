@@ -26,15 +26,17 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-00
   (sudo, doas, env, nice, timeout, nohup, setsid, flock, ionice, stdbuf, time, busybox, command, exec) are stripped.
   An unknown prefix, cwd or root-ancestor directory blocks a target naming an ESP path or mount root (EFI, OC, BOOT,
   BIOS, loader, limine*, Volumes, boot, efi); an unknown suffix behind a known unprotected directory is allowed;
-  inside a protected root `..` or a literal ESP component after the unknown part blocks (see _unknown_verdict). Remote (ssh) commands start in the remote home and `~`
-  paths must stay inside it. Reads (the Read tool, cat, ls, plutil -p) stay unguarded.
+  inside a protected root `..` or a literal ESP component after the unknown part blocks (see _unknown_verdict).
+  Remote (ssh) commands start in the remote home and `~` paths must stay inside it. Reads (the Read tool, cat, ls, plutil -p) stay unguarded.
 - Destructive disk commands (diskutil erase*/partition*/apfs delete*, newfs, dd of=, gpt, nvram -c) are blocked:
   they need recorded owner approval, and the owner runs them or prefixes RYZENTOSH_OWNER_APPROVED=1 after approving in chat.
   The prefix applies only to this check, which runs after the path checks; it never unlocks a path block.
 - Copy tools (cp, install, rsync, scp, ditto): the destination is the last operand and sources are not checked
-  (backups from an ESP are rollback workflow), unless the destination is ambiguous (a -t/--target... option, a
-  value-taking or unknown option, an option after the first operand, fewer than two operands): then every path
-  argument is checked, sources included. ln: every argument. sed/perl -i: file operands only.
+  (backups from an ESP are rollback workflow). Known option values are consumed; path-valued ones (-t/--target-
+  directory, rsync -T/--temp-dir/--backup-dir/--partial-dir/--log-file/--write-batch) are checked as targets.
+  An unknown option, a link-making copy (cp -s/-l/--link/--symbolic-link, rsync --link-dest/--copy-dest/
+  --compare-dest), install -d or fewer than two operands: every path argument is checked, sources included.
+  ln: every argument. sed/perl -i: file operands only (attached -e/-f scripts and -i suffixes parsed per letter).
   mv, rsync --remove-source-files, tar --remove-files/extract, cpio, pax, 7z, curl and wget: every path argument.
   tar create checks only its -f archive; unzip its -d directory and members; dd its of=; plutil -o its output.
 - Fail closed: if evaluating a tool call raises, the call is blocked ("guard error, blocked for safety"). A payload
@@ -155,11 +157,11 @@ XARGS_OPTS_WITH_VALUE = {"-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-J", "
 SSH_OPTS_WITH_VALUE = set("bcDEeFIiJLlmOopQRSWw")
 # Unknown cwd or unknown value: a target naming an ESP path or a protected mount root (component-anchored,
 # case-insensitive) is blocked; other targets stay allowed (`cd "$dir" && make` must keep working).
-EFI_LIKE = re.compile(r"(^|/)(EFI|OC|BOOT|BIOS|loader|Volumes|efi|666a6cbfa3c24f47a6865da2e07f2d64)(/|$)|(^|/)limine",
-                      re.I)
+# Bare top-level never-touch directories from ESP_NEVER (the Linux machine-id directory): one source of truth.
+_NEVER_DIRS = "|".join(re.escape(n) for n in ESP_NEVER if "/" not in n and "." not in n and n != "loader")
+EFI_LIKE = re.compile(r"(^|/)(EFI|OC|BOOT|BIOS|loader|Volumes|efi|%s)(/|$)|(^|/)limine" % _NEVER_DIRS, re.I)
 # A literal component after an unknown part inside a protected root that names an ESP or never-touch path.
-NEVER_COMPONENT = re.compile(r"^(EFI|OC|OC\.\w+|BOOT|loader|Linux|arch|limine.*|666a6cbfa3c24f47a6865da2e07f2d64)$",
-                             re.I)
+NEVER_COMPONENT = re.compile(r"^(EFI|OC|OC\.\w+|BOOT|loader|Linux|arch|limine.*|%s)$" % _NEVER_DIRS, re.I)
 # Concrete protected roots (with * for a user-name component), for globs and ancestor checks.
 PROT_ROOTS = list(ESP_INTERNAL_MOUNTS) + list(ESP_UNKNOWN) + [
     "/Volumes/BIOS", "/run/media/*/BIOS", "/media/*/BIOS", "/System", "/Library/Extensions", "/Library/LaunchDaemons",
@@ -239,6 +241,9 @@ def _match_close(c, i):
         elif ch == "`":
             i = _backtick_end(c, i + 1) + 1
             continue
+        elif c.startswith("((", i) and _arith_end(c, i) is not None:
+            i = _arith_end(c, i) + 1
+            continue
         elif c.startswith("<<", i) and not c.startswith("<<<", i):
             j = i + 2
             strip = c.startswith("-", j)
@@ -261,6 +266,31 @@ def _match_close(c, i):
                 return i
         i += 1
     return len(c)
+
+
+def _arith_end(c, i):
+    """For `((` at c[i]: index of the closing `))` when it is an arithmetic command/expansion, else None (then it is
+    nested subshells, like bash decides). Quote aware; `<<` inside is a shift, never a heredoc."""
+    depth, j, n = 0, i, len(c)
+    while j < n:
+        ch = c[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch in "'\"":
+            k = c.find(ch, j + 1)
+            if k < 0:
+                return None
+            j = k + 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 1:
+                return j + 1 if c.startswith(")", j + 1) else None
+        j += 1
+    return None
 
 
 def _backtick_end(c, i):
@@ -338,6 +368,11 @@ def lex(c):
             while i < n and c[i] != "\n":
                 i += 1
             continue
+        if word is None and c.startswith("((", i) and _arith_end(c, i) is not None:
+            j = _arith_end(c, i)
+            toks.append(("W", _arith_word(c[i + 2:j - 1])))
+            i = j + 1
+            continue
         # redirection: [digits]op, &>, &>>; only at a word start or after an all-digit word
         if ch in "<>" or (ch == "&" and c.startswith("&>", i)):
             if word is not None and not re.match(r"^\d+$", word.text) or (word is not None and word.quoted):
@@ -379,6 +414,30 @@ def lex(c):
     return toks
 
 
+def _arith_word(body):
+    """A `(( ... ))` command as one word "((" whose command substitutions ($(...), backticks) are kept for checking."""
+    w, k = Word(), 0
+    w.parts.append("((")
+    while k < len(body):
+        if body.startswith("$((", k):
+            k += 3
+        elif body.startswith("$(", k):
+            j = _match_close(body, k + 2)
+            if j >= len(body):
+                raise ValueError("unclosed $( in (( ))")  # unparseable: blocked (fail closed)
+            _sub(w, body[k + 2:j])
+            k = j + 1
+        elif body[k] == "`":
+            j = _backtick_end(body, k + 1)
+            if j >= len(body):
+                raise ValueError("unclosed backtick in (( ))")
+            _sub(w, body[k + 1:j])
+            k = j + 1
+        else:
+            k += 2 if body[k] == "\\" else 1
+    return w
+
+
 def _lex_word(c, i):
     """Lex one word starting at c[i] (used for redirection targets)."""
     if i >= len(c) or c[i] in " \t\n;&|()<>":
@@ -413,7 +472,8 @@ def _lex_into(c, i, w):
                 i += 2
             elif c.startswith("$((", i):
                 w.parts.append(SUBC)  # arithmetic: an unknown value
-                i = _match_close(c, i + 2) + 1
+                e = _arith_end(c, i + 1)
+                i = (e if e is not None else _match_close(c, i + 2)) + 1
             elif c.startswith("$(", i):
                 j = _match_close(c, i + 2)
                 _sub(w, c[i + 2:j])
@@ -432,7 +492,19 @@ def _lex_into(c, i, w):
         return i + 1
     if c.startswith("$((", i):
         w.parts.append(SUBC)  # arithmetic: an unknown value
-        return _match_close(c, i + 2) + 1
+        e = _arith_end(c, i + 1)
+        return (e if e is not None else _match_close(c, i + 2)) + 1
+    if c.startswith("$'", i):  # ANSI-C quoting: never decoded, the value is unknown
+        j = i + 2
+        while j < n and c[j] != "'":
+            j += 2 if c[j] == "\\" else 1
+        w.quoted = True
+        w.parts.append(UNK)
+        w.parts.append(c[i + 2:j].replace("$", LIT))
+        return j + 1
+    if c.startswith('$"', i):  # locale translation: unknown value, the string itself is lexed next
+        w.parts.append(UNK)
+        return i + 1
     if c.startswith("$(", i):
         j = _match_close(c, i + 2)
         _sub(w, c[i + 2:j])
@@ -593,7 +665,6 @@ class Ctx(object):
         self.remote = remote
         self.stack = [set(s) for s in (stack or [])]
         self.vars = dict(vars_ or {})
-        self.abs_cd = False
 
     def copy(self):
         return Ctx(self.cwds, self.remote, self.stack, self.vars)
@@ -603,6 +674,55 @@ class Ctx(object):
         for d in dirs:
             c.cwds = {resolve_dir(d, w, self.remote) for w in c.cwds}
         return c
+
+
+# Names whose static resolution needs them unassigned: $HOME, $PWD, and the git work-tree inputs of
+# `$(git rev-parse --show-toplevel)`. Any mention other than a `$NAME` reference (assignment, export, for/read/select
+# target, env prefix, `git config core.worktree`) anywhere in the command makes them unknown.
+SPECIAL_NAMES = ("HOME", "PWD", "GIT_DIR", "GIT_WORK_TREE", "core.worktree")
+SPECIAL_MENTIONED = set()
+
+
+NAME_SETTERS = {"declare", "typeset", "read", "export", "local", "readonly"}
+
+
+def scan_special(c, depth=0):
+    """Mark SPECIAL_NAMES mentioned in the lexed words (after quote removal, so `"HO"ME=x` counts), recursing into
+    substitutions and shell strings. A name setter (declare, typeset, read, export, local, printf -v) with a quoted
+    or dynamic name marks them all: the name it sets is unknown."""
+    if depth > MAX_NEST:
+        SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # too deep to tell: all unknown
+        return
+    setter = None
+    for t in lex(c):
+        if t[0] == "OP":
+            setter = None
+            continue
+        w = t[1] if t[0] == "W" else t[2]
+        if w is None:
+            continue
+        for body in w.subs:
+            scan_special(body, depth + 1)
+        text = w.text.replace(LIT, "$")
+        bare = re.sub(r"\$\{?(?:HOME|PWD|GIT_DIR|GIT_WORK_TREE)\b", "", text)
+        for name in SPECIAL_NAMES:
+            if re.search(r"(?<![\w.])%s(?![\w.])" % re.escape(name), bare, re.I if "." in name else 0):
+                SPECIAL_MENTIONED.add(name)
+        if t[0] != "W":
+            continue
+        if setter is True and not text.startswith("-") and not re.match(r"^[A-Za-z_]\w*(=|\[|$)", w.text):
+            SPECIAL_MENTIONED.update(SPECIAL_NAMES)  # quoted or dynamic name
+        base = os.path.basename(text)
+        if setter is None and base in NAME_SETTERS:
+            setter = True
+        elif setter is None and base == "printf":
+            setter = "printf"
+        elif setter == "printf" and text.startswith("-v"):
+            setter = True
+            if len(text) > 2 and not re.match(r"^[A-Za-z_]\w*$", w.text[2:]):
+                SPECIAL_MENTIONED.update(SPECIAL_NAMES)
+        if w.quoted and re.search(r"\s", text):
+            scan_special(w.text.replace(LIT, "$"), depth + 1)  # a shell string (`sh -c '...'`, eval)
 
 
 def expand(w, ctx):
@@ -617,14 +737,14 @@ def expand(w, ctx):
         name = m.group(1) or m.group(2)
         if name and name in ctx.vars:
             return ctx.vars[name]
+        if name in ("HOME", "PWD") and name in SPECIAL_MENTIONED:
+            return UNK  # the command may assign it (for/read/select, env prefix, ...)
         if name == "HOME":
             return "~" if ctx.remote else os.path.expanduser("~")
         if name == "PWD":
             only = list(ctx.cwds)
             return only[0] if len(only) == 1 and only[0] is not None else UNK
-        if not name and m.group(0) == "$":
-            return "$"
-        return UNK
+        return UNK  # also a lone unquoted `$` (e.g. the start of `$'...'`)
     return re.sub(r"\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)|\$\{[^}]*\}|\$[0-9#?@*$!-]|\$", var, s)
 
 
@@ -633,6 +753,10 @@ def _toplevel(ctx):
     only = list(ctx.cwds)
     if ctx.remote or len(only) != 1 or only[0] is None:
         return SUBC
+    git_env = ("GIT_DIR", "GIT_WORK_TREE")
+    if (any(n in ctx.vars or n in os.environ or n in SPECIAL_MENTIONED for n in git_env)
+            or "core.worktree" in SPECIAL_MENTIONED):
+        return SUBC  # the work tree may be redirected: unknown
     d = only[0]
     while True:
         if os.path.exists(os.path.join(d, ".git")):
@@ -685,39 +809,58 @@ def glob_roots(p):
     return out
 
 
-def brace_expand(w, limit=64):
-    """Shell brace expansion of {a,b} groups (sequences like {1..3} stay literal); the word itself past the limit."""
+BRACE_LIMIT, BRACE_MAX_LEN = 64, 4096
+
+
+def _brace_groups(w):
+    """One linear pass: (open, close, [top-level commas]) for every balanced `{...}`, in order of the open brace.
+    Unbalanced braces stay literal."""
+    stack, groups = [], []
+    for i, ch in enumerate(w):
+        if ch == "{":
+            stack.append([i, None, []])
+        elif ch == "}" and stack:
+            g = stack.pop()
+            g[1] = i
+            groups.append(g)
+        elif ch == "," and stack:
+            stack[-1][2].append(i)
+    return sorted((g for g in groups if g[2]), key=lambda g: g[0])
+
+
+def _brace_glob(w):
+    """The word with every outermost comma group replaced by `*` (linear): the fail-closed form."""
+    out, last = [], 0
+    for o, c, _ in _brace_groups(w):
+        if o >= last:
+            out.append(w[last:o] + "*")
+            last = c + 1
+    return "".join(out) + w[last:]
+
+
+def brace_expand(w, limit=BRACE_LIMIT):
+    """Shell brace expansion of {a,b} groups (sequences like {1..3} stay literal). Words without a comma group are
+    returned as they are. Past the limit or the length cap the word becomes a glob (each group -> `*`), which the
+    glob check treats as possibly matching a protected root (fail closed)."""
+    if "{" not in w or "," not in w:
+        return [w]
+    if len(w) > BRACE_MAX_LEN:
+        return [_brace_glob(w)]
+    if not _brace_groups(w):
+        return [w]
     done, todo = [], [w]
     while todo:
         x = todo.pop()
-        r = _brace_once(x)
-        if r is None:
+        groups = _brace_groups(x)
+        if not groups:
             done.append(x)
         else:
-            todo.extend(r)
+            o, c, commas = groups[0]
+            cuts = [o] + commas + [c]
+            todo.extend(x[:o] + x[p + 1:q] + x[c + 1:] for p, q in zip(cuts, cuts[1:]))
         if len(done) + len(todo) > limit:
-            return [w]
+            return [_brace_glob(w)]
     return done
-
-
-def _brace_once(w):
-    for i, ch in enumerate(w):
-        if ch != "{":
-            continue
-        depth, commas = 0, []
-        for j in range(i, len(w)):
-            if w[j] == "{":
-                depth += 1
-            elif w[j] == "}":
-                depth -= 1
-                if depth == 0:
-                    if commas:
-                        cuts = [i] + commas + [j]
-                        return [w[:i] + w[a + 1:b] + w[j + 1:] for a, b in zip(cuts, cuts[1:])]
-                    break
-            elif w[j] == "," and depth == 1:
-                commas.append(j)
-    return None
 
 
 def _resolve_one(t, cwd, remote):
@@ -785,6 +928,8 @@ def resolve(tgt, ctx):
     A target with an unknown part is checked as written, plus the _unknown_verdict rules."""
     out = []
     t = tgt
+    if not ctx.remote and _remote_home(t) and "HOME" in SPECIAL_MENTIONED:
+        t = UNK + t[1:]  # `~` follows $HOME, which the command may assign
     if is_unknown(t):
         if _unknown_verdict(t, ctx):
             out.append(UNKNOWN)
@@ -803,8 +948,8 @@ def resolve_dir(arg, cwd, remote):
     if arg == "-" or is_unknown(arg) or re.search(r"[$`*?\[]", arg):
         return None
     if arg.startswith("~"):
-        if not _remote_home(arg):
-            return None  # ~user: unknown
+        if not _remote_home(arg) or (not remote and "HOME" in SPECIAL_MENTIONED):
+            return None  # ~user, or $HOME may be assigned: unknown
         if not remote:
             arg = os.path.expanduser(arg)
     if not os.path.isabs(arg) and not _remote_home(arg):
@@ -958,22 +1103,40 @@ def writer_candidates(toks):
     return out
 
 
-def _option_values(toks):
-    """`opt=value` values and `-Xvalue` path suffixes (always checked: they may name a destination)."""
-    return [t for t in writer_candidates(toks) if t not in [x for x in toks[1:] if not x.startswith("-")]]
-
-
-# Options of the copy tools that take a separate value, and long options known to take none. A value-taking option
-# (short letter in a bundle, or a long option without "=" that is not a known boolean) makes the destination
-# ambiguous, so every path argument is checked.
-COPY_SHORT_VALUES = {"cp": "St", "gcp": "St", "install": "mogStBfNlhM", "ginstall": "mogStBfNlhM",
-                     "rsync": "eTBfM", "scp": "iPoFcSlJDX", "ditto": ""}
+# Copy-tool options: short letters that take a value (attached or next word), the subset whose value is a path the
+# tool writes, long options with a value (non-path / written path), and long options known to take none. Values are
+# consumed, so the destination stays the last operand. Unknown options, link-making copies (cp -s/-l, --link,
+# --symbolic-link, rsync --link-dest/--copy-dest/--compare-dest), install -d and --remove-source-files make the
+# destination ambiguous: then every path argument is checked.
+COPY_SHORT_VALUES = {"cp": "St", "gcp": "St", "install": "mogStBfNlhMT", "ginstall": "mogStBfNlhMT",
+                     "rsync": "eTBfM@", "scp": "iPoFcSlJDX", "ditto": ""}
+COPY_SHORT_PATHS = {"cp": "t", "gcp": "t", "install": "t", "ginstall": "t", "rsync": "T"}
+COPY_LONG_VALUES = {
+    "cp": {"suffix", "sparse", "no-preserve"},
+    "install": {"mode", "owner", "group", "suffix", "strip-program"},
+    "rsync": {"rsh", "exclude", "include", "filter", "files-from", "exclude-from", "include-from", "chmod", "chown",
+              "port", "rsync-path", "block-size", "max-size", "min-size", "max-delete", "timeout", "contimeout",
+              "bwlimit", "compress-level", "compress-choice", "zc", "checksum-choice", "cc", "usermap", "groupmap",
+              "sockopts", "iconv", "password-file", "out-format", "log-file-format", "protocol", "address",
+              "skip-compress", "remote-option", "suffix", "modify-window", "outbuf", "stop-at", "stop-after",
+              "max-alloc", "read-batch", "copy-as", "early-input", "info", "debug"},
+    "ditto": {"arch", "bom", "zlibCompressionLevel"},
+}
+COPY_LONG_PATHS = {"cp": {"target-directory"}, "install": {"target-directory"},
+                   "rsync": {"backup-dir", "temp-dir", "log-file", "partial-dir", "write-batch", "only-write-batch"}}
+COPY_LINKS = {"cp": "sl", "gcp": "sl"}
+# Short letters known to take no argument (GNU and BSD/macOS man pages). Any other letter has an uncertain arity:
+# the destination is then ambiguous. (install -S is a value in GNU, a flag in BSD: consuming it only adds checks.)
+COPY_SHORT_BOOL = {"cp": "abcdfHilLnNPpRrsTuvxXZ", "gcp": "abcdfHilLnNPpRrsTuvxXZ", "install": "bcCdDpsvUZ",
+                   "ginstall": "bcCdDpsvUZ", "rsync": "vqcarRbudlLkKHpEAXogDtUNOJSnWxyCFzPhi80s46Im",
+                   "scp": "346ABCpqrRTvO", "ditto": "hvVXcxzjk"}
+# Long options that never take an argument.
 COPY_LONG_BOOL = {
-    "cp": {"recursive", "archive", "verbose", "force", "interactive", "no-clobber", "preserve", "parents",
-           "dereference", "no-dereference", "link", "symbolic-link", "update", "one-file-system", "remove-destination",
-           "strip-trailing-slashes", "attributes-only", "no-target-directory", "copy-contents", "debug", "backup"},
-    "install": {"directory", "compare", "preserve-timestamps", "strip", "verbose", "backup", "no-target-directory",
-                "debug"},
+    "cp": {"recursive", "archive", "verbose", "force", "interactive", "no-clobber", "parents", "dereference",
+           "no-dereference", "one-file-system", "remove-destination", "strip-trailing-slashes", "attributes-only",
+           "no-target-directory", "copy-contents", "debug", "keep-directory-symlink", "help", "version"},
+    "install": {"directory", "compare", "preserve-timestamps", "strip", "verbose", "no-target-directory", "debug",
+                "preserve-context", "help", "version"},
     "rsync": {"archive", "recursive", "verbose", "delete", "delete-before", "delete-during", "delete-delay",
               "delete-after", "delete-excluded", "progress", "partial", "dry-run", "checksum", "compress",
               "human-readable", "stats", "itemize-changes", "update", "times", "perms", "owner", "group", "links",
@@ -981,41 +1144,71 @@ COPY_LONG_BOOL = {
               "whole-file", "sparse", "ignore-existing", "existing", "size-only", "quiet", "mkpath", "relative",
               "no-relative", "copy-links", "safe-links", "executability", "acls", "xattrs", "numeric-ids",
               "one-file-system", "prune-empty-dirs", "force", "ignore-times", "cvs-exclude", "from0", "protect-args",
-              "list-only", "no-motd", "omit-dir-times", "omit-link-times", "crtimes", "atimes", "backup", "info"},
+              "list-only", "no-motd", "omit-dir-times", "omit-link-times", "crtimes", "atimes", "backup",
+              "no-inc-recursive", "no-implied-dirs", "secluded-args", "fsync", "8-bit-output", "append-verify",
+              "ignore-errors", "ignore-missing-args", "delete-missing-args", "fuzzy", "blocking-io", "msgs2stderr",
+              "ipv4", "ipv6", "help", "version"},
     "scp": set(),
     "ditto": {"keepParent", "sequesterRsrc", "rsrc", "norsrc", "extattr", "noextattr", "qtn", "noqtn", "acl", "noacl",
               "persistRootless", "nopersistRootless", "clone", "noclone", "hfsCompression", "nohfsCompression",
-              "preserveHFSCompression", "nopreserveHFSCompression"},
+              "preserveHFSCompression", "nopreserveHFSCompression", "nocache", "cache"},
 }
-COPY_LONG_BOOL["gcp"], COPY_LONG_BOOL["ginstall"] = COPY_LONG_BOOL["cp"], COPY_LONG_BOOL["install"]
+# GNU long options whose argument is optional: it can only be attached with `=`, never taken from the next word.
+COPY_LONG_OPTIONAL = {"cp": {"backup", "preserve", "reflink", "update", "context"}, "install": {"backup", "context"}}
+for _v in ("gcp", "ginstall"):
+    for _t in (COPY_LONG_BOOL, COPY_LONG_OPTIONAL, COPY_LONG_VALUES, COPY_LONG_PATHS):
+        _t[_v] = _t[_v[1:]]
 
 
 def copy_targets(verb, toks):
-    """Destination (last operand) plus option values when unambiguous, else every path argument."""
-    operands, ambiguous, end = [], False, False
-    shorts, longs = COPY_SHORT_VALUES.get(verb, ""), COPY_LONG_BOOL.get(verb, set())
-    for tok in toks[1:]:
-        if not end and tok == "--":
+    """Destination (last operand) plus path-valued option values; every path argument when ambiguous."""
+    sv, sp = COPY_SHORT_VALUES.get(verb, ""), COPY_SHORT_PATHS.get(verb, "")
+    lv, lp = COPY_LONG_VALUES.get(verb, set()), COPY_LONG_PATHS.get(verb, set())
+    longs, links = COPY_LONG_BOOL.get(verb, set()), COPY_LINKS.get(verb, "")
+    optional, sbool = COPY_LONG_OPTIONAL.get(verb, set()), COPY_SHORT_BOOL.get(verb, "")
+    operands, paths, tdir, ambiguous, end, i = [], [], False, False, False, 1
+    while i < len(toks):
+        tok = toks[i]
+        i += 1
+        if end or tok == "-" or not tok.startswith("-"):
+            operands.append(tok)
+            continue
+        if tok == "--":
             end = True
             continue
-        if not end and tok.startswith("-") and tok != "-":
-            ambiguous = ambiguous or bool(operands)  # an option after the first operand
-            if tok.startswith("--"):
-                name = tok[2:].split("=", 1)[0]
-                if name.startswith("remove") or (verb not in ("rsync", "ditto") and name[:1] == "t"):
-                    ambiguous = True  # --remove-source-files, --target-directory (and abbreviations)
-                elif "=" not in tok and name not in longs:
-                    ambiguous = True  # takes a separate value, or unknown/abbreviated
-            else:
-                if any(ch in shorts for ch in tok[1:]):
-                    ambiguous = True
-                if verb in ("install", "ginstall") and "d" in tok[1:]:
-                    ambiguous = True  # install -d: every operand is a directory to create
+        if tok.startswith("--"):
+            name, eq, val = tok[2:].partition("=")
+            if name in lp or name in lv:
+                if not eq:
+                    val, i = (toks[i] if i < len(toks) else ""), i + 1
+                if name in lp:
+                    paths.append(val)
+                    tdir = tdir or name == "target-directory"
+            elif not (name in longs or (name in optional)) or name.startswith("remove"):
+                ambiguous = True  # unknown arity, abbreviated, link-making, --remove-source-files
             continue
-        operands.append(tok)
-    if ambiguous or len(operands) < 2:
-        return writer_candidates(toks)
-    return [operands[-1]] + _option_values(toks)
+        for k in range(1, len(tok)):
+            ch = tok[k]
+            if ch in links or (verb in ("install", "ginstall") and ch == "d"):
+                ambiguous = True  # cp -s/-l make links to the sources; install -d creates every operand
+            if ch not in sv and ch not in sbool:
+                ambiguous = True  # a letter of uncertain arity
+                break
+            if ch in sv:
+                val = tok[k + 1:]
+                if not val:
+                    val, i = (toks[i] if i < len(toks) else ""), i + 1
+                if ch in sp:
+                    paths.append(val)
+                    tdir = tdir or ch == "t"
+                break
+    if ambiguous:
+        return writer_candidates(toks) + paths
+    if tdir:
+        return paths  # -t DIR / --target-directory: every operand is a source
+    if len(operands) < 2:
+        return writer_candidates(toks) + paths
+    return [operands[-1]] + paths
 
 
 TAR_LONG = {  # GNU tar / bsdtar long options -> takes a separate value
@@ -1073,30 +1266,56 @@ def tar_targets(toks):
     return []  # no -f: the archive goes to stdout or the default tape device
 
 
-def script_file_targets(toks, value_opts, script_opts):
-    """File operands of sed/perl: skip option values; the first operand is the script unless -e/-f gave one."""
-    args, files, script_given, i = toks[1:], [], False, 0
+SED_SPEC = {"script": "ef", "value": "l", "rest": "", "digits": "", "long_script": ("expression", "file"),
+            "long_value": ("line-length",)}
+PERL_SPEC = {"script": "eE", "value": "IMm", "rest": "ixCdDF", "digits": "0l", "long_script": (), "long_value": ()}
+SUFFIX_RE = re.compile(r"^\.[\w~-][\w.~-]*$")  # a BSD sed -i suffix: `.bak`, never a path like ./x
+
+
+def script_file_targets(toks, spec, bsd_i):
+    """File operands of sed/perl, parsing option bundles letter by letter: a script letter (-e/-f, perl -e/-E) takes
+    the rest of the bundle or the next word; perl -i/-x/-F/... take only the rest; -l/-0 digits. sed -i: the rest of
+    the bundle is the GNU suffix; a lone -i followed by '' or a `.suffix` word is BSD sed's suffix, which is still
+    checked as an operand (when unsure, check it). The first operand is the script unless one was given."""
+    args, files, suffixes, script_given, i = toks[1:], [], [], False, 0
     while i < len(args):
         a = args[i]
-        if a in script_opts or a.startswith(tuple(o + "=" for o in script_opts if o.startswith("--"))):
-            script_given = True
-            i += 1 if "=" in a else 2
-        elif a == "-i" and i + 1 < len(args) and (args[i + 1] == "" or args[i + 1].startswith(".")):
-            i += 2  # BSD sed -i '' / -i .bak
-        elif a in value_opts:
-            i += 2
-        elif a.startswith("-") and a != "-" and not a.startswith("--"):
-            if a[-1] in "".join(o[1:] for o in script_opts if len(o) == 2):  # bundled -ne 'script', -pe 'code'
-                script_given = True
-                i += 2
-            else:
-                i += 1
-        elif a.startswith("--"):
-            i += 1
-        else:
+        i += 1
+        if a == "--":
+            files.extend(args[i:])
+            break
+        if a.startswith("--"):
+            name, eq, _ = a[2:].partition("=")
+            if name in spec["long_script"] or name in spec["long_value"]:
+                script_given = script_given or name in spec["long_script"]
+                i += 0 if eq else 1
+            continue
+        if not a.startswith("-") or a == "-":
             files.append(a)
-            i += 1
-    return files if script_given else files[1:]
+            continue
+        k = 1
+        while k < len(a):
+            ch = a[k]
+            if ch in spec["script"] or ch in spec["value"]:
+                script_given = script_given or ch in spec["script"]
+                if k + 1 == len(a):
+                    i += 1  # the value is the next word
+                break
+            if ch in spec["rest"]:
+                break
+            if ch in spec["digits"]:
+                k += 1
+                while k < len(a) and re.match(r"[0-9a-fA-FxX]", a[k]):
+                    k += 1
+                continue
+            if bsd_i and ch == "i":
+                if k + 1 == len(a) and i < len(args) and (args[i] == "" or SUFFIX_RE.match(args[i])):
+                    if args[i]:
+                        suffixes.append(args[i])  # maybe a file named like a suffix: checked anyway
+                    i += 1
+                break
+            k += 1
+    return suffixes + (files if script_given else files[1:])
 
 
 def unzip_targets(toks):
@@ -1239,10 +1458,10 @@ def command_targets(toks, ctx, env, depth):
     if verb == "plutil":
         return [(a, "Bash write", ctx) for a in plutil_targets(toks, args)]
     if verb in ("sed", "gsed"):
-        files = script_file_targets(toks, {"-l", "--line-length"}, {"-e", "-f", "--expression", "--file"})
+        files = script_file_targets(toks, SED_SPEC, True)
         return [(a, "Bash write", ctx) for a in files] if conditional["sed"] else []
     if verb == "perl":
-        files = script_file_targets(toks, {"-I", "-M", "-m"}, {"-e", "-E"})
+        files = script_file_targets(toks, PERL_SPEC, False)
         return [(a, "Bash write", ctx) for a in files] if conditional["perl"] else []
     if verb in conditional:
         return [(a, "Bash write", ctx) for a in args] if conditional[verb] else []
@@ -1308,7 +1527,8 @@ def apply_cd(toks, ctx, definite):
         new = ctx.stack.pop() if ctx.stack else {None}
     elif not args:
         if verb == "cd":
-            new = {"~" if ctx.remote else os.path.realpath(os.path.expanduser("~"))}
+            new = {"~" if ctx.remote else (None if "HOME" in SPECIAL_MENTIONED else
+                                             os.path.realpath(os.path.expanduser("~")))}
         else:
             new = {None}  # pushd without a directory swaps the top two stack entries
     else:
@@ -1322,7 +1542,7 @@ def _assign_value(raw, w, ctx):
     """Expanded value of an assignment word NAME=value (tilde expanded like the shell does)."""
     v = expand(raw.split("=", 1)[1], ctx)
     if v.startswith("~") and not ctx.remote and (v == "~" or v.startswith("~/")):
-        v = os.path.expanduser("~") + v[1:]
+        v = (UNK if "HOME" in SPECIAL_MENTIONED else os.path.expanduser("~")) + v[1:]
     return v
 
 
@@ -1369,9 +1589,6 @@ def eval_simple(cmd, ctx, depth, certain):
     if toks[0] in CD_VERBS:
         definite = certain and not keyword_led and not chdirs
         apply_cd(toks, ctx, definite)
-        args = [a for a in toks[1:] if not a.startswith("-")]
-        ctx.abs_cd = (definite and toks[0] == "cd" and len(args) == 1 and os.path.isabs(args[0])
-                      and None not in ctx.cwds)
         return
     cctx = ctx.chdir(chdirs)
     inner = shell_c_string(toks)
@@ -1408,20 +1625,18 @@ def eval_list(items, ctx, depth):
 def eval_andor(andor, ctx, depth, background):
     """In `a && b && c` each element runs only if the previous succeeded, so a cd or assignment applies to the rest of
     the && chain. After `||`, at the end of the list (a cd can fail; `;` does not stop) and for background jobs, the
-    earlier cwds stay candidates; assignments behind `&&`/`||` become unknown afterwards if they changed a value."""
+    earlier cwds stay candidates; assignments behind `&&`/`||` become unknown afterwards if they changed a value.
+    No cd (absolute, existing, local or remote) drops the old cwds beyond its `&&` chain."""
     seen = set(ctx.cwds)
     start_vars = dict(ctx.vars)
     late = set()
     for k, (pipe, op) in enumerate(andor):
         if op == "||":
-            ctx.cwds |= seen
+            ctx.cwds |= seen  # an earlier cd may have failed
         before = dict(ctx.vars)
-        ctx.abs_cd = False
         eval_pipeline(pipe, ctx, depth, certain=not background)
         if k > 0 or background:
             late |= {n for n in ctx.vars if ctx.vars.get(n) != before.get(n)}
-        if k == 0 and ctx.abs_cd and len(andor) > 1 and andor[1][1] == "&&" and not background:
-            seen = set()  # a definite `cd /abs &&` at the head of an && chain: the old cwds are dropped
         seen |= ctx.cwds
     ctx.cwds |= seen
     for n in late:
@@ -1462,6 +1677,8 @@ def check_command(c, ctx, depth=0):
     _test_fault("check_command")
     if depth > MAX_NEST:
         raise ValueError("command nesting deeper than %d" % MAX_NEST)
+    if depth == 0:
+        scan_special(c)  # recursive itself: substitutions and shell strings
     eval_list(parse(lex(c)), ctx, depth)
 
 

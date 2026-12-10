@@ -22,8 +22,11 @@ def write(path, cwd=None):
 
 CASES = [
     (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/'), 0, "backup copy from ESP (destination unambiguous)"),
-    (bash('cp -t temp/ "/Volumes/NO NAME/EFI/OC/config.plist"'), 2, "cp -t: ambiguous, sources checked"),
-    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/ -v'), 2, "option after operands: sources checked"),
+    (bash('cp -t temp/ "/Volumes/NO NAME/EFI/OC/config.plist"'), 0, "cp -t DIR: the operands are sources"),
+    (bash('cp -t "/Volumes/NO NAME/EFI/OC" x'), 2, "cp -t DIR is the destination"),
+    (bash('cp "/Volumes/NO NAME/EFI/OC/config.plist" temp/ -v'), 0, "known option after operands: still a source"),
+    (bash('cp --frobnicate "/Volumes/NO NAME/EFI/OC/config.plist" temp/'), 2, "unknown option: sources checked"),
+    (bash("(( `cp a /Volumes/BIOS/y ))"), 2, "unparseable (( )) body blocks"),
     (bash('mv "/Volumes/NO NAME/EFI/OC/x" temp/'), 2, "mv modifies its source"),
     (bash('cat "/Volumes/NO NAME/EFI/OC/config.plist" > temp/config.plist'), 0, "read ESP with cat"),
     (bash('cp x.efi "/Volumes/NO NAME/EFI/BOOT/BOOTX64.EFI"'), 2, "write Limine"),
@@ -268,10 +271,69 @@ BYPASS = [
     (bash("rsync --partial-dir /boot/EFI/p src dst"), "rsync --partial-dir"),
     (bash("rsync --log-file /Volumes/BIOS/log src dst"), "rsync --log-file"),
     (bash("rsync --write-batch /boot/b src dst"), "rsync --write-batch"),
-    (bash('cp -S .bak "/Volumes/NO NAME/EFI/OC/x" b'), "cp -S makes sources checked"),
-    (bash('cp --suffix .bak "/Volumes/BIOS/x" b'), "cp --suffix makes sources checked"),
+    (bash('cp -S .bak x "/Volumes/NO NAME/EFI/OC/x"'), "cp -S value consumed, destination checked"),
+    (bash('cp --suffix .bak x "/Volumes/BIOS/x"'), "cp --suffix value consumed, destination checked"),
     # Nits: $HOME, $PWD.
     (bash('cp x "$PWD/limine.conf"', cwd="/boot"), "$PWD in the ESP"),
+    # Round 4 (S1): `cd /abs &&` drops old cwds only for a local, existing directory and only inside its chain.
+    (bash("cd /nonexistent-ryz && ls; cp x EFI/OC/y", cwd="/boot"), "failed abs cd: old cwd after the chain"),
+    (bash("cd /boot; cd /tmp/nonexistent-ryz && ls; rm -rf EFI"), "pre-chain cwds merged back"),
+    (bash("cd /tmp && ls; cp x EFI/OC/y", cwd="/boot"), "existing abs cd: old cwd after the chain"),
+    (bash("ssh mac 'cd /Volumes/BIOS; cd /private/tmp && ls; cp x EFI/OC/y'"), "remote abs cd never drops"),
+    # Round 4 (S2): copy option values consumed; path-valued ones checked.
+    (bash("rsync -a --backup-dir=/boot/x src/ dst/"), "rsync --backup-dir= in the ESP"),
+    (bash("rsync -a src/ /boot/EFI/"), "rsync destination in the ESP"),
+    (bash("rsync -a --exclude .DS_Store src/ /boot/EFI/"), "rsync --exclude value consumed, destination checked"),
+    (bash("scp -o HostKeyAlias=h x /Volumes/BIOS/y"), "scp -o value consumed, destination checked"),
+    # Round 4 (12): link-making copies check every argument.
+    (bash("cp -s /boot/limine.conf l && echo x > l"), "cp -s links to the source"),
+    (bash("cp -al /boot/EFI backups-local/esp/"), "cp -l hard links to the source"),
+    (bash("cp --symbolic-link /Volumes/BIOS/EFI/OC/x l"), "cp --symbolic-link"),
+    (bash("rsync -a --link-dest=/boot/EFI src/ dst/"), "rsync --link-dest"),
+    (bash("rsync -a --copy-dest /boot/EFI src/ dst/"), "rsync --copy-dest"),
+    # Round 4 (S3): arithmetic is not a heredoc.
+    (bash("(( n = 1 << 4 ))\ncp a /Volumes/BIOS/y"), "(( << )) is a shift"),
+    (bash("echo $(( 1 << 4 ))\ncp a /Volumes/BIOS/y"), "$(( << )) is a shift"),
+    (bash("x=$( (( n = 1 << 4 )); echo ok)\ncp a /Volumes/BIOS/y"), "(( << )) inside $(...)"),
+    (bash("(( $(cp a /Volumes/BIOS/y) ))"), "substitution inside (( ))"),
+    # Round 4 (sed/perl): attached scripts and the BSD suffix heuristic.
+    (bash("sed -i -e's/x/y/' /boot/limine.conf"), "sed attached -e script"),
+    (bash("perl -pi -es/a/b/ /boot/limine.conf"), "perl attached -e script"),
+    (bash("sed -e s/a/b/ -i ./limine.conf", cwd="/boot"), "sed -i ./file is not a suffix"),
+    (bash("sed -i .bak s/a/b/ limine.conf", cwd="/boot"), "BSD sed -i .bak"),
+    (bash("sed -ni.bak -f /tmp/s.sed /boot/limine.conf"), "sed bundle with attached suffix"),
+    # Round 4 ($HOME/$PWD assigned).
+    (bash("for HOME in /boot; do cp x $HOME/limine.conf; done"), "$HOME as a for target"),
+    (bash("read PWD < /tmp/p; cp x $PWD/EFI/OC/y"), "$PWD as a read target"),
+    (bash("HOME=/boot sh -c 'cp x $HOME/limine.conf'"), "$HOME from an env prefix"),
+    (bash("HOME=/boot; cp x ~/limine.conf"), "~ follows an assigned $HOME"),
+    # Round 4 (git toplevel redirected).
+    (bash("export GIT_WORK_TREE=/boot; cp x $(git rev-parse --show-toplevel)/EFI/OC/y"), "GIT_WORK_TREE set"),
+    (bash("git config core.worktree /boot; cp x $(git rev-parse --show-toplevel)/limine.conf"), "core.worktree"),
+    # Round 4 (11): $'...' and $"..." are unknown values.
+    (bash("cp x $'/boot/limine.conf'"), "ANSI-C quoted target"),
+    (bash("cd /boot && cp x $'\\x45FI'/OC/y"), "ANSI-C quoted component in the ESP"),
+    (bash('cp x $"/Volumes/BIOS/y"'), "locale-quoted target"),
+    # Round 4 (13): copy option arity; a misread value must not shift the destination.
+    (bash("rsync -a src/ /boot/EFI/ --info progress2"), "rsync --info takes a value"),
+    (bash("rsync -a src/ /boot/EFI/ --debug ALL"), "rsync --debug takes a value"),
+    (bash("cp x /boot/EFI/y --sparse always"), "cp --sparse takes a value"),
+    (bash("cp x /boot/EFI/y --no-preserve mode"), "cp --no-preserve takes a value"),
+    (bash("cp a /Volumes/BIOS/x -Q b"), "unknown short letter: every operand checked"),
+    # Round 4 (14): substitutions inside (( )).
+    (bash("(( `cp a /Volumes/BIOS/y` ))"), "backticks inside (( ))"),
+    # Round 4 (15): names set through quoting or a dynamic name.
+    (bash('export "HO"ME=/boot; cp x $HOME/limine.conf'), "quoted HOME name"),
+    (bash('n=HO; read "${n}ME" < /tmp/p; cp x $HOME/limine.conf'), "read with a dynamic name"),
+    (bash('printf -v "$v" /boot; cp x $PWD/limine.conf'), "printf -v with a dynamic name"),
+    (bash('declare "$v"=/boot; cp x $(git rev-parse --show-toplevel)/limine.conf'), "declare dynamic: toplevel"),
+    (bash("sh -c 'HOME=/boot; cp x $HOME/limine.conf'"), "HOME assigned inside sh -c"),
+    # Round 4 (abs cd): a later || runs where the head cd may have failed; remote cd never drops.
+    (bash("cd /tmp && false || cp x EFI/OC/y", cwd="/boot"), "|| after an abs cd"),
+    (bash("ssh mac 'cd /Volumes/BIOS; cd /tmp && ls || cp x EFI/OC/y'"), "remote abs cd, then ||"),
+    # Round 4 (braces): past the cap a word is a glob.
+    (bash("cp x /{%s,boot}/limine.conf" % ",".join("a%d" % k for k in range(80))), "brace cap: glob, fails closed"),
+    (bash("cp x /{a,b}{c,d}{e,f}{g,h}{i,j}{k,l}{m,n}/EFI/OC/y"), "brace product past the cap"),
 ]
 
 _SRV = "/srv/x/Projects/Ryzentosh/feat-foo"  # any non-protected absolute path (no home paths in commits)
@@ -328,6 +390,19 @@ ALLOWED = [
     bash('cp -R /boot/EFI "backups-local/esp-$(date +%F)/EFI"'), bash('cp a "staging/EFI/OC/Kexts/$name"'),
     bash("for k in A B; do cp -R build/$k.kext staging/EFI/OC/Kexts/$k.kext; done"),
     bash("mkdir -p /tmp/stage-$$/EFI/OC"), bash("cp r.md /boot/RYZENTOSH-BRIDGE/outbox/$T/r.md"),
+    # Round 4: backup forms with option values, link-free copies, arithmetic, sed/perl bundles, braces.
+    bash('scp -q -r -o HostKeyAlias=h -i ~/.ssh/k ryzentosh-mac:"/Volumes/BIOS/EFI/OC" backups-local/usb/'),
+    bash('rsync -avz -e ssh ryzentosh-mac:"/Volumes/NO NAME/EFI/OC/" backups-local/esp/'),
+    bash("rsync -a --exclude .DS_Store /boot/EFI/ backups-local/esp/"), bash("cp -a /boot/EFI backups-local/esp/"),
+    bash("rsync -a --filter '- .Trash*' --chmod u+w /boot/EFI/ backups-local/esp/"),
+    bash('cp -S .bak "/Volumes/NO NAME/EFI/OC/x" b'), bash("cd /tmp && cp x EFI/OC/y", cwd="/boot"),
+    bash("(( n = 1 << 4 ))\necho ok > /tmp/n"), bash("echo $(( 1 << 4 )) > /tmp/n"),
+    bash("sed -i '' s/a/b/ docs/x.md"), bash("perl -0777 -pi -e 's/a/b/' docs/x.md"), bash("sed -i.bak -n p f"),
+    bash("cp x /tmp/{%s}" % ",".join("a%d" % k for k in range(200))), bash("cp x {a,b}.txt"),
+    bash("echo $HOME > /tmp/h"), bash("cp a b && cp c d"), bash('read -r line < /tmp/x; cp x "$HOME/tmp/y"'),
+    bash("cp --sparse=always --preserve=mode /boot/EFI/x backups-local/esp/"),
+    bash("rsync -a --info=progress2 /boot/EFI/ backups-local/esp/"), bash("cp -R --backup /boot/EFI backups-local/"),
+    bash("cd /Volumes/BIOS && cp x /tmp/y", cwd="/tmp"),
     bash("sed -i '/boot/d' docs/x.md"), bash("sed -i -e '/efi/d' f"), bash("sed -i '' 's#/Volumes/BIOS#X#' docs/x.md"),
     bash("perl -pi -e 's#/boot/EFI#x#' docs/x.md"), bash("cd /tmp && tar -xzf /tmp/esp.tgz"),
     bash("tar -C /tmp/x -xzf a.tgz"), bash("rsync -av src/ dst/"), bash('cp -Rp "/Volumes/NO NAME/EFI/OC" backups-local/oc'),
@@ -397,6 +472,16 @@ class GuardPaths(unittest.TestCase):
             with self.subTest(raw[:40]):
                 p = run([PY, str(HOOK)], REPO, inp=raw)
                 self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_large_brace_words_are_linear(self):
+        # Unbalanced or huge brace words once took ~47 s on a 40 KB argument; each must finish well under 1 s.
+        import time
+        for arg in ("{" * 40000, "{a," * 13000, "{a,b}" * 8000, "x{" * 20000 + "}"):
+            with self.subTest(arg[:12]):
+                t0 = time.monotonic()
+                p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("touch /tmp/" + arg)))
+                self.assertLess(time.monotonic() - t0, 1.0)
+                self.assertNotIn("guard error", p.stderr)
 
     def test_destructive_message_scopes_prefix(self):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("diskutil " + "eraseVolume FAT32 X disk9s1")))

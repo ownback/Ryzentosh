@@ -35,7 +35,10 @@ class TesterGate(unittest.TestCase):
         path = self.transcript(tool_use("git status"), tool_use("cat tests/x.py"), "not json",
                                tool_use("python3 -m unittest", name="Write"), tool_use("grep -rn unittest docs/"),
                                tool_use("echo 'run make test later'"), tool_use("rg 'cargo test' -n"),
-                               tool_use("ssh mac 'grep -c kextstat notes.txt'"), tool_use("kextstat | head"))
+                               tool_use("ssh mac 'grep -c kextstat notes.txt'"),
+                               tool_use("cat > /tmp/notes <<'EOF'\nmake test\nkextstat\nEOF\necho done"),
+                               tool_use("git commit -F - <<-EOF\n\tpytest -q\n\tEOF"),
+                               tool_use("bash -lc 'grep -rn pytest docs/'"))
         out = self.gate(self.payload(path))
         self.assertEqual(out["decision"], "block")
         self.assertIn("Tester gate: no test run found", out["reason"])
@@ -49,7 +52,10 @@ class TesterGate(unittest.TestCase):
                     "xcodebuild -scheme X build", "make", "swift build", "cargo build", "timeout 600 make -C k",
                     "env FOO=1 python3 -m pytest", "bash -c 'tools/ci.sh'", "ssh mac 'kextstat | grep Ryz'",
                     "ssh mac 'kmutil showloaded'", "ssh mac 'log show --last 5m'", "ssh mac 'ioreg -l | head'",
-                    "ssh -p 22 mac 'sudo system_profiler SPDisplaysDataType'", "cd build && ninja"):
+                    "ssh -p 22 mac 'sudo system_profiler SPDisplaysDataType'", "cd build && ninja",
+                    "kextstat | head", "ioreg -l | grep Ryz", "sudo kmutil showloaded", "log show --last 5m",
+                    "system_profiler SPDisplaysDataType", "bash -lc 'make test'", "zsh -ic 'tools/ci.sh'",
+                    "cat <<EOF > /tmp/x\nnotes\nEOF\nmake test", "(( n = 1 << 4 ))\nmake"):
             with self.subTest(cmd):
                 path = self.transcript(tool_use("ls"), tool_use(cmd))
                 self.assertIsNone(self.gate(self.payload(path)))

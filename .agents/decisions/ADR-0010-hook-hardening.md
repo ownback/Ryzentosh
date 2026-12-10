@@ -19,10 +19,12 @@
   - base64 and eval-of-data (`eval "$(…)"`, decoded payloads);
   - unicode separators and zero-width characters;
   - `CDPATH`;
-  - `GIT_WORK_TREE`/`GIT_DIR` inherited from the outer environment;
+  - `GIT_WORK_TREE`/`GIT_DIR` inherited from the outer environment for git write commands (the toplevel emulation already turns unknown when they are set);
   - script files and make recipes;
   - variables that are not literal assignments in the same command (inherited, `read`, loops), and assignments that may not run (a known value becomes unknown);
-  - heredocs fed to shells (`bash <<EOF … EOF`), `$'…'` ANSI-C quoting, and `$(…)` inside unquoted heredoc bodies;
+  - heredocs fed to shells (`bash <<EOF … EOF`) and `$(…)` inside unquoted heredoc bodies;
+  - `$'…'` ANSI-C and `$"…"` locale quoting: decoded only as unknown (never decoded);
+  - an unknown variable whose value contains `..` or `/` under a known, non-protected directory (S1 trade-off: deliberate, keeps backup/staging forms usable);
   - relative targets inside `find -exec`/`xargs` commands when the cwd is on an ESP;
   - a prompt-injected agent deliberately evading the guard.
 - **What still holds against the residuals:**
@@ -38,13 +40,14 @@
    - **Lexing and parsing:** a quote-aware lexer and parser. Operators and redirections count only when unquoted. Heredoc bodies (`<<EOF`, `<<'EOF'`, `<<-EOF`) are skipped, including inside `$(…)` when finding its closing paren, so `git commit -m "$(cat <<'EOF' … EOF)"` with quotes or parens in the body parses correctly. Function bodies (`f() { …; }`, `function f { …; }`) are checked in place.
    - **Base directory:** relative targets resolve against the hook input `cwd`, which follows `cd` between calls (fallback `os.getcwd()`).
    - **Set of possible cwds:**
-     - A `cd`/`pushd`/`popd` applies to the rest of its `&&` chain. A definite `cd /abs` at the head of an `&&` chain drops the old cwds.
-     - After `||`, `;`, the end of the list, a pipeline, a background job or an `if`/`while` condition, the earlier cwds stay candidates: a failed cd leaves the shell where it was. Every candidate is checked.
+     - A `cd`/`pushd`/`popd` applies to the rest of its `&&` chain: inside the chain only its new directory counts, because the chain stops if the cd fails.
+     - After `||`, `;`, a newline, the end of the list, a pipeline, a background job or an `if`/`while` condition, the earlier cwds stay candidates: a failed cd leaves the shell where it was. Every candidate is checked. This holds for every cd, `cd /abs` to an existing directory included, locally and over ssh (the round-3 "abs cd drops the old cwds" exception is gone).
      - `( … )` never changes the outer cwd, and a group's redirections resolve against the cwd outside the group.
    - **Symlinks:** every target is checked normalised and via `os.path.realpath`.
    - **Variables:**
      - Literal assignments in the same command (`V=…`, `export V=…`) are expanded in targets and cd arguments, and `X=$(mktemp …)` is a temp path.
-     - `$HOME`, `$PWD` (from a single known cwd) and `$(git rev-parse --show-toplevel)` (walk up to `.git`, no git process) resolve too.
+     - `$HOME`/`~`, `$PWD` (from a single known cwd) and `$(git rev-parse --show-toplevel)` (walk up to `.git`, no git process) resolve too, but only if the command never mentions the name other than as a `$NAME` reference (assignment, export, env prefix, for/read/select target). The check runs on lexed words after quote removal (`"HO"ME=`), recursing into substitutions and shell strings; a `declare`/`typeset`/`read`/`export`/`local`/`readonly`/`printf -v` with a quoted or dynamic name makes all of them unknown. The toplevel also needs `GIT_DIR`, `GIT_WORK_TREE` and `core.worktree` unset in the command and in the hook's environment. Otherwise the value is unknown.
+     - `$'…'`, `$"…"` and a lone unquoted `$` are unknown values.
      - Any other `$(…)`, backtick or unknown variable makes the value unknown.
      - An assignment behind `&&`/`||` becomes unknown after its list.
    - **Unknown directory or value:**
@@ -52,7 +55,8 @@
      - An unknown suffix behind a known, unprotected directory is allowed (`backups-local/esp-$(date +%F)/EFI`, `staging/EFI/OC/Kexts/$k.kext`, `/tmp/stage-$$/EFI/OC`), unless `..` follows the unknown part and the path names an ESP path.
      - Inside a protected root the path rules decide: an unknown component directly under an ESP root is blocked, while an unknown final part under `RYZENTOSH-BRIDGE/` is allowed. A later literal ESP or never-touch component, or any `..`, after the unknown part is blocked.
      - Other unknown targets stay allowed, so `cd "$dir" && make` keeps working.
-   - **Globs and braces:** brace groups (`{a,b}`) are expanded, and a glob that could expand into a protected root (`/Volumes/*/EFI/OC`, `/Vol*`) is checked as that root.
+   - **Globs and braces:** brace groups (`{a,b}`) are expanded (linear-time matching; words without a comma group are skipped), and a glob that could expand into a protected root (`/Volumes/*/EFI/OC`, `/Vol*`) is checked as that root. Past 64 expansions or 4096 characters a word fails closed: each brace group becomes `*` and the glob rule applies.
+   - **Arithmetic:** `(( … ))` and `$(( … ))` are arithmetic, so `<<` inside is a shift, not a heredoc. `$(…)` and backtick substitutions inside are still checked; an unclosed one blocks (guard error, fail closed).
    - **One-command directory changes:** `env -C`, `sudo -D` and `git -C` change one command's directory.
    - **git:** subcommands that write the work tree count as writes to it. This includes `--work-tree`, `-c core.worktree=` and `GIT_WORK_TREE`/`GIT_DIR` assigned in the command.
    - **Recursion:** `sh|bash|zsh|dash -c` strings (option values such as `-o pipefail` skipped), `eval`, `flock -c`, `env -S`, command and process substitutions, and ssh remote commands are parsed recursively. ssh's local redirections are checked locally, and wrappers before ssh are stripped.
@@ -60,11 +64,13 @@
    - **find and xargs:** `find -delete/-fprint/-exec/-execdir` and `xargs CMD` are checked: absolute targets, with `{}` meaning the find start paths.
    - **Wrappers:** sudo (also `--user X`), doas, env, nice, timeout, nohup, setsid, flock, ionice, stdbuf, time, busybox, caffeinate, command and exec are stripped. zsh `>!`/`>>!` count as redirections; a leading `//` is normalised to `/`.
    - **Copy sources:** reading from an ESP to back it up is core rollback workflow. The old "every argument, sources too" rule existed only because the destination can be ambiguous (code comment; no ADR states a read risk). Now:
-     - Copy tools (cp, install, rsync, scp, ditto) check only the last operand plus `=` option values when the destination is unambiguous: no `-t`/`--t…` option, no option that takes a separate value (e.g. rsync `--backup-dir`, `-T`/`--temp-dir`, `--partial-dir`, `--log-file`, `--write-batch`, `-e`; cp `-S`/`--suffix`; any unknown or abbreviated long option), no option after the first operand, and at least two operands. Otherwise they check every path argument. `ln` always checks every argument and option value.
+     - Copy tools (cp, install, rsync, scp, ditto) check the last operand. The values of known options are consumed (scp `-o/-i/-P/-F/-c/-l/-J/-S`, rsync `-e/--rsh/--exclude/--include/--filter/-f/--files-from/--chmod/--chown/--port`, cp `-S/--suffix`, and so on). Path-valued options are checked as write targets: `-t`/`--target-directory` (then every operand is a source), rsync `-T`/`--temp-dir`, `--backup-dir`, `--partial-dir`, `--log-file`, `--write-batch`.
+     - Arity comes from the man pages (GNU and BSD/macOS): a short letter or long option counts as a flag only if it never takes an argument (cp `--sparse`/`--no-preserve` and rsync `--info`/`--debug` take values; GNU optional `=`-only arguments such as `--preserve[=LIST]` never take the next word).
+     - Every path argument is checked when the destination is ambiguous: an option of uncertain arity (unknown or abbreviated long option, unlisted short letter), a link-making copy (cp `-s`/`-l`, `--link`, `--symbolic-link`; rsync `--link-dest`/`--copy-dest`/`--compare-dest`), `install -d`, or fewer than two operands. `ln` always checks every argument and option value.
      - Tools that modify their sources (mv, `rsync --remove-source-files`, `tar --remove-files`, tar extract) always check every argument.
      - tar create checks its `-f` archive. tar extract checks every argument plus the extraction directory (`-C`, else the cwd candidates). GNU long-option abbreviations (`--ext`, `--rem`, `--cr`) are resolved; an unknown or ambiguous long option is treated like extract.
      - unzip checks its `-d` directory and members, dd its `of=`, and `plutil -o` its output.
-     - `sed -i`/`perl -i` check only their file operands: the script (`-e`, `-f`, or the first operand) is not a path.
+     - `sed -i`/`perl -i` check only their file operands: the script (`-e`, `-f`, or the first operand) is not a path. Option bundles are parsed per letter, so attached scripts (`-e's/x/y/'`, `-es/a/b/`) and suffixes (`-i.bak`, perl `-pi`) are recognised. BSD `sed -i SUFFIX` takes the next word only if it is `''` or looks like `.bak` (never `./x`), and that word is still checked.
 3. **Protected mounts:**
    - The shared ESP on Linux is `/boot` (`findmnt`: vfat). `/boot` and `/efi` get the internal-ESP rules: only `RYZENTOSH-BRIDGE/` is directly writable, and Limine/loader paths are never writable.
    - The USB on Linux is `/run/media/*/BIOS` (or `/media/*/BIOS`), matched by pattern, so no user names are committed.
@@ -90,7 +96,7 @@
    - **Mac pending a zsh verification:** on Darwin the hook is a no-op unless `RYZ_TRIM_DARWIN=1`, because the bench Mac was unreachable.
 10. **`tester_gate.py`** (SubagentStop) acts only when `agent_type` is tester (or `*:tester`).
     - If the tester's transcript has no Bash command that executes a test, build or on-target check, it blocks once (`stop_hook_active` allows the second stop).
-    - Matching is on the command head after `&&`/`;`/`|`, assignments and wrappers, so a mention such as `grep -rn unittest docs/` does not count. Counted: `python -m unittest|pytest`, pytest, `tools/ci.sh`, make, xcodebuild, `swift build|test`, `cargo build|test`, ctest, `npm test`, `go test|build`, ninja, `cmake --build`. `sh -c` and `ssh '…'` are searched recursively, and inside ssh, kextstat, kmutil, ioreg, `log show|stream` and system_profiler also count.
+    - Matching is on the command head after `&&`/`;`/`|`, assignments and wrappers, so a mention such as `grep -rn unittest docs/` does not count. Counted: `python -m unittest|pytest`, pytest, `tools/ci.sh`, make, xcodebuild, `swift build|test`, `cargo build|test`, ctest, `npm test`, `go test|build`, ninja, `cmake --build`, and the on-target checks kextstat, kmutil, ioreg, `log show|stream` and system_profiler (locally and over ssh). `sh -c`, `bash -lc` and `ssh '…'` strings are searched recursively; heredoc body lines are ignored.
     - It fails open.
     - With `RYZ_HOOK_DEBUG` or `RYZ_HOOK_DEBUG_LOG` set, it logs input keys (never values) to `$RYZ_HOOK_DEBUG_LOG`, else to `logs-local/hook-debug.jsonl`.
 11. **Owner attention (#78 item 7):**

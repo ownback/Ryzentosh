@@ -5,9 +5,10 @@
 - Reads agent_transcript_path (JSONL) and looks for a Bash tool_use that actually executes a test, build or
   on-target check: the head of a simple command (after `&&`, `;`, `|`, VAR=value and wrappers such as sudo, env,
   timeout, nice, time) is python -m unittest|pytest, pytest, tools/ci.sh, make, xcodebuild, swift build|test,
-  cargo build|test, ctest, npm test, go test|build, ninja or cmake --build. `sh -c '...'` and `ssh <host> '...'` are
-  searched recursively; inside ssh, kextstat, kmutil, ioreg, log show|stream and system_profiler also count.
-  A mere mention (`grep -rn unittest docs/`) does not. None found: one block asking for the run or a reason.
+  cargo build|test, ctest, npm test, go test|build, ninja or cmake --build. On-target checks (kextstat, kmutil,
+  ioreg, log show|stream, system_profiler) count locally and over ssh. `sh -c '...'`, `bash -lc '...'` and
+  `ssh <host> '...'` are searched recursively; heredoc body lines are ignored. A mere mention
+  (`grep -rn unittest docs/`) does not count. None found: one block asking for the run or a reason.
 - Fails open: any error or missing field exits 0. With RYZ_HOOK_DEBUG or RYZ_HOOK_DEBUG_LOG set, the input keys
   (never values) are appended to $RYZ_HOOK_DEBUG_LOG, else logs-local/hook-debug.jsonl (gitignored).
 """
@@ -24,9 +25,27 @@ WRAPPERS = {"sudo", "doas", "env", "nice", "nohup", "time", "command", "exec", "
 ON_TARGET = {"kextstat", "kmutil", "ioreg", "system_profiler"}
 
 
+HEREDOC = re.compile(r"(?<![<\d])<<(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
+
+
+def _strip_heredocs(cmd):
+    """Drop heredoc body lines (`<<EOF ... EOF`, `<<-'EOF'`): their text is data, not commands."""
+    out, pending = [], []
+    for line in cmd.split("\n"):
+        if pending:
+            strip, delim = pending[0]
+            if (line.lstrip("\t") if strip else line) == delim:
+                pending.pop(0)
+            continue
+        out.append(line)
+        if "((" not in line:  # `(( n << 4 ))` is arithmetic
+            pending = [(bool(m.group(1)), m.group(3)) for m in HEREDOC.finditer(line)]
+    return "\n".join(out)
+
+
 def _segments(cmd):
     """Simple commands of a shell string as token lists (operators split, newlines treated as `;`)."""
-    lx = shlex.shlex(cmd.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
+    lx = shlex.shlex(_strip_heredocs(cmd).replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
     lx.whitespace_split = True
     seg = []
     for tok in lx:
@@ -74,8 +93,9 @@ def runs_tests(cmd, remote=False, depth=0):
             if k + 1 < len(a) and runs_tests(" ".join(a[k + 1:]), True, depth + 1):
                 return True
             continue
-        if v in SHELLS and "-c" in a[:3]:
-            k = a.index("-c")
+        cflag = [k for k, x in enumerate(a[:3]) if re.match(r"^-[a-zA-Z]*c[a-zA-Z]*$", x)]
+        if v in SHELLS and cflag:  # sh -c, bash -lc, zsh -ic
+            k = cflag[0]
             if k + 1 < len(a) and runs_tests(a[k + 1], remote, depth + 1):
                 return True
             continue
@@ -93,7 +113,7 @@ def runs_tests(cmd, remote=False, depth=0):
             return True
         if v == "cmake" and "--build" in a:
             return True
-        if remote and (v in ON_TARGET or v == "log" and a[:1] and a[0] in ("show", "stream")):
+        if v in ON_TARGET or v == "log" and a[:1] and a[0] in ("show", "stream"):
             return True
     return False
 REASON = ("Tester gate: no test run found in this tester's transcript. Run the tests named in your brief, "
