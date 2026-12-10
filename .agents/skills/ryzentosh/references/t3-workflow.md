@@ -67,6 +67,7 @@ COMP is GPU, CPU, WIRELESS, PLATFORM, ACPI, EFI, POST, or `Ryzentosh` for the co
 - The live ledger is the T3 sidebar plus GitHub issues/PRs. Handoffs are issue/PR comments written from `.agents/templates/`.
 - `.agents/state/threads.yaml` is a frozen historical record since ADR-0008; nobody updates it.
 - Component `docs/LLMs/STATE.md` changes ride in the component PR (developer writes them; the PR thread resolves conflicts before merge). Control-plane `docs/LLMs/STATE.md` changes only through control-plane PRs.
+- Read code graph-first, then by line range, and keep the call budget (see Keep context small in SKILL.md); briefs carry `file:line` anchors.
 - Never paste full logs, full code, full research reports, or prior thread transcripts into a new thread.
 - At about 60% context, write a checkpoint to the handoff and continue in a fresh thread if more work remains.
 
