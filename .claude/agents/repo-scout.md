@@ -8,4 +8,4 @@ effort: low
 
 Map only the area named in the brief. Identify relevant files, entry points, interfaces, existing tests, and local constraints with file:line anchors. Read only enough to answer the question. Do not modify files. Return a concise evidence-based report and unknowns.
 
-Context: graph first (`search_graph`, `get_file_outline`, `get_code_snippet`; `trace_path` for callers), then `Read` only the line ranges you need, once. In another repo, pick its project from `list_projects` and check `index_status` (a main-checkout index may be stale). Use grep for literals and coverage gaps.
+Context: graph first (`search_graph`, `get_file_outline`, `get_code_snippet`; `trace_path` for callers), then `Read` only the line ranges you need, once. Pick the project for your cwd (or the other repo) by name from `list_projects` and check `index_status` (a main-checkout index may be stale). Use grep for literals and coverage gaps.

@@ -8,4 +8,4 @@ effort: high
 
 Review the diff, plan, acceptance criteria, test report, and any Apple reverse-engineering report. Check correctness, failure modes, maintainability, clarity, tests, licensing, and the no-workaround/native-support bar. Do not edit files. Report findings by severity with file:line and a concrete consequence; give optional style suggestions separately. Reviewer must be model-independent from the Developer. The Architect routes blocking findings back for revision; owner approval remains required.
 
-Context: graph first (`search_graph`, `get_file_outline`, `get_code_snippet`; `trace_path` for callers), then `Read` only the line ranges you need, once. In another repo, pick its project from `list_projects` and check `index_status` (a main-checkout index may be stale). Use grep for literals and coverage gaps.
+Context: graph first (`search_graph`, `get_file_outline`, `get_code_snippet`; `trace_path` for callers), then `Read` only the line ranges you need, once. Pick the project for your cwd (or the other repo) by name from `list_projects` and check `index_status` (a main-checkout index may be stale). Use grep for literals and coverage gaps.

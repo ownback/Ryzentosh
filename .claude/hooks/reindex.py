@@ -2,8 +2,11 @@
 """PostToolUse(Bash): after a command that changes a checkout, refresh that repo's code-graph index in the background.
 
 Triggers: `git commit|pull|merge|switch|checkout|reset` and `gh pr merge`. Honours `git -C <dir>`, `cd <dir>` and
-compound commands (`;`, `&&`, `||`, `|`, newlines, subshells). Never blocks, fails or prints: any error exits 0.
+compound commands (`;`, `&&`, `||`, `|`, newlines, `if/for/while` bodies, wrappers such as `sudo`/`env`/`time`, and
+subshells, whose `cd` does not leak out). `$var` in a directory is expanded with `os.path.expandvars` where possible;
+an unresolved one is skipped silently. Never blocks, fails or prints: any error exits 0.
 """
+import json
 import os
 import re
 import shlex
@@ -14,28 +17,41 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from ryz_common import git, read_input  # noqa: E402
 
 CBM = os.path.expanduser("~/.local/opt/codebase-memory-mcp/codebase-memory-mcp")
+MAX_SPAWNS = 8
 GIT_VERBS = {"commit", "pull", "merge", "switch", "checkout", "reset"}
 # git global options that take a separate argument (-C is handled on its own)
 GIT_ARG_OPTS = {"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env"}
-SEPARATORS = {";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "\n"}
+# Shell keywords and wrappers that may precede the real command head.
+KEYWORDS = {"then", "do", "else", "elif", "{", "!", "if", "while", "until", "time"}
+WRAPPERS = {"sudo", "command", "env", "exec", "nohup"}
+WRAPPER_ARG_OPTS = {"-u", "-g", "-h", "-p", "-C", "-U", "-D", "-r", "-t", "-T"}  # sudo: `sudo -u user git pull`
+PUNCT = ";&|()\n"
 ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+OPEN, CLOSE = "(", ")"  # subshell markers in the segment list
 
 
 def split_segments(cmd):
-    """Split a shell command line into token lists, one per simple command (quote-aware, fallback to a crude split)."""
+    """Split a command line into token lists (one per simple command) with OPEN/CLOSE markers for parentheses.
+
+    Quote-aware; `#` is not a comment (so `fix#12` survives); falls back to a crude split on an unbalanced quote.
+    """
     try:
-        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()\n")
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=PUNCT)
         lex.whitespace = " \t\r"
         lex.whitespace_split = True
+        lex.commenters = ""
         toks = list(lex)
     except ValueError:
-        return [c.split() for c in re.split(r"[;&|()\n]+", cmd) if c.strip()]
+        toks = []
+        for part in re.split(r"([;&|()\n]+)", cmd):
+            toks.extend([part] if part and set(part) <= set(PUNCT) else part.split())
     segs, cur = [], []
     for t in toks:
-        if t in SEPARATORS or (t and set(t) <= set(";&|()\n")):
+        if t and set(t) <= set(PUNCT):
             if cur:
                 segs.append(cur)
             cur = []
+            segs.extend(c for c in t if c in (OPEN, CLOSE))
         else:
             cur.append(t)
     if cur:
@@ -44,22 +60,47 @@ def split_segments(cmd):
 
 
 def _join(base, d):
-    d = os.path.expanduser(d)
-    return d if os.path.isabs(d) else os.path.join(base, d)
+    """`d` relative to `base`, with ~ and $VARS expanded; None when base is unknown or a $var stays unresolved."""
+    d = os.path.expandvars(os.path.expanduser(d))
+    if "$" in d:
+        return None
+    if os.path.isabs(d):
+        return d
+    return None if base is None else os.path.join(base, d)
+
+
+def _head(seg):
+    """Index of the real command in a segment, after env assignments, shell keywords and wrappers."""
+    i = 0
+    while i < len(seg):
+        t = seg[i]
+        if ENV_ASSIGN.match(t) or t in KEYWORDS:
+            i += 1
+        elif os.path.basename(t) in WRAPPERS:
+            sudo = os.path.basename(t) == "sudo"
+            i += 1
+            while i < len(seg) and (seg[i].startswith("-") or ENV_ASSIGN.match(seg[i])):
+                i += 2 if sudo and seg[i] in WRAPPER_ARG_OPTS else 1
+        else:
+            break
+    return i
 
 
 def trigger_dirs(cmd, cwd):
     """Directories in which a trigger command runs (git -C / cd applied), in order, without duplicates."""
-    out, cur = [], cwd
+    out, cur, stack = [], cwd, []
     for seg in split_segments(cmd):
-        i = 0
-        while i < len(seg) and ENV_ASSIGN.match(seg[i]):
-            i += 1
-        seg = seg[i:]
+        if seg == OPEN:
+            stack.append(cur)
+            continue
+        if seg == CLOSE:
+            cur = stack.pop() if stack else cur
+            continue
+        seg = seg[_head(seg):]
         if not seg:
             continue
         head = os.path.basename(seg[0])
-        if head == "cd" and len(seg) > 1 and seg[1] not in ("-", "--") and not seg[1].startswith("-"):
+        if head == "cd" and len(seg) > 1 and not seg[1].startswith("-"):
             cur = _join(cur, seg[1])
         elif head == "git":
             where, j = cur, 1
@@ -71,17 +112,19 @@ def trigger_dirs(cmd, cwd):
                     j += 2
                 else:
                     j += 1
-            if j < len(seg) and seg[j] in GIT_VERBS and where not in out:
+            if where and j < len(seg) and seg[j] in GIT_VERBS and where not in out:
                 out.append(where)
-        elif head == "gh" and seg[1:3] == ["pr", "merge"] and cur not in out:
+        elif head == "gh" and seg[1:3] == ["pr", "merge"] and cur and cur not in out:
             out.append(cur)
     return out
 
 
+def have_indexer():
+    return os.access(CBM, os.X_OK)
+
+
 def spawn(top):
-    if not os.access(CBM, os.X_OK):
-        return
-    subprocess.Popen([CBM, "cli", "--quiet", "index_repository", '{"repo_path": "%s"}' % top],
+    subprocess.Popen([CBM, "cli", "--quiet", "index_repository", json.dumps({"repo_path": top})],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -89,8 +132,12 @@ def handle(data):
     cmd = (data.get("tool_input") or {}).get("command", "")
     if data.get("tool_name") != "Bash" or not isinstance(cmd, str) or "git" not in cmd and "gh" not in cmd:
         return
+    if not have_indexer():
+        return
     seen = []
     for d in trigger_dirs(cmd, data.get("cwd") or os.getcwd()):
+        if len(seen) >= MAX_SPAWNS:
+            break
         top = git(["rev-parse", "--show-toplevel"], d).strip()
         if top and top not in seen:
             seen.append(top)

@@ -4,7 +4,7 @@
 /.worktrees/
 # Nested T3 worktrees at the repo root (t3-<hex>..., <branch-slug>-<16 hex>): keep them out of the code-graph index.
 /t3-*/
-/*-????????????????/
+/*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/
 
 # Local, private or bulky. Never committed.
 /.private/

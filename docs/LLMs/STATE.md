@@ -4,7 +4,7 @@ Updated: 2026-12-10 by the #77 control-plane PR (PR #79). Entries below are pres
 
 ## 2026-12-10 13:59Z — #77 graph-first code reading (PR #79, draft, opus-5-5)
 
-- Six profiles get the 11 read-only `codebase-memory` tools plus allow rules in `.claude/settings.json`; SKILL.md/t3-workflow/profiles carry the graph-first rule; `reindex.py` also fires after git pull/merge/switch/checkout/reset and `gh pr merge` (tests in `tests/hooks/test_reindex.py`); `.gitignore` keeps nested worktrees out of the index; ADR-0002 amended. Component `.claude/settings.json` files are separate copies and still lack the allow rule; orphan worktree index DBs are a follow-up. Next: owner review.
+- Six profiles get the 11 read-only `codebase-memory` tools plus allow rules in `.claude/settings.json`; SKILL.md/t3-workflow/profiles carry the graph-first rule; `reindex.py` also fires after git pull/merge/switch/checkout/reset and `gh pr merge` (tests in `tests/hooks/test_reindex.py`); `.gitignore` keeps nested worktrees out of the index; ADR-0002 amended. Permissions (verified): bypass-permission sessions (T3 threads) need no allow entries; default mode does, and a project `settings.json` allow is honoured only in a trusted workspace. Component `settings.json` copies have no entry; a user-scope allow is pending an owner decision. Orphan worktree index DBs are a follow-up. Next: owner review.
 
 ## 2026-12-09 18:19Z — ADR-0008: settle-driven short threads (control-plane PR, opus-5-5)
 
