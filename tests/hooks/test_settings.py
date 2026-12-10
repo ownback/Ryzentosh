@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from ryz_testutil import REPO
+from ryz_testutil import REPO, run, tmpdir
 
 SETTINGS = json.loads((REPO / ".claude/settings.json").read_text())
 MAIN = "$HOME/Projects/Ryzentosh/.claude/hooks/"
@@ -24,6 +24,29 @@ class Settings(unittest.TestCase):
                 self.assertEqual(h["command"].split()[0], "/usr/bin/python3")
                 self.assertIn(MAIN, h["command"])
                 self.assertNotIn("[ -f", h["command"])
+
+    def test_new_hooks_are_lockout_safe(self):
+        # A missing script makes python3 exit 2, which would block every PreToolUse call; new hooks are wrapped so a
+        # checkout without the script (main before merge) exits 0. With the script present, the wrapper runs it.
+        wrapped = [h["command"] for ev in SETTINGS["hooks"] for h in commands(ev)
+                   if any(n in h["command"] for n in self.NEW_HOOKS)]
+        self.assertEqual(len(wrapped), len(self.NEW_HOOKS))
+        for cmd in wrapped:
+            with self.subTest(cmd):
+                self.assertTrue(cmd.startswith("/bin/sh -c '"))
+                self.assertIn('[ -f "$f" ] || exit 0;', cmd)
+                home = tmpdir(self)
+                p = run(["/bin/sh", "-c", cmd], REPO, extra_env={"HOME": str(home)}, inp="{}")
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(p.stdout, "")
+                hooks = home / "Projects/Ryzentosh/.claude/hooks"
+                hooks.mkdir(parents=True)
+                name = [n for n in self.NEW_HOOKS if n in cmd][0]
+                (hooks / name).write_text("import sys\nprint('ran')\nsys.exit(0)\n")
+                p = run(["/bin/sh", "-c", cmd], REPO, extra_env={"HOME": str(home)}, inp="{}")
+                self.assertEqual((p.returncode, p.stdout.strip()), (0, "ran"), p.stderr)
+
+    NEW_HOOKS = ("tester_gate.py",)
 
     def test_guard_secrets_if_filters(self):
         # Bash(git *) keeps `git -C <dir> commit` coverage (guard_secrets.py filters internally); never Bash(git commit *).

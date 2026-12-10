@@ -80,6 +80,16 @@
         ]
       }
     ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'f=\"$HOME/Projects/Ryzentosh/.claude/hooks/tester_gate.py\"; [ -f \"$f\" ] || exit 0; exec /usr/bin/python3 \"$f\"'"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash",
