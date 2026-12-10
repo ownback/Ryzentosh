@@ -1,0 +1,135 @@
+"""reindex.py from the checkout under test: which Bash commands trigger a background re-index, and where.
+
+The indexer is never started: `reindex.spawn` and `reindex.git` are replaced in every test that reaches them.
+"""
+import contextlib
+import importlib
+import json
+import sys
+import unittest
+from unittest import mock
+
+from ryz_testutil import PY, REPO, run
+
+sys.path.insert(0, str(REPO / ".claude/hooks"))
+reindex = importlib.import_module("reindex")
+
+W = "/w/repo"
+
+
+def dirs(cmd, cwd=W):
+    return reindex.trigger_dirs(cmd, cwd)
+
+
+class Triggers(unittest.TestCase):
+    def test_each_verb(self):
+        for cmd in ("git commit -m x", "git pull", "git pull --ff-only", "git merge main", "git switch -c b",
+                    "git checkout main", "git reset --hard origin/main", "gh pr merge 79 --squash"):
+            with self.subTest(cmd):
+                self.assertEqual(dirs(cmd), [W])
+
+    def test_git_dash_c(self):
+        self.assertEqual(dirs("git -C /x/y pull"), ["/x/y"])
+        self.assertEqual(dirs('git -C "/x/with space" commit -m m'), ["/x/with space"])
+        self.assertEqual(dirs("git -C sub pull"), [W + "/sub"])
+        self.assertEqual(dirs("git -C /a -C b pull"), ["/a/b"])
+        self.assertEqual(dirs("git --no-pager -c core.x=1 -C /x switch main"), ["/x"])
+
+    def test_commit_dash_C_is_not_a_directory(self):
+        self.assertEqual(dirs("git commit -C HEAD~1"), [W])
+
+    def test_compound_commands(self):
+        self.assertEqual(dirs("cd /x && git pull"), ["/x"])
+        self.assertEqual(dirs("cd sub; git merge main"), [W + "/sub"])
+        self.assertEqual(dirs("git status && git pull"), [W])
+        self.assertEqual(dirs("git add -A && git commit -m x && git push"), [W])
+        self.assertEqual(dirs("cd /a && git pull && cd /b && git checkout x"), ["/a", "/b"])
+        self.assertEqual(dirs("git -C /a pull; git -C /b pull"), ["/a", "/b"])
+        self.assertEqual(dirs("false || git pull"), [W])
+        self.assertEqual(dirs("(cd /x && git pull)"), ["/x"])
+        self.assertEqual(dirs("echo hi\ngit pull"), [W])
+        self.assertEqual(dirs("FOO=1 git pull"), [W])
+        self.assertEqual(dirs("cd /x && gh pr merge 5 --squash"), ["/x"])
+        self.assertEqual(dirs("git pull && git merge main"), [W])  # one dir, listed once
+
+    def test_commit_message_heredoc(self):
+        cmd = "git commit -m \"$(cat <<'EOF'\nfix: don't break; a && b\nEOF\n)\""
+        self.assertEqual(dirs(cmd), [W])
+
+    def test_unbalanced_quote_falls_back(self):
+        self.assertEqual(dirs("echo it's; git pull"), [W])
+
+    def test_negatives(self):
+        for cmd in ("git status", "git log --oneline", "git diff", "git push", "git fetch", "git add -A",
+                    "echo git pull", "grep \"git pull\" notes.md", "echo 'git commit' && ls", "cat git-pull.txt",
+                    "gh pr view 79", "gh pr list", "gh issue merge", "ls", "", "git", "git -C", "cd", "git commit-tree x",
+                    "git stash pop", "git worktree add x"):
+            with self.subTest(cmd):
+                self.assertEqual(dirs(cmd), [])
+
+
+class Handle(unittest.TestCase):
+    def setUp(self):
+        self.spawned = []
+        for target, new in (("spawn", self.spawned.append), ("git", lambda args, cwd: cwd + "/top\n")):
+            p = mock.patch.object(reindex, target, new)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def payload(self, cmd, tool="Bash"):
+        return {"tool_name": tool, "cwd": W, "tool_input": {"command": cmd}}
+
+    def test_spawns_toplevel_per_distinct_dir(self):
+        reindex.handle(self.payload("cd /a && git pull && git -C /b merge main && git -C /a reset --hard"))
+        self.assertEqual(self.spawned, ["/a/top", "/b/top"])
+
+    def test_no_spawn_for_negatives(self):
+        for cmd in ("git status", "echo git pull", 'grep "git pull" x'):
+            reindex.handle(self.payload(cmd))
+        reindex.handle(self.payload("git pull", tool="Read"))
+        self.assertEqual(self.spawned, [])
+
+    def test_not_a_repo_spawns_nothing(self):
+        with mock.patch.object(reindex, "git", lambda args, cwd: ""):
+            reindex.handle(self.payload("git pull"))
+        self.assertEqual(self.spawned, [])
+
+    def run_main(self, data, **patches):
+        with mock.patch.object(reindex, "read_input", lambda: data):
+            with (mock.patch.multiple(reindex, **patches) if patches else contextlib.nullcontext()):
+                with self.assertRaises(SystemExit) as cm:
+                    reindex.main()
+        return cm.exception.code
+
+    def test_main_exits_zero_when_spawn_raises(self):
+        def boom(top):
+            raise OSError("no indexer")
+        self.assertEqual(self.run_main(self.payload("git pull"), spawn=boom), 0)
+
+    def test_main_exits_zero_on_malformed_input(self):
+        for data in ({}, [1, 2], {"tool_name": "Bash", "tool_input": None}, {"tool_name": "Bash", "tool_input": {"command": 5}},
+                     {"tool_name": "Bash", "tool_input": {"command": "git pull"}, "cwd": 7}):
+            with self.subTest(repr(data)):
+                self.assertEqual(self.run_main(data), 0)
+
+    def test_main_exits_zero_when_parser_raises(self):
+        def boom(cmd, cwd):
+            raise RuntimeError("parser bug")
+        self.assertEqual(self.run_main(self.payload("git pull"), trigger_dirs=boom), 0)
+        self.assertEqual(self.spawned, [])
+
+
+class Subprocess(unittest.TestCase):
+    """Whole-script runs; only payloads that never reach the indexer."""
+    HOOK = REPO / ".claude/hooks/reindex.py"
+
+    def test_quiet_exit_zero(self):
+        for raw in ("not json", "[1, 2]", "", json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}}),
+                    json.dumps({"tool_name": "Bash", "tool_input": {"command": "echo git pull"}})):
+            with self.subTest(raw[:30]):
+                p = run([PY, str(self.HOOK)], REPO, inp=raw)
+                self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()
