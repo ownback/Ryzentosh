@@ -61,6 +61,21 @@ class Triggers(unittest.TestCase):
             with self.subTest(cmd):
                 self.assertEqual(dirs(cmd), [W] if " -C " not in cmd else ["/x"])
 
+    def test_wrapper_flags(self):
+        for cmd in ("time -p git pull", "env -u FOO git pull", "env -u FOO -u BAR FOO=1 git pull",
+                    "env --unset FOO git pull", "sudo --user bob git pull", "sudo -u bob git pull",
+                    "sudo --user=bob git pull", "sudo -E -u bob -H git pull", "sudo -- git pull"):
+            with self.subTest(cmd):
+                self.assertEqual(dirs(cmd), [W])
+        self.assertEqual(dirs("time -p git -C /x pull"), ["/x"])
+        self.assertEqual(dirs("env -u git ls"), [])  # `git` here is the unset variable's name
+
+    def test_oversized_command_skipped_unparsed(self):
+        big = "git pull; echo '" + "a" * reindex.MAX_CMD + "'"
+        with mock.patch.object(reindex.shlex, "shlex", side_effect=AssertionError("tokenized")):
+            self.assertEqual(dirs(big), [])
+        self.assertEqual(dirs("git pull; echo '" + "a" * 100 + "'"), [W])
+
     def test_wrappers_alone_do_not_trigger(self):
         for cmd in ("sudo ls", "env FOO=1", "time ls", "command -v git", "if true; then echo git pull; fi", "do"):
             with self.subTest(cmd):
@@ -128,6 +143,19 @@ class Handle(unittest.TestCase):
     def test_caps_spawns(self):
         reindex.handle(self.payload("; ".join("git -C /r%d pull" % i for i in range(20))))
         self.assertEqual(len(self.spawned), reindex.MAX_SPAWNS)
+
+    def test_caps_probes(self):
+        probes = []
+        with mock.patch.object(reindex, "git", lambda args, cwd: probes.append(cwd) or ""):
+            reindex.handle(self.payload("; ".join("git -C /not/repo%d pull" % i for i in range(300))))
+        self.assertEqual((len(probes), self.spawned), (reindex.MAX_PROBES, []))
+        self.assertLessEqual(reindex.MAX_PROBES, 8)
+
+    def test_oversized_command_makes_no_git_call(self):
+        calls = []
+        with mock.patch.object(reindex, "git", lambda args, cwd: calls.append(cwd) or "/t"):
+            reindex.handle(self.payload("git pull; echo '" + "a" * reindex.MAX_CMD + "'"))
+        self.assertEqual((calls, self.spawned), ([], []))
 
     def test_missing_binary_checked_before_any_git_call(self):
         calls = []

@@ -22,9 +22,16 @@ GIT_VERBS = {"commit", "pull", "merge", "switch", "checkout", "reset"}
 # git global options that take a separate argument (-C is handled on its own)
 GIT_ARG_OPTS = {"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env"}
 # Shell keywords and wrappers that may precede the real command head.
-KEYWORDS = {"then", "do", "else", "elif", "{", "!", "if", "while", "until", "time"}
-WRAPPERS = {"sudo", "command", "env", "exec", "nohup"}
-WRAPPER_ARG_OPTS = {"-u", "-g", "-h", "-p", "-C", "-U", "-D", "-r", "-t", "-T"}  # sudo: `sudo -u user git pull`
+KEYWORDS = {"then", "do", "else", "elif", "{", "!", "if", "while", "until"}
+WRAPPERS = {"sudo", "command", "env", "exec", "nohup", "time"}
+# Wrapper options whose next token is their argument: `sudo -u bob git pull`, `env -u X git pull`.
+WRAPPER_ARG_OPTS = {
+    "sudo": {"-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt", "-C", "-U", "--other-user",
+             "-D", "--chdir", "-r", "--role", "-t", "--type", "-T", "--command-timeout"},
+    "env": {"-u", "--unset", "-C", "--chdir"},
+}
+MAX_CMD = 64 * 1024  # longer commands are skipped unparsed (shlex is quadratic on long quoted tokens)
+MAX_PROBES = 8  # directories probed with `git rev-parse` per call
 PUNCT = ";&|()\n"
 ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 OPEN, CLOSE = "(", ")"  # subshell markers in the segment list
@@ -35,6 +42,8 @@ def split_segments(cmd):
 
     Quote-aware; `#` is not a comment (so `fix#12` survives); falls back to a crude split on an unbalanced quote.
     """
+    if len(cmd) > MAX_CMD:
+        return []
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=PUNCT)
         lex.whitespace = " \t\r"
@@ -77,10 +86,10 @@ def _head(seg):
         if ENV_ASSIGN.match(t) or t in KEYWORDS:
             i += 1
         elif os.path.basename(t) in WRAPPERS:
-            sudo = os.path.basename(t) == "sudo"
+            arg_opts = WRAPPER_ARG_OPTS.get(os.path.basename(t), ())
             i += 1
             while i < len(seg) and (seg[i].startswith("-") or ENV_ASSIGN.match(seg[i])):
-                i += 2 if sudo and seg[i] in WRAPPER_ARG_OPTS else 1
+                i += 2 if seg[i] in arg_opts else 1
         else:
             break
     return i
@@ -134,9 +143,11 @@ def handle(data):
         return
     if not have_indexer():
         return
+    if len(cmd) > MAX_CMD:
+        return
     seen = []
-    for d in trigger_dirs(cmd, data.get("cwd") or os.getcwd()):
-        if len(seen) >= MAX_SPAWNS:
+    for probes, d in enumerate(trigger_dirs(cmd, data.get("cwd") or os.getcwd())):
+        if probes >= MAX_PROBES or len(seen) >= MAX_SPAWNS:
             break
         top = git(["rev-parse", "--show-toplevel"], d).strip()
         if top and top not in seen:
