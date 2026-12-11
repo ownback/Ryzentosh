@@ -2,11 +2,15 @@
 
 - Both tools run only from the control-plane main checkout on the staging machine, never from a worktree copy.
 - The EFI lock names one PR; staging, rollback and release must name the same PR (--pr).
+- The lock has two halves (ADR-0011): the clone-local file under .agents/state/locks/ and an ESP-visible marker
+  EFI/OC.lock on the shared internal ESP, so a clone on the other macOS install sees it. Rollback may run from any
+  Ryzentosh clone for the PR the marker names.
 - Live EFI state is local-only under .agents/state/local/ (gitignored). The tracked files in .agents/state/ are
   frozen history; their content seeds the local copy on first use.
 """
 import datetime
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -16,6 +20,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / ".agents/state/locks/efi.lock"
 LOCAL = ROOT / ".agents/state/local"
+# ESP identity. RYZENTOSH_ESP_MOUNT overrides the mount point for tests only; verify_esp() still checks the partition
+# UUID of whatever it points to, so it cannot redirect a write to another volume.
+ESP_PARTUUID = "63F7967D-8567-4B43-A507-CEB98095FF48"
+ESP_MOUNT_DEFAULT = "/Volumes/NO NAME"
+ESP_MOUNT = Path(os.environ.get("RYZENTOSH_ESP_MOUNT") or ESP_MOUNT_DEFAULT)
+# ESP-visible lock marker, inside the EFI/OC* write boundary (ADR-0011). The temp file for the atomic write too.
+MARKER_REL, MARKER_TMP_REL = "EFI/OC.lock", "EFI/OC.lock.tmp"
+INSTALLS = ("dev", "daily")
+MARKER_STATES = ("held", "rolled-back")
 PR_RE = re.compile(r"^(?:https://github\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)(?:/pull/|#)(\d+)/?$")
 
 
@@ -89,3 +102,136 @@ def local_state(name):
         else:
             path.touch()
     return path
+
+
+def record(entry):
+    """Append to the clone-local history (live, local-only; the tracked .agents/state copy is frozen history)."""
+    log = local_state("efi-history.jsonl")
+    with open(str(log), "a") as f:
+        # never record the home path (privacy rule): write it as ~
+        f.write(json.dumps(entry).replace(str(Path.home()), "~") + "\n")
+
+
+# --- ESP identity ---------------------------------------------------------------------------------------------------
+def esp_problem():
+    """None when ESP_MOUNT is the internal ESP (partition UUID matches), else a one-line reason. Never raises."""
+    try:
+        if not ESP_MOUNT.exists() and not os.environ.get("RYZENTOSH_ESP_MOUNT"):
+            subprocess.run(["sudo", "-n", "/usr/local/libexec/ryzentosh-priv", "mount", "internal"], check=False)
+        info = subprocess.run(["diskutil", "info", str(ESP_MOUNT)], capture_output=True, text=True).stdout
+    except OSError as e:
+        return "cannot check %s (%s); the ESP is only reachable on the Ryzentosh Mac." % (ESP_MOUNT, e.__class__.__name__)
+    if ESP_PARTUUID not in info:
+        return "%s is not the internal ESP (partition UUID %s not found)." % (ESP_MOUNT, ESP_PARTUUID)
+    return None
+
+
+def verify_esp(tool):
+    problem = esp_problem()
+    if problem:
+        sys.exit("%s: %s Refusing." % (tool, problem))
+
+
+# --- local lock and ESP marker --------------------------------------------------------------------------------------
+def read_local_lock():
+    """('absent'|'unreadable'|'nopr'|'ok', data). 'nopr' is a legacy lock."""
+    if not LOCK.exists():
+        return "absent", None
+    try:
+        data = json.loads(LOCK.read_text())
+    except Exception:
+        return "unreadable", None
+    if not isinstance(data, dict) or not data.get("pr"):
+        return "nopr", data
+    return "ok", data
+
+
+def marker_path():
+    return ESP_MOUNT / MARKER_REL
+
+
+def _marker_valid(d):
+    if not isinstance(d, dict):
+        return False
+    if not (isinstance(d.get("pr"), str) and valid_pr(d["pr"])):
+        return False
+    if d.get("state") not in MARKER_STATES or d.get("install") not in INSTALLS:
+        return False
+    if not isinstance(d.get("created"), str) or d.get("holder") != "staging-session":
+        return False
+    ev = d.get("events", [])
+    return isinstance(ev, list) and all(isinstance(e, dict) for e in ev)
+
+
+def read_marker():
+    """('absent'|'corrupt'|'ok', data). Call verify_esp() first."""
+    p = marker_path()
+    if not p.exists():
+        return "absent", None
+    try:
+        data = json.loads(p.read_text())
+    except Exception:
+        return "corrupt", None
+    return ("ok", data) if _marker_valid(data) else ("corrupt", None)
+
+
+def new_marker(pr, install):
+    # Role values only: no hostname, user name, path, serial or MAC (privacy); the free-text reason stays local.
+    return {"holder": "staging-session", "pr": pr.strip(), "install": install, "state": "held",
+            "created": utc_now(), "events": []}
+
+
+def write_marker(data):
+    """Atomic write inside EFI/OC*: EFI/OC.lock.tmp, fsync, then replace EFI/OC.lock. Call verify_esp() first."""
+    final, tmp = ESP_MOUNT / MARKER_REL, ESP_MOUNT / MARKER_TMP_REL
+    with open(str(tmp), "w") as fh:
+        fh.write(json.dumps(data, indent=1) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(str(tmp), str(final))
+
+
+def remove_marker():
+    try:
+        marker_path().unlink()
+    except FileNotFoundError:
+        pass
+
+
+def marker_summary(m):
+    return "PR %s, install %s, state %s, created %s" % (m["pr"], m["install"], m["state"], m["created"])
+
+
+def corrupt_marker_exit(tool):
+    sys.exit("%s: the ESP lock marker %s is corrupt or unreadable. Refusing; the owner must inspect it by hand "
+             "(it is not an agent step)." % (tool, MARKER_REL))
+
+
+def authorize_rollback(tool, pr):
+    """Who may roll back (ADR-0011). Needs a verified ESP. Returns (basis, marker, local) or exits.
+
+    - marker names this PR            -> allowed from any clone, whatever the local lock says
+    - marker names another PR         -> refused (breaking another PR's lock is an owner step)
+    - marker corrupt                  -> refused
+    - no marker, local lock for this PR -> allowed (rule a: locks taken before the marker existed)
+    - no marker and no/another/legacy local lock -> refused
+    - marker already rolled back      -> refused (a second swap would overwrite OC.bad with the good tree)
+    """
+    if not pr or not valid_pr(pr):
+        sys.exit("%s: --pr <the PR that holds the EFI lock> is required for a rollback." % tool)
+    mstat, marker = read_marker()
+    lstat, local = read_local_lock()
+    if mstat == "corrupt":
+        corrupt_marker_exit(tool)
+    if mstat == "ok":
+        if pr_key(marker["pr"]) != pr_key(pr):
+            sys.exit("%s: the ESP lock marker names %s, not %s. Only a session of the same PR may roll back; "
+                     "breaking another PR's lock is an owner step." % (tool, marker["pr"], pr))
+        if marker["state"] == "rolled-back":
+            sys.exit("%s: the ESP marker says PR %s was already rolled back (EFI/OC.bad holds the failed tree). "
+                     "Release the lock with tools/efi-lock release --pr %s, or re-stage." % (tool, pr, pr))
+        return "marker", marker, (local if lstat == "ok" else None)
+    if lstat == "ok" and pr_key(local["pr"]) == pr_key(pr):
+        return "local-lock-no-marker", None, local
+    sys.exit("%s: no ESP lock marker and no local lock for %s: nothing authorises a rollback. If the lock is for "
+             "another PR, only that PR's session may roll back; otherwise the owner decides." % (tool, pr))

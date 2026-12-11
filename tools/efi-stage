@@ -3,11 +3,17 @@
 
   tools/efi-stage <candidate-OC-dir>                 # dry run: stages into temp/efi-dryrun/<ts>/ and prints a diff
   tools/efi-stage <candidate-OC-dir> --apply --pr <PR>   # real: needs the EFI lock for <PR>; writes only EFI/OC(.prev)
-  tools/efi-stage --rollback --apply --pr <PR>           # restore EFI/OC.prev -> EFI/OC (failed tree kept as EFI/OC.bad)
+  tools/efi-stage --rollback --apply --pr <PR> --install dev|daily
+                                                         # restore EFI/OC.prev -> EFI/OC (failed tree kept as EFI/OC.bad)
 
 Run it only from the control-plane main checkout on the staging machine (it refuses to run from a worktree copy).
 Acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR.
---apply refuses unless --pr matches the lock's PR. Promotion to the USB is an owner step until a lock-checking promote
+--apply refuses unless --pr matches the lock's PR and the ESP lock marker EFI/OC.lock (written by efi-lock acquire)
+names the same PR. A rollback is different (ADR-0011): it runs from ANY Ryzentosh clone, e.g. the daily install's, for
+the PR the ESP marker names, with no local lock needed. It refuses another PR, a corrupt marker, a missing marker
+without a local lock for that PR, an already rolled-back marker, and a missing EFI/OC.prev. Afterwards the marker says
+"rolled-back" with an event (role values only) that the dev clone sees in `tools/efi-lock status`, and `efi-lock
+release --pr <PR>` then works from either clone. Every ESP write stays inside EFI/OC*. Promotion to the USB is an owner step until a lock-checking promote
 tool exists (efi-and-boot.md). History is appended to the local-only .agents/state/local/efi-history.jsonl.
 
 <candidate-OC-dir> is an `OC` folder (OpenCore.efi, config.plist, ACPI/, Drivers/, Kexts/, ...), usually a checkout
@@ -34,11 +40,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from efi_common import (LOCK, ROOT, local_state, require_cwd_root, require_lock_pr,  # noqa: E402
-                        require_main_checkout)
+from efi_common import (ESP_MOUNT, INSTALLS, LOCK, ROOT, authorize_rollback, corrupt_marker_exit,  # noqa: E402
+                        local_state, pr_key, read_marker, record, require_cwd_root, require_lock_pr,
+                        require_main_checkout, utc_now, verify_esp as _verify_esp, write_marker)
 
-ESP_MOUNT = Path("/Volumes/NO NAME")
-ESP_PARTUUID = "63F7967D-8567-4B43-A507-CEB98095FF48"
 SMBIOS = ROOT / ".private/smbios.json"
 TS = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -48,11 +53,7 @@ def die(msg):
 
 
 def verify_esp():
-    if not ESP_MOUNT.exists():
-        subprocess.run(["sudo", "-n", "/usr/local/libexec/ryzentosh-priv", "mount", "internal"], check=False)
-    info = subprocess.run(["diskutil", "info", str(ESP_MOUNT)], capture_output=True, text=True).stdout
-    if ESP_PARTUUID not in info:
-        die("%s is not the internal ESP (partition UUID %s not found). Refusing." % (ESP_MOUNT, ESP_PARTUUID))
+    _verify_esp("efi-stage")  # mounts through the root helper if needed, then checks the partition UUID (efi_common)
 
 
 def sha_tree(p):
@@ -187,18 +188,13 @@ def diff_summary(a, b):
     return hb
 
 
-def record(entry):
-    log = local_state("efi-history.jsonl")  # live, local-only; the tracked .agents/state copy is frozen history
-    with open(log, "a") as f:
-        # never record the home path (privacy rule): write it as ~
-        f.write(json.dumps(entry).replace(str(Path.home()), "~") + "\n")
-
-
 ap = argparse.ArgumentParser()
 ap.add_argument("candidate", nargs="?")
 ap.add_argument("--apply", action="store_true")
 ap.add_argument("--rollback", action="store_true")
 ap.add_argument("--pr", default="", help="with --apply: the PR that holds the EFI lock (must match)")
+ap.add_argument("--install", choices=INSTALLS, default=None,
+                help="with --rollback: which macOS install runs it (dev or daily); recorded as a role only")
 ap.add_argument("--accept-issues", default="", help="reason for staging despite ocvalidate issues (recorded)")
 ap.add_argument("--kernel-patches", default=None, help="kernel-patches.json recipe (default: <candidate>/../../kernel-patches.json; must exist)")
 ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-out: stage Kernel/Patch exactly as committed")
@@ -211,22 +207,53 @@ require_main_checkout("efi-stage")
 
 if a.apply:
     require_cwd_root("efi-stage", "apply")
-    require_lock_pr("efi-stage", a.pr)  # the lock must exist and name the same PR as --pr
+    if not a.rollback:
+        require_lock_pr("efi-stage", a.pr)  # the local lock must exist and name the same PR as --pr
     for _name in ("efi-state.yaml", "efi-history.jsonl"):
         local_state(_name)  # seed the live local-only files from the frozen tracked copies on first use
     verify_esp()
+    if not a.rollback:
+        # ESP half of the lock (ADR-0011): the marker must name this PR. Rule (b): a local lock without a marker is
+        # refused, never silently re-claimed (the owner may have removed the marker on purpose).
+        _mstat, _marker = read_marker()
+        if _mstat == "corrupt":
+            corrupt_marker_exit("efi-stage")
+        if _mstat == "absent":
+            die("the ESP lock marker EFI/OC.lock is missing for the local lock on %s (a lock from before ADR-0011, or "
+                "released/removed elsewhere). Refusing to stage. Run tools/efi-lock status; release the local lock "
+                "(tools/efi-lock release --pr %s) and acquire it again." % (a.pr, a.pr))
+        if pr_key(_marker["pr"]) != pr_key(a.pr):
+            die("the ESP lock marker names %s, not %s. Only a session of that PR may stage; breaking its lock is an "
+                "owner step." % (_marker["pr"], a.pr))
 
 if a.rollback:
     if not a.apply:
         die("rollback is only meaningful with --apply")
+    if a.candidate:
+        die("--rollback takes no candidate directory")
+    if not a.install:
+        die("--rollback needs --install dev|daily (which macOS install this clone runs on; recorded as a role)")
+    basis, marker, local = authorize_rollback("efi-stage", a.pr)
     cur, prev, bad = ESP_MOUNT / "EFI/OC", ESP_MOUNT / "EFI/OC.prev", ESP_MOUNT / "EFI/OC.bad"
     if not prev.exists():
         die("no EFI/OC.prev to roll back to")
     if bad.exists():
         shutil.rmtree(bad)
     cur.rename(bad); prev.rename(cur); shutil.copytree(cur, prev)
-    record({"ts": TS, "action": "rollback", "lock": json.loads(LOCK.read_text())})
-    print("rolled back: EFI/OC <- EFI/OC.prev (failed tree kept as EFI/OC.bad)")
+    event = {"ts": utc_now(), "action": "rollback", "install": a.install}
+    if marker is None:  # rule (a): a pre-ADR-0011 local lock; make the rollback ESP-visible with a fresh marker
+        installed = local.get("install") if local.get("install") in INSTALLS else a.install
+        marker = {"holder": "staging-session", "pr": a.pr.strip(), "install": installed,
+                  "created": str(local.get("created") or event["ts"]), "events": []}
+    marker["state"] = "rolled-back"
+    marker["events"] = list(marker.get("events", [])) + [event]
+    write_marker(marker)  # (c) mark, never delete: the lock stays visible until a same-PR release; (d) history in it
+    subprocess.run(["sync"])
+    record({"ts": TS, "action": "rollback", "pr": a.pr.strip(), "install": a.install, "basis": basis,
+            "lock": local, "marker": marker})
+    print("rolled back: EFI/OC <- EFI/OC.prev (failed tree kept as EFI/OC.bad); ESP marker now rolled-back. "
+          "Next: the owner reboots into the dev install; a session of this PR releases the lock "
+          "(tools/efi-lock release --pr %s)." % a.pr.strip())
     sys.exit(0)
 
 if not a.candidate:
@@ -271,5 +298,8 @@ if sha_tree(current) != hashes:
     die("post-copy hash mismatch on the ESP! EFI/OC.prev still holds the previous tree.")
 subprocess.run(["sync"])
 shutil.rmtree(work)
-record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text())})
+# The marker returns to "held" for this PR (a re-stage after a rollback), keeping its rollback events.
+_marker["state"] = "held"
+write_marker(_marker)
+record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text()), "marker": _marker})
 print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: the PR thread asks the owner to boot internal (F8)." % backup)
