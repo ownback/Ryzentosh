@@ -1,4 +1,6 @@
-# ADR-0006: Boot-test mechanism (USB known-good first, candidate by F8)
+# ADR-0006: Boot-test mechanism (USB known-good first, candidate by F8) (amended by ADR-0011)
+
+> **Amended by ADR-0011 (2026-12-11):** the "BIOS boots the USB first" decision below no longer holds. Since the owner's 2026-12-04/05 decisions the internal `EFI/OC` is BIOS boot #1 (work/candidate EFI, dev install) and the USB boots the daily install only via F8; nothing falls back to the USB by itself. The staging, rollback and promotion mechanics below still apply. See ADR-0011.
 
 Status: **accepted: option B-manual** (owner, 2026-11-27, relayed by the Set-Up Agent Helper; recorded by the Root Orchestrator). It replaces the option C proposal below, which is kept for the record. Date: 2026-11-27.
 

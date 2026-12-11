@@ -1,6 +1,6 @@
 # Session: the owner's daily macOS (Vermilion), read-only data collection
 
-For the T3 Code agent on the owner's **daily** macOS: the iCloud install, booted from the USB known-good EFI via the BIOS boot menu (F8) → `BIOS` stick → OpenCore picker. The dev bench ("Ryzentosh") is down meanwhile. The Root Orchestrator runs on the Dell and isn't linked to this machine in T3; results travel through the shared ESP mailbox (RYZENTOSH-BRIDGE).
+For the T3 Code agent on the owner's **daily** macOS: the iCloud install, booted from the USB known-good EFI via the BIOS boot menu (F8) → `BIOS` stick → OpenCore picker. The dev install ("Ryzentosh", internal EFI = BIOS boot #1) is not running meanwhile. The Root Orchestrator runs on the Dell and isn't linked to this machine in T3; results travel through the shared ESP mailbox (RYZENTOSH-BRIDGE).
 
 **This is the owner's personal install. Everything here is read-only.** Never:
 - install, uninstall or update anything; never change a system setting, NVRAM or SIP;
@@ -11,7 +11,7 @@ Privacy: no serial numbers, hardware UUIDs, MAC addresses, Apple ID or personal 
 
 ## 0. Sync (2 min)
 1. `cd` to the control-plane clone on this disk (normally `~/Projects/Ryzentosh`), then `git pull --ff-only`. Run `/ryzentosh`. **You're a session worker with the brief below, not an Orchestrator or Architect.**
-2. That clone holds a stale EFI lock from PR #25 (2026-12-05). Run `tools/efi-lock status`; if it still shows PR #25, `tools/efi-lock release --pr <the PR shown by status>`. The lock is per clone, so this doesn't affect the bench.
+2. That clone holds a stale EFI lock from PR #25 (2026-12-05). Run `tools/efi-lock status`; if the local lock still shows PR #25, `tools/efi-lock release --pr <the PR shown by status>`. Releasing the local lock removes the ESP marker only when it names the same PR, so it leaves another PR's marker alone. A rollback does not need this step: it works for the PR the ESP marker names, with or without a local lock (`.agents/runbooks/rollback-from-daily.md`). For a **bad boot** use that runbook instead of this one.
 3. Mount the internal ESP: `sudo -n /usr/local/libexec/ryzentosh-priv mount internal`. It shows up as `/Volumes/NO NAME`. If the helper refuses, write "no ESP access" in your final message and keep results in `~/ryzentosh-session/` instead.
 4. `mkdir -p ~/ryzentosh-session && cp -R "/Volumes/NO NAME/RYZENTOSH-BRIDGE/files/rb0010" ~/ryzentosh-session/`. That folder holds the prebuilt `macos-gpu-probe` binary, `macos-gpu-probe.sh` and `web-gpu-report.html`.
 

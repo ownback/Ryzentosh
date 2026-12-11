@@ -1,6 +1,13 @@
 # STATE (control plane)
 
-Updated: 2026-12-10 by control-plane PR #83 (ADR-0010 hook hardening). Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
+Updated: 2026-12-11 by control-plane PR #87 (ADR-0011 boot roles and cross-install rollback). Previous: 2026-12-10 by control-plane PR #83 (ADR-0010 hook hardening). Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
+
+## 2026-12-11 22:38Z — Boot roles and cross-install EFI rollback, #84 (control-plane PR #87, draft, sonnet-5-5)
+
+- **Docs:** every boot-role statement (efi-and-boot.md, CLAUDE.md, SKILL.md, efi-state.yaml, session_start.py, ROADMAP G-EFI) now matches DECISIONS "Boot roles": internal `EFI/OC` is boot #1 (dev/candidate), the daily install boots from the USB via F8, nothing falls back by itself; reboots carry the three conditions. Also F4 (serial/SSH wording), F6 (the one bluetoothd exception, linked), F7, F11 and F12 (the stale `local.t3code.autostart` line was still in efi-and-boot.md). New DECISIONS row: the dev install exists.
+- **ADR-0011** (amends ADR-0006): the ESP lock marker `EFI/OC.lock` and rules (a) rollback with a pre-marker local lock is allowed, (b) stage without a marker is refused, (c) rollback marks the marker rolled-back, (d) history lives in the marker's `events`.
+- **Tools:** `efi-lock` acquire/release/status and `efi-stage --rollback --install dev|daily` work across both Mac clones; `RYZENTOSH_ESP_MOUNT` (tests only) with the UUID check kept. Tests: `tests/tools/test_efi_tools.py`, `tests/hooks/test_guards.py`.
+- **Rollout after merge (owner-confirmed):** pull the dev clone and, the next time the daily runs, the daily clone (`rollback-from-daily.md`, `t3-workflow.md`); release the stale PR #25 lock in the daily clone. Hardware test: one daily-install rollback.
 
 ## 2026-12-10 17:12Z — Hook hardening, #78 PR B (control-plane PR #83, opus-5-5)
 
@@ -589,7 +596,7 @@ In flight: GPU and WIRELESS Lead replies. Next: owner signs in Claude Code in T3
   - /etc/fstab: noauto for the daily Data (0CE349F0…) and System (801D6944…) volumes. Both were mounted read-write until now, which is a corruption risk; I unmounted them right away.
   - The dev password file was shredded after use.
   - efi-state.yaml now records the permanent dev EFI (PR #25).
-- **EFI lock:** the Dell lock is free. The Mac's copy of the control plane on the daily disk still holds a stale lock for PR #25 (staging finished at 20:10). Release it the next time the daily is booted, or ignore it, since the control plane now lives on the Dell.
+- **EFI lock:** the Dell lock is free. The Mac's copy of the control plane on the daily disk still holds a stale lock for PR #25 (staging finished at 20:10). Release it the next time the daily is booted, or ignore it, since the control plane now lives on the Dell. **Update 2026-12-11 (PR #87, ADR-0011):** the stale lock no longer blocks a rollback from the daily clone (the ESP marker decides); it is released with `efi-lock release --pr ownback/Ryzentosh#25` after the owner confirms.
 - **Observation:** macOS reports disk0 (the NVMe) as "external, physical". That's why the daily auto-mounted. This is a cosmetic or ACPI/port issue, noted here for the PLATFORM/ACPI work.
 - **Linux check via F8 → Limine:** still open (needs a boot).
 
@@ -602,7 +609,7 @@ In flight: nothing. Next: start the joint driver work on the dev install (Xcode 
 - **Secrets:** the dev password file was shredded after use.
 - **Xcode:** removed from the daily earlier; install it on the dev install for driver builds.
 
-In flight: environment linking (owner). Next: O7 over SSH (fstab noauto for the daily volumes, delete the scratch volume, efi-state.yaml), then joint driver work on the dev install. EFI lock state on the Mac: held for PR #25 (verify). Blockers: none.
+In flight: environment linking (owner). Next: O7 over SSH (fstab noauto for the daily volumes, delete the scratch volume, efi-state.yaml), then joint driver work on the dev install. EFI lock state on the Mac: held for PR #25 (verify). (2026-12-11: ADR-0011 adds the ESP marker `EFI/OC.lock`; both Mac clones need the new tools.) Blockers: none.
 
 **21:2x DEV MACOS ON THE DESKTOP; parked at the owner's request.**
 - **Result:** the dev install "Ryzentosh" (container 1D582BDF…) finished and reached the desktop via the dev EFI (autostart). Picture without acceleration (rung 0b). Local account "ryzentosh", no Apple ID.
