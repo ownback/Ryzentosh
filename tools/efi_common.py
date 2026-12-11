@@ -114,11 +114,19 @@ def record(entry):
 
 # --- ESP identity ---------------------------------------------------------------------------------------------------
 def esp_problem():
-    """None when ESP_MOUNT is the internal ESP (partition UUID matches), else a one-line reason. Never raises."""
+    """None when ESP_MOUNT is the internal ESP (partition UUID matches), else a one-line reason. Never raises.
+
+    Production calls /usr/bin/sudo and /usr/sbin/diskutil by absolute path (no PATH lookup); only the test override
+    (RYZENTOSH_ESP_MOUNT) resolves them through PATH, which the fake harness depends on."""
+    override = bool(os.environ.get("RYZENTOSH_ESP_MOUNT"))
+    sudo, diskutil = ("sudo", "diskutil") if override else ("/usr/bin/sudo", "/usr/sbin/diskutil")
+    if not override and sys.platform != "darwin":
+        return "the internal ESP is only reachable on the Ryzentosh Mac (this machine is not macOS)."
     try:
-        if not ESP_MOUNT.exists() and not os.environ.get("RYZENTOSH_ESP_MOUNT"):
-            subprocess.run(["sudo", "-n", "/usr/local/libexec/ryzentosh-priv", "mount", "internal"], check=False)
-        info = subprocess.run(["diskutil", "info", str(ESP_MOUNT)], capture_output=True, text=True).stdout
+        if not ESP_MOUNT.exists() and not override:
+            subprocess.run([sudo, "-n", "/usr/local/libexec/ryzentosh-priv", "mount", "internal"], check=False,
+                           capture_output=True)  # no stray sudo/helper stderr (status must stay quiet)
+        info = subprocess.run([diskutil, "info", str(ESP_MOUNT)], capture_output=True, text=True).stdout
     except OSError as e:
         return "cannot check %s (%s); the ESP is only reachable on the Ryzentosh Mac." % (ESP_MOUNT, e.__class__.__name__)
     if ESP_PARTUUID not in info:
@@ -219,8 +227,8 @@ def authorize_rollback(tool, pr):
     - marker names this PR            -> allowed from any clone, whatever the local lock says
     - marker names another PR         -> refused (breaking another PR's lock is an owner step)
     - marker corrupt                  -> refused
-    - no marker, local lock for this PR -> allowed (rule a: locks taken before the marker existed)
-    - no marker and no/another/legacy local lock -> refused
+    - no marker (whatever the local lock says) -> refused. A lock from before the marker existed is adopted first with
+      `efi-lock acquire --pr N` (writes the missing marker), then rolled back.
     - marker already rolled back      -> refused (a second swap would overwrite OC.bad with the good tree)
     """
     if not pr or not valid_pr(pr):
@@ -237,7 +245,9 @@ def authorize_rollback(tool, pr):
             sys.exit("%s: the ESP marker says PR %s was already rolled back (EFI/OC.bad holds the failed tree). "
                      "Release the lock with tools/efi-lock release --pr %s, or re-stage." % (tool, pr, pr))
         return "marker", marker, (local if lstat == "ok" else None)
+    hint = ""
     if lstat == "ok" and pr_key(local["pr"]) == pr_key(pr):
-        return "local-lock-no-marker", None, local
-    sys.exit("%s: no ESP lock marker and no local lock for %s: nothing authorises a rollback. If the lock is for "
-             "another PR, only that PR's session may roll back; otherwise the owner decides." % (tool, pr))
+        hint = (" This clone holds a local lock for the PR from before the ESP marker existed: adopt it with "
+                "tools/efi-lock acquire --pr %s --reason <...>, which writes the missing marker, then roll back." % pr)
+    sys.exit("%s: there is no ESP lock marker EFI/OC.lock for %s: nothing authorises a rollback.%s If the lock is for "
+             "another PR, only that PR's session may roll back; otherwise the owner decides." % (tool, pr, hint))

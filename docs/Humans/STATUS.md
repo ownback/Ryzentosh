@@ -3,8 +3,10 @@
 **Updated 2026-11-27. Phase: research (M1.0).** Nothing from Ryzentosh runs on the machine yet. It still runs the legacy
 Vermilion stack for graphics and upstream kexts for everything else.
 
-- ✅ The BIOS boots the USB stick first. It holds the known-good EFI, and its first boot passed. Test versions go on the
-  internal disk and are booted with F8 only when there's something to test.
+- ✅ Since 2026-12-04/05 the BIOS boots the internal disk's EFI first: it is the work/test EFI (the dev install). The
+  USB stick holds the known-good EFI (its first boot passed) and boots the daily macOS only when you press F8. Nothing
+  falls back to the USB by itself: after a bad test boot you press F8 → USB, an agent rolls the internal EFI back from
+  the daily install, and you reboot (ADR-0011).
 - ✅ The EFI is a git repo (Ryzentosh-EFI). Every change is one reviewed PR and one test boot.
 - ✅ Project layout settled: one repo per component, one kext per repo (GPU, CPU, WIRELESS, PLATFORM, plus ACPI and EFI).
   Target EFI: [EFI-END-STATE](../Architecture/EFI-END-STATE.md).

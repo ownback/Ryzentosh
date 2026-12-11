@@ -5,6 +5,7 @@ import json
 import os
 import plistlib
 import re
+import sys
 import shutil
 import subprocess
 import unittest
@@ -69,6 +70,15 @@ class EfiBase(unittest.TestCase):
         return run([PY, str(base / "tools" / name)] + list(args), cwd or clone,
                    extra_env={"PATH": "%s:%s" % (bin or self.bin, env()["PATH"]),
                               "RYZENTOSH_ESP_MOUNT": str(self.esp)})
+
+    def patched(self, patch_src, tool, *args, clone=None):
+        """Run a tool in-process under runpy after `patch_src` (a test-only driver kept outside the clone)."""
+        clone = clone or self.root
+        driver = self.t / "driver.py"
+        driver.write_text("import runpy, shutil, sys\n%s\nsys.argv = [%r] + %r\nrunpy.run_path(%r, run_name='__main__')\n"
+                          % (patch_src, str(clone / "tools" / tool), list(args), str(clone / "tools" / tool)))
+        return run([PY, str(driver)], clone, extra_env={"PATH": "%s:%s" % (self.bin, env()["PATH"]),
+                                                        "RYZENTOSH_ESP_MOUNT": str(self.esp)})
 
     def lock_cmd(self, *args, **kw):
         return self.tool("efi-lock", *args, **kw)
@@ -212,7 +222,8 @@ class EfiLock(EfiBase):
         self.assertEqual(self.rollback(clone=self.root2).returncode, 0)
         self.acquire(clone=self.root2, install="daily")
         m = self.read_marker()
-        self.assertEqual((m["state"], m["install"], len(m["events"])), ("held", "daily", 1))
+        # N1: a same-PR acquire keeps the state; only a successful stage start returns it to held
+        self.assertEqual((m["state"], m["install"], len(m["events"])), ("rolled-back", "daily", 1))
 
     def test_acquire_refuses_corrupt_marker(self):
         self.marker.write_text("{not json")
@@ -339,7 +350,7 @@ class EfiLock(EfiBase):
         text = (REPO / "tools/efi_common.py").read_text()
         self.assertEqual([l for l in text.splitlines() if "environ" in l and "RYZENTOSH" in l],
                          ['ESP_MOUNT = Path(os.environ.get("RYZENTOSH_ESP_MOUNT") or ESP_MOUNT_DEFAULT)',
-                          '        if not ESP_MOUNT.exists() and not os.environ.get("RYZENTOSH_ESP_MOUNT"):'])
+                          '    override = bool(os.environ.get("RYZENTOSH_ESP_MOUNT"))'])
 
 
 class EfiStage(EfiBase):
@@ -499,18 +510,69 @@ class EfiStage(EfiBase):
         self.assertIn("already rolled back", p.stderr)
         self.assertEqual(self.oc("OC.bad"), "failed-candidate")
 
-    def test_rule_a_rollback_with_a_local_lock_and_no_marker(self):
-        self.write_local_lock(self.lock, PR)  # taken before ADR-0011: no marker
-        p = self.rollback(clone=self.root, install="dev")
+    def test_s2_rollback_needs_a_marker_and_old_locks_are_adopted(self):
+        self.write_local_lock(self.lock, PR)  # taken before ADR-0011: no marker, no "install" key
+        p = self.rollback(clone=self.root)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("nothing authorises", p.stderr)
+        self.assertIn("tools/efi-lock acquire", p.stderr)
+        self.assertEqual(self.oc(), "failed-candidate")
+        self.assertFalse(self.marker.exists())
+        self.assertIn("PRE-ADR-0011 LOCK", self.lock_cmd("status").stdout)
+        p = self.stage_cmd("--apply", "--pr", PR)
+        self.assertIn("adopted with tools/efi-lock acquire", p.stderr)
+        # idempotent adopt: same PR, same clone, writes the missing marker and keeps the lock
+        p = self.lock_cmd("acquire", "--pr", PR, "--reason", "x")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("adopted", p.stdout)
+        self.assertEqual((self.read_marker()["pr"], self.read_marker()["state"]), (PR, "held"))
+        self.assertEqual(json.loads(self.lock.read_text())["install"], "dev")
+        self.assertEqual(json.loads(self.lock.read_text())["created"], "2026-12-05T00:00:00Z")  # lock kept
+        p = self.lock_cmd("acquire", "--pr", PR, "--reason", "x")  # now in the new format: not adoptable again
+        self.assertIn("already held", p.stderr)
+        p = self.rollback(clone=self.root)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.oc(), "known-good")
-        m = self.read_marker()  # the rollback is made ESP-visible with a fresh, rolled-back marker
-        self.assertEqual((m["state"], m["pr"], m["install"], m["events"][0]["install"]),
-                         ("rolled-back", PR, "dev", "dev"))
-        self.assertEqual(json.loads(self.history().splitlines()[-1])["basis"], "local-lock-no-marker")
-        p = self.lock_cmd("release", "--pr", PR)
-        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_adopt_only_for_the_same_pr_and_only_old_locks(self):
+        self.write_local_lock(self.lock, STALE)
+        p = self.lock_cmd("acquire", "--pr", PR, "--reason", "x")
+        self.assertIn("already held", p.stderr)
         self.assertFalse(self.marker.exists())
+        self.lock.unlink()
+        self.acquire()
+        self.marker.unlink()  # new-format lock whose marker was removed (owner, other clone): never re-claimed
+        p = self.lock_cmd("acquire", "--pr", PR, "--reason", "x")
+        self.assertIn("already held", p.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_s1_marker_is_rolled_back_before_the_prev_rebuild(self):
+        self.acquire()
+        patch = ("orig = shutil.copytree\n"
+                 "def boom(*a, **k):\n    raise OSError('simulated copytree failure')\n"
+                 "shutil.copytree = boom\n")
+        p = self.patched(patch, "efi-stage", "--rollback", "--apply", "--pr", PR, "--install", "daily", clone=self.root2)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("could not be rebuilt", p.stderr)
+        self.assertEqual(self.oc(), "known-good")
+        self.assertEqual(self.read_marker()["state"], "rolled-back")
+        p = self.rollback(clone=self.root2)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("already rolled back", p.stderr)
+        self.assertEqual(self.oc("OC.bad"), "failed-candidate")
+
+    def test_n4_missing_oc_or_prev_leaves_oc_bad_alone(self):
+        self.acquire()
+        (self.esp / "EFI/OC.bad").mkdir()
+        (self.esp / "EFI/OC.bad/OpenCore.efi").write_text("older failure")
+        shutil.rmtree(str(self.esp / "EFI/OC.prev"))
+        self.assertNotEqual(self.rollback(clone=self.root2).returncode, 0)
+        self.assertEqual(self.oc("OC.bad"), "older failure")
+        (self.esp / "EFI/OC.prev").mkdir()
+        shutil.rmtree(str(self.esp / "EFI/OC"))
+        p = self.rollback(clone=self.root2)
+        self.assertIn("no EFI/OC to roll back from", p.stderr)
+        self.assertEqual(self.oc("OC.bad"), "older failure")
 
     def test_rollback_needs_pr_and_apply(self):
         self.acquire()
@@ -550,13 +612,59 @@ class EfiStage(EfiBase):
         self.assertEqual(self.oc("OC"), "new-candidate")
         self.assertEqual(self.oc("OC.prev"), "known-good")
         m = self.read_marker()
-        self.assertEqual((m["state"], len(m["events"])), ("held", 1))
+        self.assertEqual((m["state"], [e["action"] for e in m["events"]]), ("held", ["rollback", "restage"]))
         for tree in (self.esp / "EFI/OC", self.esp / "EFI/OC.prev"):
             self.assertFalse(any(f.name.startswith("OC.") for f in tree.rglob("*")))
         backups = list((self.root / "backups-local/efi").iterdir())
         self.assertEqual([p.name for p in backups[0].iterdir()], ["OC"])
         rec = json.loads(self.history().splitlines()[-1])
         self.assertEqual((rec["action"], rec["marker"]["state"]), ("stage", "held"))
+
+    def test_b1_restage_that_dies_midway_leaves_the_marker_held_and_rollback_possible(self):
+        cand = self.full_stage_setup()
+        self.acquire()
+        self.assertEqual(self.rollback(clone=self.root2).returncode, 0)
+        self.assertEqual(self.read_marker()["state"], "rolled-back")
+        # corrupt the staged copy on the ESP (3rd copytree: staged -> EFI/OC) so the post-copy hash check dies
+        patch = ("orig = shutil.copytree\nn = [0]\n"
+                 "def ct(src, dst, *a, **k):\n    r = orig(src, dst, *a, **k)\n    n[0] += 1\n"
+                 "    if n[0] == 3:\n        open(str(dst) + '/OpenCore.efi', 'w').write('corrupt')\n    return r\n"
+                 "shutil.copytree = ct\n")
+        p = self.patched(patch, "efi-stage", str(cand), "--apply", "--pr", PR, "--no-kernel-patches")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("hash mismatch", p.stderr)
+        self.assertEqual(self.oc(), "corrupt")
+        self.assertEqual(self.read_marker()["state"], "held")  # written BEFORE the swap
+        p = self.rollback(clone=self.root2)  # the second clone can still roll back
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.oc(), "known-good")
+
+    @unittest.skipIf(os.geteuid() == 0, "root ignores directory permissions")
+    def test_b1_restage_aborts_before_touching_trees_if_the_marker_write_fails(self):
+        cand = self.full_stage_setup()
+        self.acquire()
+        self.assertEqual(self.rollback(clone=self.root2).returncode, 0)
+        os.chmod(str(self.esp / "EFI"), 0o555)
+        self.addCleanup(os.chmod, str(self.esp / "EFI"), 0o755)
+        p = self.stage_cmd(str(cand), "--apply", "--pr", PR, "--no-kernel-patches")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("nothing was staged", p.stderr)
+        self.assertEqual(self.oc(), "known-good")
+        self.assertFalse((self.root / "backups-local").exists())
+
+    def test_status_off_the_mac_is_quiet_and_never_runs_sudo_or_diskutil(self):
+        if sys.platform == "darwin":
+            self.skipTest("on a Mac the real diskutil path is used")
+        sentinel = self.t / "ran"
+        fake_bin(self.bin, "sudo", "touch %s\nexit 1\n" % sentinel)
+        e = env({"PATH": "%s:%s" % (self.bin, env()["PATH"])})
+        e.pop("RYZENTOSH_ESP_MOUNT", None)
+        p = subprocess.run([PY, str(self.root / "tools/efi-lock"), "status"], cwd=str(self.root), env=e,
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stderr, "")
+        self.assertIn("ESP marker: unavailable", p.stdout)
+        self.assertFalse(sentinel.exists())
 
     def test_local_history_seeded_from_frozen_copy(self):
         code = "import sys; sys.path.insert(0, 'tools'); import efi_common; print(efi_common.local_state('efi-history.jsonl'))"
