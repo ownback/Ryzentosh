@@ -398,6 +398,21 @@ class EfiStage(EfiBase):
         self.assertEqual(sorted(p.name for p in (self.esp / "EFI").iterdir()),
                          ["BOOT", "OC", "OC.bad", "OC.lock", "OC.prev"])
 
+    def test_acceptance_command_without_install_works_from_a_clone_with_no_lock(self):
+        # The handoff's literal command: efi-stage --apply --rollback --pr N (no --install)
+        self.acquire()
+        p = self.stage_cmd("--apply", "--rollback", "--pr", PR, clone=self.root2)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.oc(), "known-good")
+        m = self.read_marker()
+        self.assertEqual((m["install"], m["events"][0]["install"]), ("dev", "unknown"))  # role only, never a host name
+
+    def test_rollback_install_defaults_to_the_local_locks_role(self):
+        self.write_local_lock(self.lock2, PR, install="daily")
+        self.write_marker(PR, install="daily")
+        self.assertEqual(self.stage_cmd("--apply", "--rollback", "--pr", PR, clone=self.root2).returncode, 0)
+        self.assertEqual(self.read_marker()["events"][0]["install"], "daily")
+
     def test_rollback_other_pr_is_refused(self):
         self.acquire()
         p = self.rollback(pr=OTHER, clone=self.root2)
@@ -476,12 +491,10 @@ class EfiStage(EfiBase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertFalse(self.marker.exists())
 
-    def test_rollback_needs_pr_and_install(self):
+    def test_rollback_needs_pr_and_apply(self):
         self.acquire()
         p = self.stage_cmd("--rollback", "--apply", "--install", "daily", clone=self.root2)
         self.assertIn("--pr", p.stderr)
-        p = self.stage_cmd("--rollback", "--apply", "--pr", PR, clone=self.root2)
-        self.assertIn("--install", p.stderr)
         p = self.stage_cmd("--rollback", "--pr", PR, "--install", "daily", clone=self.root2)  # no --apply
         self.assertIn("--apply", p.stderr)
         self.assertEqual(self.oc(), "failed-candidate")
