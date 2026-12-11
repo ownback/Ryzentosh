@@ -25,7 +25,9 @@ if role == "project-architect":
         message = ("MAIN CHECKOUT: relaunch this task as a new thread (workspaceStrategy worktree, same project, "
                    "pass the link) and settle. " + message)
 if sys.platform == "darwin":
-    message += " EFI lock (this Mac): %s." % ("held" if lock_info() else "free")
+    message += " EFI lock (this clone): %s; the ESP marker is in tools/efi-lock status." % ("held" if lock_info() else "free")
 else:
     message += " EFI lock: lives on the staging Mac (tools/efi-lock status there)."
+message += (" Boot roles: internal EFI/OC is BIOS boot #1 (dev/candidate); the daily install boots from the USB only via F8; "
+            "nothing falls back to the USB by itself; rollback may run from either install's clone (ADR-0011).")
 print(message)

@@ -1,14 +1,26 @@
 #!/usr/bin/python3
-"""EFI lock (ADR-0008). Held by the session doing the staging: the tester or developer (sonnet or above) of the PR
-thread under test. Acquire the EFI lock before staging; release it only after promotion or rollback, from a session
-of the same PR (release needs --pr matching the lock).
+"""EFI lock (ADR-0008, ADR-0011). Held by the session doing the staging: the tester or developer (sonnet or above) of
+the PR thread under test. Acquire the EFI lock before staging; release it only after promotion or rollback, from a
+session of the same PR (release needs --pr matching the lock).
+
+The lock has two halves. The clone-local file (.agents/state/locks/efi.lock) belongs to the clone that took it. The
+ESP marker EFI/OC.lock on the shared internal ESP (JSON: PR, holder role, install role dev|daily, state, created UTC,
+rollback events; role values only) is visible from the other macOS install's clone. acquire writes both; release
+removes both; stage refuses while the marker names another PR; a rollback may run from any Ryzentosh clone for the PR
+the marker names (tools/efi-stage --rollback). The marker is advisory (FAT32 has no reliable O_EXCL across OSes); it is
+safe because only one macOS install runs at a time and Linux never runs these tools.
 
 Run it from the control-plane main checkout on the staging machine (cwd = control-plane root), never from a worktree
-copy, so the lock file has exactly one location.
+copy, so the local lock file has exactly one location per clone. acquire, release and status reach the ESP, so they
+only work on the Ryzentosh Mac (status degrades to the local lock elsewhere).
 
   tools/efi-lock status
-  tools/efi-lock acquire --pr <https://github.com/O/R/pull/N | O/R#N> --reason "<one line>"
+  tools/efi-lock acquire --pr <https://github.com/O/R/pull/N | O/R#N> --reason "<one line>" [--install dev|daily]
   tools/efi-lock release --pr <same PR as the lock>
+
+A lock taken before ADR-0011 has no marker: `acquire --pr <same PR>` in that clone adopts it (writes the missing
+marker). Releasing a local lock whose ESP marker is gone or rolled back needs no owner (same PR). A lock or marker for a
+different PR is never broken by these tools; that is an owner step.
 """
 import argparse
 import json
@@ -17,18 +29,56 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from efi_common import LOCK, pr_key, require_cwd_root, require_main_checkout, utc_now, valid_pr  # noqa: E402
+from efi_common import (INSTALLS, LOCK, esp_problem, marker_summary, new_marker, pr_key, read_local_lock,  # noqa: E402
+                        read_marker, record, remove_marker, require_cwd_root, require_main_checkout, utc_now,
+                        valid_pr, verify_esp, write_marker, corrupt_marker_exit)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("cmd", choices=["status", "acquire", "release"])
 ap.add_argument("--pr", default="")
 ap.add_argument("--reason", default="")
+ap.add_argument("--install", choices=INSTALLS, default="dev",
+                help="acquire: which macOS install this clone belongs to (default dev; role only, no host names)")
 a = ap.parse_args()
 
 require_main_checkout("efi-lock")
 
 if a.cmd == "status":
+    lstat, local = read_local_lock()
     print(LOCK.read_text() if LOCK.exists() else "free")
+    problem = esp_problem()
+    if problem:
+        print("ESP marker: unavailable (%s)" % problem)
+        sys.exit(0)
+    mstat, marker = read_marker()
+    if mstat == "absent":
+        print("ESP marker: none")
+        if lstat == "ok" and "install" not in local:
+            print("PRE-ADR-0011 LOCK: this clone's lock for %s has no ESP marker. Adopt it with tools/efi-lock "
+                  "acquire --pr %s --reason <...> ONLY if this clone staged PR %s and it is still in use; otherwise "
+                  "release it (a different PR's lock is an owner step). Until then rollback and staging are refused."
+                  % (local["pr"], local["pr"], local["pr"]))
+        elif lstat == "ok":
+            print("STALE LOCAL LOCK: the ESP marker is gone (released elsewhere, or removed by the owner). Release "
+                  "it with: tools/efi-lock release --pr %s. Staging is refused until you release and re-acquire."
+                  % local["pr"])
+    elif mstat == "corrupt":
+        print("ESP marker: CORRUPT. Refused by every command; the owner must inspect it.")
+    else:
+        print("ESP marker: " + marker_summary(marker))
+        for e in marker.get("events", []):
+            print("  event: %s %s from install %s" % (e.get("ts"), e.get("action"), e.get("install")))
+        if marker["state"] == "rolled-back":
+            print("ROLLED BACK: the failed tree is EFI/OC.bad. A session of PR %s releases the lock with: "
+                  "tools/efi-lock release --pr %s (no owner needed)." % (marker["pr"], marker["pr"]))
+        if lstat == "ok" and pr_key(local["pr"]) != pr_key(marker["pr"]):
+            print("MISMATCH: this clone's lock is for %s but the ESP marker names %s. Releasing the local lock "
+                  "(--pr %s) leaves the marker alone; the marker's PR is not yours to break."
+                  % (local["pr"], marker["pr"], local["pr"]))
+        elif lstat == "absent":
+            print("No local lock in this clone: the marker was taken in another clone/install. A session of PR %s "
+                  "may roll back here (efi-stage --rollback --apply --pr %s --install %s) or release."
+                  % (marker["pr"], marker["pr"], "<dev|daily>"))
     sys.exit(0)
 
 require_cwd_root("efi-lock", "%s the EFI lock" % a.cmd)
@@ -39,6 +89,31 @@ if a.cmd == "acquire":
     if not valid_pr(a.pr):
         sys.exit("efi-lock: --pr must be https://github.com/<owner>/<repo>/pull/<N> or <owner>/<repo>#<N>, not %r."
                  % a.pr)
+    lstat, local = read_local_lock()
+    # Adopt (migration): a lock from before ADR-0011 (no "install" key) for the same PR gets its missing marker.
+    adopt = lstat == "ok" and "install" not in local and pr_key(local["pr"]) == pr_key(a.pr)
+    if LOCK.exists() and not adopt:
+        sys.exit("efi-lock: already held:\n" + LOCK.read_text())
+    verify_esp("efi-lock")
+    mstat, marker = read_marker()
+    if mstat == "corrupt":
+        corrupt_marker_exit("efi-lock")
+    if mstat == "ok" and pr_key(marker["pr"]) != pr_key(a.pr):
+        sys.exit("efi-lock: the ESP lock marker is held for another PR (%s). Only a session of that PR releases "
+                 "it; breaking it is an owner step." % marker_summary(marker))
+    if adopt:
+        if mstat == "ok":
+            sys.exit("efi-lock: already held (the marker exists): " + marker_summary(marker))
+        try:
+            write_marker(new_marker(a.pr, a.install))
+        except BaseException as e:
+            sys.exit("efi-lock: could not write the ESP marker (%s); nothing changed." % e)
+        local["install"] = a.install  # marks the local lock as ADR-0011 format
+        tmp = LOCK.with_name(LOCK.name + ".tmp")
+        tmp.write_text(json.dumps(local, indent=1) + "\n")
+        os.replace(str(tmp), str(LOCK))
+        print("efi-lock: adopted the existing local lock for %s (ESP marker written)" % local["pr"])
+        sys.exit(0)
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     try:
         fd = os.open(str(LOCK), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)  # atomic: fails if the lock exists
@@ -46,24 +121,51 @@ if a.cmd == "acquire":
         sys.exit("efi-lock: already held:\n" + LOCK.read_text())
     with os.fdopen(fd, "w") as fh:
         fh.write(json.dumps({"holder": "staging-session", "pr": a.pr.strip(), "reason": a.reason,
-                             "created": utc_now()}, indent=1) + "\n")
-    print("efi-lock: acquired")
+                             "install": a.install, "created": utc_now()}, indent=1) + "\n")
+    try:
+        data = new_marker(a.pr, a.install)
+        if mstat == "ok":
+            # Same PR re-acquired (e.g. from the other install): keep its events AND its state. A rolled-back marker
+            # is not reset to held here; only a successful stage start does that (efi-stage).
+            data["events"] = marker.get("events", [])
+            data["state"] = marker["state"]
+        write_marker(data)
+    except BaseException as e:
+        LOCK.unlink()  # never leave a local lock without its marker
+        sys.exit("efi-lock: could not write the ESP marker (%s); lock not acquired." % e)
+    print("efi-lock: acquired (local lock + ESP marker)")
     sys.exit(0)
 
 # release
-if not LOCK.exists():
+lstat, local = read_local_lock()
+if lstat in ("unreadable", "nopr"):
+    sys.exit("efi-lock: the lock file %s %s; the owner must inspect and remove it by hand."
+             % (LOCK, "is unreadable" if lstat == "unreadable" else "has no PR (legacy lock)"))
+verify_esp("efi-lock")
+mstat, marker = read_marker()
+if mstat == "corrupt":
+    corrupt_marker_exit("efi-lock")
+if lstat == "absent" and mstat == "absent":
     print("efi-lock: already free")
     sys.exit(0)
-try:
-    data = json.loads(LOCK.read_text())
-except Exception:
-    sys.exit("efi-lock: the lock file %s is unreadable; the owner must inspect and remove it by hand." % LOCK)
-held = data.get("pr") if isinstance(data, dict) else None
-if not held:
-    sys.exit("efi-lock: the lock file %s has no PR (legacy lock); the owner must inspect and remove it by hand." % LOCK)
 if not a.pr:
-    sys.exit("efi-lock: release needs --pr <the PR that holds the lock>:\n" + LOCK.read_text())
-if pr_key(held) != pr_key(a.pr):
-    sys.exit("efi-lock: the lock is held for %s, not %s. Only a session of the same PR releases it." % (held, a.pr))
-LOCK.unlink()
+    sys.exit("efi-lock: release needs --pr <the PR that holds the lock>. Local lock: %s. ESP marker: %s."
+             % (LOCK.read_text() if lstat == "ok" else "none", marker_summary(marker) if marker else "none"))
+if lstat == "ok":
+    if pr_key(local["pr"]) != pr_key(a.pr):
+        sys.exit("efi-lock: the lock is held for %s, not %s. Only a session of the same PR releases it."
+                 % (local["pr"], a.pr))
+elif pr_key(marker["pr"]) != pr_key(a.pr):  # no local lock: the marker is the only claim
+    sys.exit("efi-lock: the ESP lock marker is held for %s, not %s. Only a session of the same PR releases it."
+             % (marker["pr"], a.pr))
+same_marker = marker is not None and pr_key(marker["pr"]) == pr_key(a.pr)
+if same_marker:
+    # The ESP marker carries the other install's rollback events; keep them in this clone's history (ADR-0011).
+    record({"ts": utc_now(), "action": "release", "pr": marker["pr"], "install": marker["install"],
+            "marker_state": marker["state"], "events": marker.get("events", [])})
+    remove_marker()
+elif marker is not None:
+    print("efi-lock: the ESP marker names another PR (%s); left alone." % marker_summary(marker))
+if lstat == "ok":
+    LOCK.unlink()
 print("efi-lock: released")

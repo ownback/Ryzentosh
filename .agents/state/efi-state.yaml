@@ -7,7 +7,7 @@ known_good:
   opencore: 1.0.8 (OpenCore.efi sha256 9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4)
   manifest: EFI/KNOWN-GOOD.sha256
   promoted: 2026-11-28 00:19 from internal = Ryzentosh-EFI b2b2252 (PR #13, MtkWireless 1.1.3); soak waived by the owner; previous tree in USB EFI/OC.prev + backups-local/usb-known-good/20261128-001910
-  boot_tested: true  # 2026-11-27 20:14, first USB-first boot (logs-local/boot-20261127-201549): booted_from usb, no panics/crashes, same 15 kexts, 1440p@240
+  boot_tested: true  # 2026-11-27 20:14, first boot from the USB (logs-local/boot-20261127-201549): booted_from usb, no panics/crashes, same 15 kexts, 1440p@240
   role_note: "DAILY BOOT (owner 2026-12-05): the owner boots the daily Macintosh HD from this USB with F8. Internal EFI/OC is BIOS boot #1 and is the work/candidate EFI. USB tree = Ryzentosh-EFI b2b2252; differs from C′ (PR #18 d802e4f) only by the amtk_awdl_offchan=0 boot-arg (Mac thread check 2026-12-05)."
   pending_on_next_promotion: "Drop boot-arg amtk_awdl_offchan=0 (WIRELESS#1: a workaround; the RC without it ran 45 min of AirDrop with no deauth or beacon loss, WIRELESS Lead 2026-12-07). Note that the daily still runs Vermilion for the dGPU; the GPU-neutral 0.1 config would lose that, so a promotion has to be planned with the GPU phase."
 candidate:   # since 2026-12-06: the PERMANENT DEV EFI (BIOS boot #1, autostarts the dev install "Ryzentosh"; owner-approved layout)
@@ -22,11 +22,11 @@ candidate:   # since 2026-12-06: the PERMANENT DEV EFI (BIOS boot #1, autostarts
   device: internal ESP disk0s1 "NO NAME" (2.1 GB FAT32, shared with Omarchy/Limine)
   partition_uuid: 63F7967D-8567-4B43-A507-CEB98095FF48
   volume_uuid: D48D3529-E3E4-3EF7-AE2F-A9E520D22F10
-  writable_paths: [EFI/OC, EFI/OC.prev, EFI/OC.bad, "opencore-*.txt", RYZENTOSH-BRIDGE]
+  writable_paths: [EFI/OC, EFI/OC.prev, EFI/OC.bad, EFI/OC.lock, EFI/OC.lock.tmp, "opencore-*.txt", RYZENTOSH-BRIDGE]  # EFI/OC.lock = ESP lock marker (ADR-0011)
   never_touch: [EFI/BOOT, EFI/limine, EFI/Linux, EFI/arch, limine.conf, loader, 666a6cbfa3c24f47a6865da2e07f2d64]
   notes:
     - EFI/BOOT/BOOTX64.EFI is Limine (sha256 8a7214bf..., same as EFI/limine/limine_x64.efi).
-    - The firmware boots internal first. Today's 12:52 boot used the internal OpenCore. Which Boot#### entry it was is UNVERIFIED (bridge task 0001: efibootmgr -v).
+    - The firmware boots internal first (BIOS boot #1 since 2026-12-04; the USB only via F8, nothing falls back by itself: ADR-0011). Today's 12:52 boot used the internal OpenCore. Which Boot#### entry it was is UNVERIFIED (bridge task 0001: efibootmgr -v).
     - RequestBootVarRouting=true blocks macOS from setting the firmware BootNext. ADR-0006 B-manual keeps it; agent-set BootNext is an optional later step (owner approval).
     - Mounting needs root: sudo -n /usr/local/libexec/ryzentosh-priv mount internal|usb
 current_boot:   # STALE NOTE (2026-12-07): this block describes the old daily tree (USB, Ryzentosh-EFI b2b2252, Vermilion). The internal dev EFI is now postrc (staged lines 425f0c29 = the 0.1 release config + dev overlay, which ships OpenHfsPlus); see STATE.md. Rewrite this block at the next promotion.

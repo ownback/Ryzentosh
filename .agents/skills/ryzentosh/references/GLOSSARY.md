@@ -15,7 +15,8 @@ Use these terms as written. "Not:" lists words to avoid.
 - **Staging**: writing an EFI candidate to `EFI/OC*` with `tools/efi-stage` while holding the EFI lock. Not: install, flash.
 - **Promotion**: copying a tested candidate to the USB, making it the new known-good. It is an owner step. Not: deploy, release.
 - **EFI lock**: `tools/efi-lock`, held by the staging session for its PR until promotion or rollback. Not: mutex file.
-- **Known-good USB**: `/Volumes/BIOS`, the rollback EFI. Never written by an agent. Not: backup stick.
+- **Known-good USB**: `/Volumes/BIOS`, the daily install's EFI (F8) and the owner's recovery path. Never written by an agent. Not: backup stick, automatic fallback.
+- **ESP lock marker**: `EFI/OC.lock` on the internal ESP, the ESP-visible half of the EFI lock (ADR-0011); it lets either install's clone roll back for the PR it names. Not: a second lock.
 - **Central AI issue**: an AI-discovered issue filed in `ownback/Ryzentosh`. Human issues stay in the component repo. Not: master issue, tracker issue.
 - **Target**: a component named in a central AI issue; each target gets its own Issue thread and PR. Not: component label.
 - **Owner question / human test request**: the one precise question or test request a thread ends with while it waits for the owner. Not: status update, FYI.

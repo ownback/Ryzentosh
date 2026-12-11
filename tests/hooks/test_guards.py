@@ -482,6 +482,36 @@ class GuardPaths(unittest.TestCase):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash("cd %s && touch plain" % t)))
         self.assertEqual(p.returncode, 0, p.stderr)
 
+    def test_efi_lock_marker_paths(self):
+        # ADR-0011: EFI/OC.lock (+ its .tmp) are inside the EFI/OC* write boundary, reachable only through
+        # tools/efi-lock and tools/efi-stage. A direct write is still blocked for every session; the block message is
+        # the "only through tools/efi-stage" one, not "outside the writable ESP paths". EFI/BOOT stays "never allowed".
+        for base in ("/Volumes/NO NAME", "/boot"):
+            for name in ("EFI/OC.lock", "EFI/OC.lock.tmp"):
+                for inp in (write("%s/%s" % (base, name)), bash("echo x > '%s/%s'" % (base, name)),
+                            bash("rm -f '%s/%s'" % (base, name))):
+                    with self.subTest(json.dumps(inp["tool_input"])):
+                        p = run([PY, str(HOOK)], REPO, inp=json.dumps(inp))
+                        self.assertEqual(p.returncode, 2, p.stderr)
+                        self.assertIn("only through tools/efi-stage", p.stderr)
+                        self.assertNotIn("outside the writable", p.stderr)
+            p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("%s/EFI/BOOT/BOOTX64.EFI" % base)))
+            self.assertEqual(p.returncode, 2)
+            self.assertIn("never allowed", p.stderr)
+            # no history file was added to the allow-list (decision (d): history lives in the marker)
+            p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("%s/EFI/OC.history" % base)))
+            self.assertEqual(p.returncode, 2)
+            self.assertIn("outside the writable", p.stderr)
+        p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("/Volumes/BIOS/EFI/OC.lock")))
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("known-good USB", p.stderr)
+        for cmd in ("tools/efi-lock acquire --pr ownback/Ryzentosh#84 --reason x --install dev",
+                    "tools/efi-lock status", "tools/efi-lock release --pr ownback/Ryzentosh#84",
+                    "tools/efi-stage --rollback --apply --pr ownback/Ryzentosh#84 --install daily"):
+            with self.subTest(cmd):
+                p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash(cmd)))
+                self.assertEqual(p.returncode, 0, p.stderr)
+
     def test_messages_point_to_policy(self):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("/Volumes/BIOS/EFI/OC/config.plist")))
         self.assertIn("efi-and-boot.md", p.stderr)

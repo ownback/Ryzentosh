@@ -12,7 +12,7 @@ One owner, one locked machine, all code written by agents in T3 Code (Claude pro
 2. Roles: Root Orchestrator (root cwd; orchestration, GitHub, EFI lock), Project Lead (one thread per scoped issue, in a worktree), Workers (subagents from `.claude/agents`). Role detection by cwd via the `/ryzentosh` skill and the SessionStart hook.
 3. File-based memory: STATE/ROADMAP/threads/efi-state/registry. A mandatory write-back, enforced by a Stop hook.
 4. Safety by hooks: path guard (shared ESP, USB, /System, live-system dirs), secret guard on commit/push, destructive-command guard.
-5. Two-EFI loop: USB = known-good default, internal ESP `EFI/OC` = candidate, one-shot boot, automatic fallback on panic.
+5. Two-EFI loop: USB = known-good default, internal ESP `EFI/OC` = candidate, one-shot boot, automatic fallback on panic. *(Boot roles amended by ADR-0011: internal `EFI/OC` is BIOS boot #1, the USB boots the daily install via F8, no automatic fallback.)*
 6. Inter-thread communication through T3 MCP (`t3_thread_send`/`read`). Owner pings through T3 push notifications.
 7. Models per `.agents/policies/models.yaml`. Review by a different model family (Fable) than the implementer's.
 8. Ryzentosh-EFI is a hand-maintained "dotfiles" repo with no build script. Each kext project publishes GitHub releases. A tested release is added to Ryzentosh-EFI through a PR.

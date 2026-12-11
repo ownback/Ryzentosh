@@ -19,7 +19,9 @@ ESP_INTERNAL_MOUNTS = (ESP_INTERNAL, "/boot", "/efi")
 ESP_USB_PATTERNS = (re.escape(ESP_USB), r"/run/media/[^/]+/BIOS", r"/media/[^/]+/BIOS")
 # An ESP mounted without a label (macOS default name /Volumes/EFI): identity unknown, every write is blocked.
 ESP_UNKNOWN = ("/Volumes/EFI",)
-ESP_WRITABLE = ("EFI/OC", "EFI/OC.prev", "EFI/OC.bad", "RYZENTOSH-BRIDGE")
+# EFI/OC.lock is the ESP-visible EFI lock marker and EFI/OC.lock.tmp its atomic-write temp file (ADR-0011); both are
+# written only by tools/efi-lock and tools/efi-stage. There is deliberately no EFI/OC.history (history lives in the marker).
+ESP_WRITABLE = ("EFI/OC", "EFI/OC.prev", "EFI/OC.bad", "EFI/OC.lock", "EFI/OC.lock.tmp", "RYZENTOSH-BRIDGE")
 ESP_WRITABLE_RE = re.compile(r"^opencore-[^/]*\.txt$")
 ESP_NEVER = ("EFI/BOOT", "EFI/limine", "EFI/Linux", "EFI/arch", "limine.conf", "loader",
              "666a6cbfa3c24f47a6865da2e07f2d64")
