@@ -54,9 +54,10 @@ if a.cmd == "status":
     if mstat == "absent":
         print("ESP marker: none")
         if lstat == "ok" and "install" not in local:
-            print("PRE-ADR-0011 LOCK: this clone's lock for %s has no ESP marker. Adopt it (writes the missing "
-                  "marker): tools/efi-lock acquire --pr %s --reason <...>. Until then rollback and staging are "
-                  "refused." % (local["pr"], local["pr"]))
+            print("PRE-ADR-0011 LOCK: this clone's lock for %s has no ESP marker. Adopt it with tools/efi-lock "
+                  "acquire --pr %s --reason <...> ONLY if this clone staged PR %s and it is still in use; otherwise "
+                  "release it (a different PR's lock is an owner step). Until then rollback and staging are refused."
+                  % (local["pr"], local["pr"], local["pr"]))
         elif lstat == "ok":
             print("STALE LOCAL LOCK: the ESP marker is gone (released elsewhere, or removed by the owner). Release "
                   "it with: tools/efi-lock release --pr %s. Staging is refused until you release and re-acquire."

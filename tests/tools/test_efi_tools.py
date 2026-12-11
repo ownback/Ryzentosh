@@ -518,7 +518,10 @@ class EfiStage(EfiBase):
         self.assertIn("tools/efi-lock acquire", p.stderr)
         self.assertEqual(self.oc(), "failed-candidate")
         self.assertFalse(self.marker.exists())
-        self.assertIn("PRE-ADR-0011 LOCK", self.lock_cmd("status").stdout)
+        st = self.lock_cmd("status").stdout
+        self.assertIn("PRE-ADR-0011 LOCK", st)
+        self.assertIn("ONLY if this clone staged PR", st)
+        self.assertIn("a different PR's lock is an owner step", st)
         p = self.stage_cmd("--apply", "--pr", PR)
         self.assertIn("adopted with tools/efi-lock acquire", p.stderr)
         # idempotent adopt: same PR, same clone, writes the missing marker and keeps the lock
@@ -549,13 +552,15 @@ class EfiStage(EfiBase):
     def test_s1_marker_is_rolled_back_before_the_prev_rebuild(self):
         self.acquire()
         patch = ("orig = shutil.copytree\n"
-                 "def boom(*a, **k):\n    raise OSError('simulated copytree failure')\n"
+                 "def boom(src, dst, *a, **k):\n    orig(src, dst, *a, **k)\n"
+                 "    open(str(dst) + '/partial', 'w').write('x')\n    raise OSError('simulated copytree failure')\n"
                  "shutil.copytree = boom\n")
         p = self.patched(patch, "efi-stage", "--rollback", "--apply", "--pr", PR, "--install", "daily", clone=self.root2)
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("could not be rebuilt", p.stderr)
         self.assertEqual(self.oc(), "known-good")
         self.assertEqual(self.read_marker()["state"], "rolled-back")
+        self.assertFalse((self.esp / "EFI/OC.prev").exists())  # no partial OC.prev left behind
         p = self.rollback(clone=self.root2)
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("already rolled back", p.stderr)
@@ -650,7 +655,8 @@ class EfiStage(EfiBase):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("nothing was staged", p.stderr)
         self.assertEqual(self.oc(), "known-good")
-        self.assertFalse((self.root / "backups-local").exists())
+        # (the backup copy is local and harmless; the ESP trees are untouched)
+        self.assertEqual(self.oc("OC.prev"), "known-good")
 
     def test_status_off_the_mac_is_quiet_and_never_runs_sudo_or_diskutil(self):
         if sys.platform == "darwin":

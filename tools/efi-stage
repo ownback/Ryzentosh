@@ -262,8 +262,9 @@ if a.rollback:
     try:
         shutil.copytree(cur, prev)
     except Exception as e:
-        die("EFI/OC is rolled back and the marker says rolled-back, but EFI/OC.prev could not be rebuilt (%s). Do not "
-            "roll back again. Tell the owner." % e)
+        shutil.rmtree(prev, ignore_errors=True)  # never leave a partial EFI/OC.prev behind
+        die("EFI/OC is rolled back and the marker says rolled-back, but EFI/OC.prev could not be rebuilt (%s) and was "
+            "removed. Do not roll back again. Tell the owner." % e)
     subprocess.run(["sync"])
     print("rolled back: EFI/OC <- EFI/OC.prev (failed tree kept as EFI/OC.bad); ESP marker now rolled-back. "
           "Next: the owner reboots into the dev install; a session of this PR releases the lock "
@@ -301,9 +302,11 @@ if not a.apply:
     print("DRY RUN: staged tree is %s (contains private identity; temp/ is gitignored). Nothing written to the ESP." % staged)
     sys.exit(0)
 
-# B1: a re-stage of a rolled-back PR returns the marker to "held" BEFORE any tree is touched. If the stage then dies
-# midway (EFI/OC may already hold the new candidate), a rollback from either clone must still be allowed. If this
-# write fails nothing has been touched yet.
+backup = ROOT / "backups-local/efi" / TS
+shutil.copytree(current, backup / "OC")
+# B1: a re-stage of a rolled-back PR returns the marker to "held" after the backup copy succeeded but BEFORE any tree
+# under EFI/OC* changes. If the stage then dies midway (EFI/OC may already hold the new candidate), a rollback from
+# either clone must still be allowed. If this write fails nothing on the ESP has been touched yet.
 if _marker["state"] == "rolled-back":
     _marker["state"] = "held"
     _marker["events"] = list(_marker.get("events", [])) + [{"ts": utc_now(), "action": "restage",
@@ -312,9 +315,6 @@ if _marker["state"] == "rolled-back":
         write_marker(_marker)
     except OSError as e:
         die("could not return the ESP marker to held (%s); nothing was staged." % e)
-
-backup = ROOT / "backups-local/efi" / TS
-shutil.copytree(current, backup / "OC")
 prev = ESP_MOUNT / "EFI/OC.prev"
 if prev.exists():
     shutil.rmtree(prev)
