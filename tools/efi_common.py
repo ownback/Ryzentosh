@@ -123,6 +123,12 @@ def esp_problem():
         return "cannot check %s (%s); the ESP is only reachable on the Ryzentosh Mac." % (ESP_MOUNT, e.__class__.__name__)
     if ESP_PARTUUID not in info:
         return "%s is not the internal ESP (partition UUID %s not found)." % (ESP_MOUNT, ESP_PARTUUID)
+    # `diskutil info <path>` resolves to the volume that CONTAINS the path, so a subdirectory of the ESP would pass the
+    # UUID check. Require the volume's own mount point to be exactly the path we write under (no EFI/EFI/OC...).
+    mount_points = [l.split(":", 1)[1].strip() for l in info.splitlines() if l.strip().startswith("Mount Point:")]
+    if mount_points != [os.path.realpath(str(ESP_MOUNT))]:
+        return ("%s is not the mount point of the internal ESP (diskutil reports %s)."
+                % (ESP_MOUNT, mount_points[0] if mount_points else "no mount point"))
     return None
 
 

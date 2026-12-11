@@ -44,11 +44,13 @@ class EfiBase(unittest.TestCase):
         self.lock2 = self.root2 / ".agents/state/locks/efi.lock"
         self.bin = self.t / "bin"
         fake_bin(self.bin, "sudo", "exit 1\n")
-        fake_bin(self.bin, "diskutil", "echo '   Partition UUID: %s'\n" % ESP_UUID)
+        self.esp = self.t / "esp"
+        # Like the real tool: reports the volume's own mount point, whatever path inside it was asked about.
+        fake_bin(self.bin, "diskutil", "echo '   Partition UUID: %s'\necho '   Mount Point:               %s'\n"
+                 % (ESP_UUID, self.esp))
         self.badbin = self.t / "badbin"
         fake_bin(self.badbin, "sudo", "exit 1\n")
         fake_bin(self.badbin, "diskutil", "echo '   Partition UUID: 00000000-0000-0000-0000-000000000000'\n")
-        self.esp = self.t / "esp"
         self.make_esp()
         self.marker = self.esp / "EFI/OC.lock"
 
@@ -227,6 +229,25 @@ class EfiLock(EfiBase):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("could not write the ESP marker", p.stderr)
         self.assertFalse(self.lock.exists())
+
+    def test_esp_override_inside_the_esp_is_refused(self):
+        # diskutil resolves a subdirectory to the containing volume (same UUID); the mount point must match exactly,
+        # or the tools would write EFI/EFI/OC* outside the EFI/OC* boundary.
+        sub = self.esp / "EFI"
+        e = {"PATH": "%s:%s" % (self.bin, env()["PATH"]), "RYZENTOSH_ESP_MOUNT": str(sub)}
+        def attempt(tool, *args):
+            p = run([PY, str(self.root / "tools" / tool)] + list(args), self.root, extra_env=e)
+            self.assertNotEqual(p.returncode, 0, (tool, args))
+            self.assertIn("not the mount point of the internal ESP", p.stderr, (tool, args))
+
+        attempt("efi-lock", "acquire", "--pr", PR, "--reason", "x")
+        self.write_local_lock(self.lock, PR)  # so the other commands reach the ESP check
+        attempt("efi-lock", "release", "--pr", PR)
+        attempt("efi-stage", "--rollback", "--apply", "--pr", PR)
+        attempt("efi-stage", "--apply", "--pr", PR)
+        self.assertFalse((sub / "EFI").exists())
+        self.assertTrue(self.lock.exists())  # release did not run
+        self.assertEqual(self.oc(), "failed-candidate")
 
     def test_wrong_esp_uuid_refuses_everything(self):
         p = self.lock_cmd("acquire", "--pr", PR, "--reason", "x", bin=self.badbin)
