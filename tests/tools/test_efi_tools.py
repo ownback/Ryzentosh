@@ -363,11 +363,6 @@ class EfiLock(EfiBase):
         # Breaking another PR's lock is an owner step: no flag or variable for it in either tool.
         for name in ("efi-lock", "efi-stage"):
             text = (REPO / "tools" / name).read_text() + (REPO / "tools/efi_common.py").read_text()
-            if name == "efi-stage":
-                # ADR-0012 (amends ADR-0011 "No override"): the one approval flag, --owner-approved-sip-change, only
-                # lifts the new SIP/SecureBootModel refusal of --promote; it breaks no lock and skips no other gate.
-                self.assertEqual(text.count('ap.add_argument("--owner-approved-sip-change"'), 1)
-                text = text.replace("--owner-approved-sip-change", "")
             for bad in ("--force", "--break", "--owner", "--approved", "OWNER_APPROVED", "--steal"):
                 self.assertNotIn(bad, text, (name, bad))
         text = (REPO / "tools/efi_common.py").read_text()
@@ -722,8 +717,7 @@ IDENT = {"SystemProductName": "TestMac1,1", "SystemSerialNumber": "TESTSERIAL001
          "SystemUUID": "11111111-2222-3333-4444-555555555555", "ROM": "a1b2c3d4e5f6"}
 CSR_GUID = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
 OC_BUILD = b"\x00OpenCore REL-108-2025-06-02\x00"
-KG_KEYS = ["utc", "action", "pr", "sha_tree", "opencore_version", "previous_sha_tree", "daily_config", "profile_delta",
-           "sip_change_approval"]
+KG_KEYS = ["utc", "action", "pr", "sha_tree", "opencore_version", "previous_sha_tree", "daily_config", "profile_delta"]
 KG_HEADER = ("# Ryzentosh known-good USB EFI, written by tools/efi-stage --promote (ADR-0012). "
              "Verify: cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256")
 
@@ -870,9 +864,9 @@ class EfiPromote(EfiBase):
         self.assertEqual([l.split(": ", 1)[0] for l in txt[1:]], KG_KEYS)
         self.assertRegex(kv["utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual((kv["action"], kv["pr"], kv["sha_tree"], kv["opencore_version"], kv["previous_sha_tree"],
-                          kv["daily_config"], kv["profile_delta"], kv["sip_change_approval"]),
+                          kv["daily_config"], kv["profile_delta"]),
                          ("promote", PR, sha_tree, "1.0.8", hashlib.sha256(prev_manifest.encode()).hexdigest(),
-                          "Ryzentosh-EFI/EFI/OC/config.plist", '{"Misc/Boot/Timeout": [10, 5]}', "none"))
+                          "Ryzentosh-EFI/EFI/OC/config.plist", '{"Misc/Boot/Timeout": [10, 5]}'))
         # history: the stage entry carries the tree hash; the promote entry has exactly the ADR-0012 shape
         hist = self.history_entries()
         stage = [e for e in hist if e.get("action") == "stage"][-1]
@@ -883,8 +877,7 @@ class EfiPromote(EfiBase):
         rec = hist[-1]
         self.assertEqual(sorted(rec), sorted(["utc", "action", "pr", "sha_tree_internal", "sha_tree_usb_new",
                                               "sha_tree_usb_prev", "daily_config", "profile_delta", "backup",
-                                              "known_good", "sip_change_approval"]))
-        self.assertIsNone(rec["sip_change_approval"])
+                                              "known_good"]))
         self.assertEqual((rec["action"], rec["pr"], rec["sha_tree_internal"], rec["sha_tree_usb_new"],
                           rec["sha_tree_usb_prev"], rec["daily_config"], rec["profile_delta"], rec["known_good"]),
                          ("promote", PR, stage["sha_tree"], sha_tree, kv["previous_sha_tree"],
@@ -1161,7 +1154,7 @@ class EfiPromote(EfiBase):
                              (["--promote", "--pr", PR, "--accept-issues", "x"], "takes no --accept-issues"),
                              (["--promote", "--pr", PR, "--no-kernel-patches"], "--daily-config only"),
                              (["--promote", "--apply"], "--promote needs --pr"),
-                             (["--daily-config", str(self.daily)], "--daily-config and --owner-approved-sip-change go with --promote only")):
+                             (["--daily-config", str(self.daily)], "--daily-config goes with --promote only")):
             with self.subTest(args):
                 self.assert_refused(self.stage_cmd(*args), needle)
 
@@ -1176,43 +1169,34 @@ class EfiPromote(EfiBase):
         self.assertIn("<identity> is borked", p.stdout)
         self.assertNotIn(IDENT["SystemSerialNumber"], self.out(p))
 
-    def test_sip_change_needs_the_owner_approval_flag(self):
-        cfg = oc_config("daily")
-        cfg["NVRAM"]["Add"][CSR_GUID]["csr-active-config"] = bytes(4)
-        self.daily.write_bytes(plistlib.dumps(cfg))
-        p = self.promote(apply=False)
-        self.assertEqual(p.returncode, 1, self.out(p))
-        self.assertIn("NOTE: this changes SIP", p.stdout)
-        self.assertIn("* NVRAM/Add/%s/csr-active-config: <030a0000> | <030a0000> | <00000000>" % CSR_GUID, p.stdout)
-        self.assertIn("pass --owner-approved-sip-change", p.stdout)
-        self.assert_refused(self.promote(), "SIP (csr-active-config) or SecureBootModel would change")
-        self.assert_refused(self.stage_cmd("--owner-approved-sip-change", "x"), "go with --promote only")
-        for bad, needle in (("  ", "is empty"), ("see /tmp/x", "contains a path"), ("ok ~/notes", "contains a path"),
-                            ("serial %s" % IDENT["SystemSerialNumber"], "contains an identity value")):
-            with self.subTest(bad):
-                p = self.promote("--owner-approved-sip-change", bad)
-                self.assert_refused(p, needle)
-                self.assertNotIn(IDENT["SystemSerialNumber"], self.out(p))
-        # the flag lifts only the SIP refusal: no lock -> still refused
-        lock = self.lock.read_text()
-        self.lock.unlink()
-        reason = "owner approved SIP 0x0 on PR 42 (2026-12-12)"
-        self.assert_refused(self.promote("--owner-approved-sip-change", reason), "EFI lock not held")
-        self.lock.write_text(lock)
-        p = self.promote("--owner-approved-sip-change", reason)
-        self.assertEqual(p.returncode, 0, self.out(p))
-        rec = self.history_entries()[-1]
-        self.assertEqual((rec["sip_change_approval"], rec["profile_delta"]["NVRAM/Add/%s/csr-active-config" % CSR_GUID]),
-                         (reason, ["030a0000", "00000000"]))
-        kv = dict(l.split(": ", 1) for l in (self.usb / "EFI/KNOWN-GOOD.txt").read_text().splitlines()[1:])
-        self.assertEqual(kv["sip_change_approval"], reason)
+    def test_sip_change_is_refused_and_listed_in_the_dry_run(self):
+        # A SIP/SecureBootModel change on the daily install is an owner step: no flag lifts it (ADR-0011, ADR-0012).
+        msg = ("this changes SIP/SecureBootModel on the daily install: an owner step (approval matrix); the tool will "
+               "not do it")
+        cases = ((("NVRAM", "Add", CSR_GUID, "csr-active-config"), bytes(4),
+                  "* NVRAM/Add/%s/csr-active-config: <030a0000> | <030a0000> | <00000000>" % CSR_GUID),
+                 (("Misc", "Security", "SecureBootModel"), "Default",
+                  '* Misc/Security/SecureBootModel: "Disabled" | "Disabled" | "Default"'))
+        for path, value, row in cases:
+            with self.subTest(path[-1]):
+                cfg = oc_config("daily")
+                node = cfg
+                for k in path[:-1]:
+                    node = node[k]
+                node[path[-1]] = value
+                self.daily.write_bytes(plistlib.dumps(cfg))
+                dry = self.promote(apply=False)
+                self.assertEqual(dry.returncode, 1, self.out(dry))
+                self.assertIn(row, dry.stdout)  # the table is still printed
+                self.assertIn(msg, dry.stdout)
+                self.assert_refused(self.promote(), msg)
 
-    def test_sip_flag_without_a_sip_change_is_refused(self):
-        self.assert_refused(self.promote("--owner-approved-sip-change", "owner said so"),
-                            "SIP and SecureBootModel do not change")
-        p = self.stage_cmd("--promote", "--rollback", "--pr", PR, "--owner-approved-sip-change", "x")
-        self.assert_refused(p, "takes no --owner-approved-sip-change")
-        self.assertIn("ScanPolicy", self.promote(apply=False).stdout)  # the expected dev->daily delta stays ungated
+    def test_no_sip_delta_passes(self):
+        # the expected dev -> daily delta (ScanPolicy, AllowSetDefault, Debug, InstanceIdentifier) is not gated
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertNotIn("SIP/SecureBootModel", self.out(p))
+        self.assertNotIn("sip", (self.usb / "EFI/KNOWN-GOOD.txt").read_text() + self.history())
 
     # A: one promote per PR until it is rolled back -------------------------------------------------------------------
     def test_re_promote_refused_until_rolled_back(self):
