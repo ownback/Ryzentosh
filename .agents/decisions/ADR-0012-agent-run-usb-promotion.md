@@ -1,6 +1,6 @@
 # ADR-0012: Agent-run USB promotion (daily profile, kept identity, USB rollback) (#73)
 
-- **Status:** Accepted (pending owner approval of the PR that fixes ownback/Ryzentosh#73)
+- **Status:** Accepted (pending owner approval of PR #88)
 - **Date:** 2026-12-12
 - **Refs:** ownback/Ryzentosh#73 (investigation handoff on the issue). **Amends ADR-0006** (promotion was an owner copy) and **ADR-0011** (approval matrix: promotion was an owner step). Builds on ADR-0008 (EFI lock per PR) and ADR-0010 (guard scope). Where they differ, this ADR wins for the topics below.
 

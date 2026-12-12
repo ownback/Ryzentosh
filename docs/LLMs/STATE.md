@@ -1,8 +1,8 @@
 # STATE (control plane)
 
-Updated: 2026-12-12 by the control-plane PR for #73 (ADR-0012 agent-run USB promotion). Previous: 2026-12-11 by control-plane PR #87 (ADR-0011 boot roles and cross-install rollback). Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
+Updated: 2026-12-12 by control-plane PR #88 (ADR-0012 agent-run USB promotion). Previous: 2026-12-11 by control-plane PR #87 (ADR-0011 boot roles and cross-install rollback). Entries below are preserved historical snapshots and may describe superseded roles or stale thread status; workflow authority is ADR-0008 (amending ADR-0007) as amended by ADR-0009, and the live ledger is the T3 sidebar plus GitHub issues/PRs. This file changes only through control-plane PRs.
 
-## 2026-12-12 00:02Z — Agent-run USB promotion, #73 (control-plane PR, draft, opus-5-5)
+## 2026-12-12 00:02Z — Agent-run USB promotion, #73 (control-plane PR #88, draft, opus-5-5)
 
 - **Tool:** `tools/efi-stage --promote --pr <PR> [--daily-config <plist>] [--apply]` and `--promote --rollback --pr <PR> [--apply]` (ADR-0012). The USB gets the **daily** profile: payload byte-identical to the tested internal tree, `config.plist` differing only at `PROFILE_KEYS`, the USB's `InstanceIdentifier` and SMBIOS identity kept (compared by key name, values never printed). Gates: lock + marker `held` for the PR, internal `sha_tree` == the PR's last stage entry (stage entries now carry `pr`, `utc`, `sha_tree`; older ones mean "restage first"), `ocvalidate` clean (fails closed when missing), free space. Write order backup → `OC.new` → swap → verify → `KNOWN-GOOD.*` → sync → history; `EFI/BOOT` never touched; the lock stays held until the owner confirms the F8 daily boot.
 - **Volumes:** `efi_common.volume_problem(internal|usb)` checks the USB volume UUID and exact mount point through the existing `ryzentosh-priv mount usb` (FSKit auto-mount tolerated); `RYZENTOSH_USB_MOUNT` for tests only.
