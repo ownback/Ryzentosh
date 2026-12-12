@@ -6,8 +6,8 @@ Rules (see .agents/skills/ryzentosh/references/efi-and-boot.md; ADR-0008, ADR-00
   "never allowed". Every other write is blocked for every session too, except the Linux bridge mailbox
   RYZENTOSH-BRIDGE/. Agents stage only through tools/efi-stage, which writes in-process (not through a tool call)
   after checking the EFI lock and --pr.
-- USB known-good ESP (/Volumes/BIOS, /run/media/<user>/BIOS, /media/<user>/BIOS): always blocked (promotion is an
-  owner step until a lock-checking promote tool exists). An unlabelled ESP (/Volumes/EFI): always blocked.
+- USB known-good ESP (/Volumes/BIOS, /run/media/<user>/BIOS, /media/<user>/BIOS): always blocked; agents promote
+  only through tools/efi-stage --promote, which writes in-process (ADR-0012). An unlabelled ESP (/Volumes/EFI): always blocked.
 - /System: always blocked. /Library/Extensions, /Library/LaunchDaemons, /Library/LaunchAgents: always blocked (owner step).
 - The same rules apply to commands sent over ssh (the remote command is parsed the same way).
 - Parsing (ADR-0010): a quote-aware lexer and parser (operators and redirections only when unquoted; heredoc bodies
@@ -102,8 +102,8 @@ def check_path(path, how):
         block("%s on '%s' is blocked for every session: agents write the internal ESP only through tools/efi-stage "
               "(EFI lock + --pr). %s" % (how, path, REF))
     if kind == "usb":
-        block("%s on the known-good USB '%s' is blocked for every session: promotion is an owner step until a "
-              "lock-checking promote tool exists. %s" % (how, path, REF))
+        block("%s on the known-good USB '%s' is blocked for every session: agents promote to the USB only through "
+              "tools/efi-stage --promote (EFI lock + --pr, ADR-0012). %s" % (how, path, REF))
     if kind == "unknown":
         block("%s on '%s' is blocked for every session: an ESP mounted without its label has an unknown identity "
               "(the internal ESP is /Volumes/NO NAME on macOS and /boot on Linux; the USB is BIOS). %s"

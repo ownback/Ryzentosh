@@ -5,17 +5,31 @@
   tools/efi-stage <candidate-OC-dir> --apply --pr <PR>   # real: needs the EFI lock for <PR>; writes only EFI/OC(.prev)
   tools/efi-stage --rollback --apply --pr <PR> [--install dev|daily]
                                                          # restore EFI/OC.prev -> EFI/OC (failed tree kept as EFI/OC.bad)
+  tools/efi-stage --promote --pr <PR> [--daily-config <plist>] [--apply]
+                                                         # promote the tested internal EFI/OC to the USB (daily profile)
+  tools/efi-stage --promote --rollback --pr <PR> [--apply] # USB: restore EFI/OC.prev -> EFI/OC (failed tree in OC.bad)
 
 Run it only from the control-plane main checkout on the staging machine (it refuses to run from a worktree copy).
-Acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR.
+Acquire the EFI lock before staging; release it only after the owner confirms the promoted F8 daily boot, or after a
+rollback (internal or USB), from a session of the same PR.
 --apply refuses unless --pr matches the lock's PR and the ESP lock marker EFI/OC.lock (written by efi-lock acquire)
 names the same PR. A rollback is different (ADR-0011): it runs from ANY Ryzentosh clone, e.g. the daily install's, for
 the PR the ESP marker names, with no local lock needed. It refuses another PR, a corrupt marker, a missing marker
 (a lock from before ADR-0011 is adopted first: efi-lock acquire --pr <PR>), an already rolled-back marker, and a missing
 EFI/OC or EFI/OC.prev. Afterwards the marker says
 "rolled-back" with an event (role values only) that the dev clone sees in `tools/efi-lock status`, and `efi-lock
-release --pr <PR>` then works from either clone. Every ESP write stays inside EFI/OC*. Promotion to the USB is an owner step until a lock-checking promote
-tool exists (efi-and-boot.md). History is appended to the local-only .agents/state/local/efi-history.jsonl.
+release --pr <PR>` then works from either clone. Every ESP write stays inside EFI/OC*. Promotion to the USB is
+--promote (below, ADR-0012). History is appended to the local-only .agents/state/local/efi-history.jsonl.
+
+--promote (ADR-0012) copies the PR's tested internal EFI/OC to the known-good USB with the DAILY profile: every file
+but config.plist byte-identical to the internal tree; config.plist from --daily-config (the PR's Ryzentosh-EFI release
+config without the dev overlay, run through the same kernel-patch and identity insertion), differing from the tested
+config only at PROFILE_KEYS, with the USB's current InstanceIdentifier and SMBIOS identity (compared by key name; values
+are never printed). The dry run (default) needs no lock but checks both UUIDs and prints the diff, the profile table,
+the versions, the free space and every refusal --apply would hit. --apply needs the lock and the marker for --pr in
+state held, and the internal tree equal to this PR's last stage entry (sha_tree). It writes only EFI/OC, EFI/OC.new,
+EFI/OC.prev, EFI/OC.bad (USB rollback) and EFI/KNOWN-GOOD.* on the USB (never EFI/BOOT), backs up to backups-local/usb-known-good/<UTC>/, and does
+not release the lock: release it only after the owner confirms the F8 daily boot, or after --promote --rollback.
 
 <candidate-OC-dir> is an `OC` folder (OpenCore.efi, config.plist, ACPI/, Drivers/, Kexts/, ...), usually a checkout
 of Ryzentosh-EFI's EFI/OC with the new kext release dropped in. The private SMBIOS identity from .private/smbios.json
@@ -29,40 +43,37 @@ repo holds a recipe, kernel-patches.json (default: <candidate>/../../kernel-patc
 The upstream patches (edited) are put first in Kernel/Patch, followed by the repo's own patches.
 """
 import argparse
+import atexit
 import datetime
 import filecmp
 import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from efi_common import (ESP_MOUNT, INSTALLS, LOCK, ROOT, authorize_rollback, corrupt_marker_exit,  # noqa: E402
-                        local_state, pr_key, read_marker, record, require_cwd_root, require_lock_pr,
-                        require_main_checkout, utc_now, verify_esp as _verify_esp, write_marker)
+from efi_common import (ESP_MOUNT, INSTALLS, LOCK, ROOT, USB_MOUNT, authorize_rollback,  # noqa: E402
+                        corrupt_marker_exit, entry_pr, local_state, overrides_mixed, pr_key, read_history,
+                        read_marker, record, require_cwd_root, require_lock_pr, require_main_checkout, sha_tree,
+                        tree_digest, tree_manifest, update_record, utc_now, valid_pr, verify_esp as _verify_esp,
+                        unmount_what_this_run_mounted, verify_volume, write_marker)
 
 SMBIOS = ROOT / ".private/smbios.json"
 TS = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
 def die(msg):
-    sys.exit("efi-stage: " + msg)
+    sys.exit(("efi-stage: " + msg).replace(str(Path.home()), "~"))  # never print the home path
 
 
 def verify_esp():
     _verify_esp("efi-stage")  # mounts through the root helper if needed, then checks the partition UUID (efi_common)
-
-
-def sha_tree(p):
-    out = {}
-    for f in sorted(Path(p).rglob("*")):
-        if f.is_file() and not f.name.startswith("._"):
-            out[str(f.relative_to(p))] = hashlib.sha256(f.read_bytes()).hexdigest()
-    return out
 
 
 IDENTITY_KEYS = ("SystemProductName", "SystemSerialNumber", "MLB", "SystemUUID", "ROM")
@@ -189,6 +200,777 @@ def diff_summary(a, b):
     return hb
 
 
+# --- promotion to the known-good USB (ADR-0012) ---------------------------------------------------------------------
+# The USB gets the DAILY profile, never the dev profile: every file except config.plist is byte-identical to the tested
+# internal EFI/OC, and the daily config.plist may differ from the tested one only at these keys. Paths are tuples, so a
+# key that contains "/" (DeviceProperties) can never alias one of them.
+PROFILE_KEYS = (
+    ("Misc", "Boot", "InstanceIdentifier"),
+    ("Misc", "Boot", "Timeout"),
+    ("Misc", "Security", "ScanPolicy"),
+    ("Misc", "Security", "AllowSetDefault"),
+    ("Misc", "Security", "SecureBootModel"),
+    ("Misc", "Debug", "AppleDebug"),
+    ("Misc", "Debug", "Target"),
+    ("NVRAM", "Add", "7C436110-AB2A-4BBB-A880-FE41995C9F82", "csr-active-config"),
+)
+SIP_KEYS = (("Misc", "Security", "SecureBootModel"),
+            ("NVRAM", "Add", "7C436110-AB2A-4BBB-A880-FE41995C9F82", "csr-active-config"))
+INSTANCE_ID = ("Misc", "Boot", "InstanceIdentifier")
+KNOWN_GOOD = ("KNOWN-GOOD.sha256", "KNOWN-GOOD.txt")
+# OpenCore's build string, e.g. REL-108-2025-06-02 -> 1.0.8 (ASCII, or UTF-16 with the NULs dropped).
+OC_VERSION_RE = re.compile(rb"(?:REL|DBG|NOO)-(\d)(\d)(\d)-\d{4}-\d\d-\d\d")
+_ABSENT = object()
+
+
+def kpath(path):
+    """Display form of a tuple key path: Misc/Boot/Timeout, Kernel/Patch[3]/Find."""
+    out = ""
+    for k in path:
+        out += ("[%d]" % k) if isinstance(k, int) else (("/" if out else "") + str(k))
+    return out
+
+
+def plist_delta(a, b, path=()):
+    """Tuple paths where two parsed plists differ: changed leaves, type changes, added or removed keys (an empty
+    container counts), and lists of different length (reported at the list)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = []
+        for k in sorted(set(a) | set(b), key=str):
+            out += plist_delta(a.get(k, _ABSENT), b.get(k, _ABSENT), path + (k,))
+        return out
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        out = []
+        for i, (x, y) in enumerate(zip(a, b)):
+            out += plist_delta(x, y, path + (i,))
+        return out
+    if type(a) is not type(b) or a != b:
+        return [path]
+    return []
+
+
+def get_key(cfg, path):
+    node = cfg
+    for k in path:
+        if not isinstance(node, dict) or k not in node:
+            return _ABSENT
+        node = node[k]
+    return node
+
+
+def show(v):
+    if v is _ABSENT:
+        return "(absent)"
+    if isinstance(v, bytes):
+        return "<%s>" % v.hex()
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return json.dumps(v) if isinstance(v, str) else str(v)
+
+
+def jval(v):
+    """JSON-safe value for history and KNOWN-GOOD.txt (bytes as hex, absent as null)."""
+    if v is _ABSENT:
+        return None
+    return v.hex() if isinstance(v, bytes) else v
+
+
+def instance_id(cfg):
+    v = get_key(cfg, INSTANCE_ID)
+    return "" if v is _ABSENT else v
+
+
+def identity_diff(new_cfg, usb_cfg):
+    """Names (never values) of the IDENTITY_KEYS whose values differ between two configs."""
+    gen = [get_key(c, ("PlatformInfo", "Generic")) for c in (new_cfg, usb_cfg)]
+    gen = [g if isinstance(g, dict) else {} for g in gen]
+    return [k for k in IDENTITY_KEYS if gen[0].get(k, _ABSENT) != gen[1].get(k, _ABSENT)]
+
+
+def load_plist(path):
+    try:
+        with open(str(path), "rb") as f:
+            data = plistlib.load(f)
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def oc_version(path):
+    """OpenCore version from a real build stamp (REL-108-2025-06-02 -> 1.0.8), or "unknown". The template
+    REL-XXX-YYYY-MM-DD in a binary is never parsed as a version."""
+    try:
+        data = Path(path).read_bytes()
+    except (OSError, TypeError):
+        return "unknown"
+    m = OC_VERSION_RE.search(data) or OC_VERSION_RE.search(data.replace(b"\x00", b""))
+    return ".".join(d.decode() for d in m.groups()) if m else "unknown"
+
+
+def show_version(v):
+    return v if v != "unknown" else "unknown (no REL stamp)"
+
+
+def bootstrap_file(efi_dir):
+    """The USB's EFI/BOOT/BOOTx64.efi (any case), read only for its version; never written or copied."""
+    boot = efi_dir / "BOOT"
+    try:
+        for f in boot.iterdir():
+            if f.name.lower() == "bootx64.efi" and f.is_file():
+                return f
+    except OSError:
+        pass
+    return None
+
+
+def identity_values():
+    """The private identity values, only to scrub them from printed tool output (never printed themselves)."""
+    try:
+        ident = json.loads(SMBIOS.read_text())
+    except Exception:
+        return []
+    return [str(v) for v in ident.values() if isinstance(v, str) and len(v) >= 4]
+
+
+def ocvalidate_reason(oc):
+    """None when ocvalidate is clean. A promotion fails closed: a missing ocvalidate is not clean."""
+    ocv = shutil.which("ocvalidate") or str(ROOT / "tools/bin/ocvalidate")
+    if not os.path.exists(ocv):
+        print("ocvalidate: not found")
+        return "ocvalidate not found (PATH or tools/bin/ocvalidate): a promotion needs a clean ocvalidate run"
+    r = subprocess.run([ocv, str(oc / "config.plist")], capture_output=True, text=True)
+    if r.returncode == 0:
+        print("ocvalidate: OK")
+        return None
+    issues = "; ".join(l for l in r.stdout.splitlines() if l.strip() and not l.startswith(("NOTE", "Completed")))
+    for v in identity_values():
+        issues = issues.replace(v, "<identity>")
+    print("ocvalidate: %s" % (issues or "failed (exit %d)" % r.returncode))
+    return "ocvalidate reported issues on the promoted config.plist"
+
+
+KG_HEADER = ("Ryzentosh known-good EFI", "Contains SMBIOS identity: do not publish.")
+
+
+def known_good_texts(oc_hashes, boot_hashes, fields):
+    """The two KNOWN-GOOD files (ADR-0012), the single place their format is defined. Confirmed against the real USB
+    (2026-12-12).
+
+    KNOWN-GOOD.sha256: `<hex>  ./BOOT/<rel>` and `<hex>  ./OC/<rel>` lines sorted by path, relative to EFI/, so
+    `cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256` works. BOOT is hashed read-only (never written).
+    KNOWN-GOOD.txt: the header `Ryzentosh known-good EFI`, the line `Contains SMBIOS identity: do not publish.`, a
+    comment line, then `key: value` lines in a fixed order (read back by the USB rollback). No identity values and no
+    paths beyond the checkout-relative daily-config source."""
+    lines = [("./BOOT/%s" % k, h) for k, h in boot_hashes.items()] + [("./OC/%s" % k, h) for k, h in oc_hashes.items()]
+    sha = "".join("%s  %s\n" % (h, path) for path, h in sorted(lines))
+    txt = "%s\n%s\n# Written by tools/efi-stage --promote (ADR-0012). Verify: cd EFI && shasum -a 256 -c " \
+          "KNOWN-GOOD.sha256\n" % KG_HEADER
+    txt += "".join("%s: %s\n" % (k, v) for k, v in fields)
+    return sha, txt
+
+
+def known_good_fields(action, pr, hashes, version, prev_digest, daily_src, delta, note=None):
+    return [("utc", utc_now()), ("action", action), ("pr", pr), ("sha_tree", tree_digest(hashes)),
+            ("opencore_version", version), ("previous_sha_tree", prev_digest or "none"), ("daily_config", daily_src),
+            ("profile_delta", json.dumps(delta, sort_keys=True))] + ([("note", note)] if note else [])
+
+
+def read_known_good_txt(efi_dir):
+    """`key: value` fields of the USB's EFI/KNOWN-GOOD.txt (prose lines are ignored), or None when missing or when it
+    has no action/pr fields (e.g. the owner's older prose file)."""
+    try:
+        lines = (efi_dir / "KNOWN-GOOD.txt").read_text().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    out = {}
+    for line in lines:
+        k, sep, v = line.partition(": ")
+        if sep and not line.startswith("#"):
+            out[k] = v
+    return out if "action" in out and "pr" in out else None
+
+
+def promote_entries(pr, usb_digest=None):
+    """This clone's promote-family history entries for the PR, oldest first, resolved against the USB. Not counted:
+    `aborted` entries (the tool put the USB back as it was), and a `promote-rollback` that never finished (state
+    swapping or failed) unless the USB EFI/OC now is the tree it restored."""
+    out = []
+    for e in read_history():
+        if e.get("action") not in ("promote", "promote-rollback") or pr_key(entry_pr(e)) != pr_key(pr):
+            continue
+        if e.get("state") == "aborted":
+            continue
+        if e["action"] == "promote-rollback" and e.get("state") in ("swapping", "failed") \
+                and not (usb_digest and usb_digest == e.get("sha_tree_usb_restored")):
+            continue
+        out.append(e)
+    return out
+
+
+def live_promote(pr, usb_digest, kg):
+    """True while a promote of the PR is on the USB and not rolled back (gate A). Not live: this clone's last
+    promote-family entry is not a promote; the USB already holds the tree that promote replaced (never swapped, or
+    rolled back from any clone); or the USB's KNOWN-GOOD.txt records a rollback of this PR that the USB still holds."""
+    mine = promote_entries(pr, usb_digest)
+    if not mine or mine[-1]["action"] != "promote":
+        return False
+    if usb_digest and usb_digest == mine[-1].get("sha_tree_usb_prev"):
+        return False
+    if kg and kg.get("action") == "promote-rollback" and pr_key(kg.get("pr", "")) == pr_key(pr) \
+            and usb_digest and kg.get("sha_tree") == usb_digest:
+        return False
+    return True
+
+
+# Signals: before the USB swap SIGTERM/SIGINT/SIGHUP exit cleanly (atexit removes the identity-bearing work dir); from
+# the swap through the history update they are deferred until the critical section is finished, then the tool exits 1.
+# The handler never raises while deferring (a closed stderr must not abort the swap).
+SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+_SIG = {"defer": False, "got": None}
+
+
+def _on_signal(signum, frame):
+    if _SIG["defer"]:
+        _SIG["got"] = signum
+        try:
+            print("efi-stage: signal %d received during the USB swap; finishing it first." % signum, file=sys.stderr)
+        except Exception:
+            pass
+        return
+    raise SystemExit("efi-stage: interrupted by signal %d before the USB swap; the USB EFI/OC is untouched (a partial "
+                     "EFI/OC.new is removed by the next run)." % signum)
+
+
+def end_critical(what):
+    _SIG["defer"] = False
+    if _SIG["got"]:
+        sys.exit("efi-stage: %s completed; signal %d received after the swap (exit 1)." % (what, _SIG["got"]))
+
+
+def finalise(entry):
+    try:
+        update_record(entry)
+    except Exception as e:
+        print("WARNING: could not update the history entry (%s); it still says state: swapping." % e, file=sys.stderr)
+
+
+def write_known_good(efi_dir, oc_hashes, fields):
+    """Write EFI/KNOWN-GOOD.sha256 and .txt, each through <name>.tmp + fsync + rename, then re-verify the manifest
+    like `shasum -a 256 -c`. EFI/BOOT is only read. On a failure the .tmp files are removed and the error is raised."""
+    boot_hashes = sha_tree(efi_dir / "BOOT") if (efi_dir / "BOOT").is_dir() else {}
+    try:
+        for name, body in zip(KNOWN_GOOD, known_good_texts(oc_hashes, boot_hashes, fields)):
+            tmp, final = efi_dir / (name + ".tmp"), efi_dir / name
+            with open(str(tmp), "w") as fh:
+                fh.write(body)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(str(tmp), str(final))
+        bad = manifest_problems(efi_dir)
+        if bad:
+            raise OSError("KNOWN-GOOD.sha256 does not verify: %s" % ", ".join(bad[:5]))
+    except Exception:
+        for name in KNOWN_GOOD:
+            try:
+                (efi_dir / (name + ".tmp")).unlink()
+            except OSError:
+                pass
+        raise
+
+
+def manifest_problems(efi_dir):
+    """Paths in EFI/KNOWN-GOOD.sha256 that do not verify (the `shasum -a 256 -c` check, done in-process)."""
+    bad = []
+    for line in (efi_dir / "KNOWN-GOOD.sha256").read_text().splitlines():
+        h, sep, rel = line.partition("  ")
+        f = efi_dir / rel
+        if not sep or not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != h:
+            bad.append(rel or line)
+    return bad
+
+
+def marker_reason(pr):
+    """None when the ESP marker names this PR in state held, else the refusal reason."""
+    mstat, marker = read_marker()
+    if mstat == "corrupt":
+        return "the ESP lock marker EFI/OC.lock is corrupt or unreadable (the owner inspects it by hand)"
+    if mstat == "absent":
+        return "there is no ESP lock marker EFI/OC.lock: acquire the EFI lock for %s and stage first" % pr
+    if pr_key(marker["pr"]) != pr_key(pr):
+        return "the ESP lock marker names %s, not %s" % (marker["pr"], pr)
+    if marker["state"] != "held":
+        return "the ESP lock marker for %s says %s: restage first" % (pr, marker["state"])
+    return None
+
+
+def staged_reason(pr, internal_digest):
+    """None when the internal EFI/OC is exactly the tree this PR last staged (its last stage entry's sha_tree)."""
+    stages = [e for e in read_history() if e.get("action") == "stage" and pr_key(entry_pr(e)) == pr_key(pr)]
+    if not stages:
+        return "this clone's history has no stage entry for %s: restage first" % pr
+    want = stages[-1].get("sha_tree")
+    if not want:
+        return "the last stage entry for %s has no sha_tree (staged before ADR-0012): restage first" % pr
+    if want != internal_digest:
+        return ("the internal EFI/OC (sha_tree %s) is not the tree last staged for %s (%s): restage first"
+                % (internal_digest[:12], pr, want[:12]))
+    return None
+
+
+def daily_source(path):
+    """Source of --daily-config for output, history and KNOWN-GOOD.txt: the path relative to the checkout when it is
+    inside it, else `outside-checkout:<file name>` (never an absolute or home path)."""
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return "outside-checkout:" + path.name
+
+
+def mv(src, dst):
+    os.rename(str(src), str(dst))
+
+
+def finish(reasons, apply, what):
+    """Dry run: print the refusals --apply would hit and exit (1 if any). Apply: refuse with all of them."""
+    if apply:
+        if reasons:
+            die("refusing to %s; nothing was written to the USB:\n  - %s" % (what, "\n  - ".join(reasons)))
+        return
+    if reasons:
+        print("DRY RUN: --apply would refuse:")
+        for r in reasons:
+            print("  - " + r)
+        print("Nothing was written to the USB.")
+        sys.exit(1)
+    print("DRY RUN: --apply would pass every gate. Nothing was written to the USB.")
+    sys.exit(0)
+
+
+def lock_reason(pr):
+    try:
+        require_lock_pr("efi-stage", pr)
+    except SystemExit as e:
+        return str(e.code).replace("efi-stage: ", "", 1).replace("before staging", "before promoting")
+    return None
+
+
+def promote(a):
+    pr = a.pr.strip()
+    if not valid_pr(pr):
+        die("--promote needs --pr <the PR that holds the EFI lock> (https://github.com/O/R/pull/N or O/R#N)")
+    for what, val in (("a candidate directory", a.candidate), ("--install", a.install),
+                      ("--accept-issues", a.accept_issues), ("--accept-patch-change", a.accept_patch_change)):
+        if val:
+            die("--promote takes no %s" % what)
+    if not a.daily_config and (a.kernel_patches or a.no_kernel_patches):
+        die("--kernel-patches/--no-kernel-patches go with --daily-config only")
+    if a.kernel_patches and a.no_kernel_patches:
+        die("--kernel-patches and --no-kernel-patches are mutually exclusive")
+    if overrides_mixed():
+        die("set both test-only mount overrides (RYZENTOSH_ESP_MOUNT and RYZENTOSH_USB_MOUNT) or neither")
+    for sig in SIGNALS:
+        signal.signal(sig, _on_signal)
+    if a.rollback and a.daily_config:
+        die("--promote --rollback takes no --daily-config")
+    if a.apply:
+        require_cwd_root("efi-stage", "promote")
+    # Leave the volumes as found: on any exit (success, refusal, exception, signal before the swap) unmount only what
+    # this run mounted through the helper; an already mounted volume (FSKit's USB auto-mount) stays mounted.
+    atexit.register(unmount_what_this_run_mounted, "efi-stage")
+    verify_volume("efi-stage", "internal")  # the marker and the tested tree
+    verify_volume("efi-stage", "usb")       # the only volume promote writes
+    if a.rollback:
+        promote_rollback(a, pr)
+    else:
+        promote_tree(a, pr)
+
+
+def promote_tree(a, pr):
+    internal = ESP_MOUNT / "EFI/OC"
+    usb_efi = USB_MOUNT / "EFI"
+    usb_oc, usb_new, usb_prev = usb_efi / "OC", usb_efi / "OC.new", usb_efi / "OC.prev"
+    if not (internal / "config.plist").is_file():
+        die("the internal ESP has no EFI/OC/config.plist: nothing tested to promote")
+    reasons = []
+    r = lock_reason(pr)
+    if r:
+        reasons.append(r)
+    r = marker_reason(pr)
+    if r:
+        reasons.append(r)
+    h_int = sha_tree(internal)
+    r = staged_reason(pr, tree_digest(h_int))
+    if r:
+        reasons.append(r)
+
+    # Build the new USB tree in a work dir (it holds the private identity; removed on every exit).
+    work_root = ROOT / ("staging" if a.apply else "temp/efi-dryrun") / ("promote-%s-%d" % (TS, os.getpid()))
+    work_root.mkdir(parents=True, exist_ok=True)
+    atexit.register(shutil.rmtree, str(work_root), True)
+    work = work_root / "OC"
+    shutil.copytree(str(internal), str(work), ignore=shutil.ignore_patterns("._*", ".DS_Store"))
+    if a.daily_config:
+        daily = Path(a.daily_config).resolve()
+        if not daily.is_file():
+            die("--daily-config %s is not a file" % daily_source(daily))
+        if a.no_kernel_patches:
+            recipe = None
+        else:
+            recipe = Path(a.kernel_patches) if a.kernel_patches else daily.parent.parent.parent / "kernel-patches.json"
+            if not recipe.exists():
+                die("kernel-patch recipe %s not found; pass --kernel-patches PATH, or --no-kernel-patches if the "
+                    "tested tree was staged with it" % daily_source(recipe.resolve()))
+        shutil.copyfile(str(daily), str(work / "config.plist"))
+        insert_kernel_patches(work / "config.plist", recipe)
+        insert_identity(work / "config.plist")
+        src = daily_source(daily)
+    else:
+        src = "internal"
+    print("daily config: %s" % src)
+    h_new = sha_tree(work)
+
+    # Payload: every file except config.plist is byte-identical to the tested internal tree.
+    pay = [{k: v for k, v in h.items() if k != "config.plist" and Path(k).name != ".DS_Store"} for h in (h_int, h_new)]
+    if pay[0] != pay[1]:
+        bad = sorted(k for k in set(pay[0]) | set(pay[1]) if pay[0].get(k) != pay[1].get(k))
+        reasons.append("the promoted payload differs from the tested internal EFI/OC: %s" % ", ".join(bad[:10]))
+
+    # Config: only PROFILE_KEYS may differ from the tested config (key names only, never values).
+    int_cfg, new_cfg = load_plist(internal / "config.plist"), load_plist(work / "config.plist")
+    if int_cfg is None or new_cfg is None:
+        die("cannot parse the internal or the daily config.plist")
+    outside = [p for p in plist_delta(int_cfg, new_cfg) if p not in PROFILE_KEYS]
+    if outside:
+        names = ", ".join(kpath(p) for p in outside[:12]) + (" (+%d more)" % (len(outside) - 12) if len(outside) > 12 else "")
+        reasons.append("the daily config differs from the tested internal config outside PROFILE_KEYS at: %s" % names)
+
+    usb_cfg = None
+    if not usb_oc.is_dir():
+        reasons.append("the USB has no EFI/OC to keep as EFI/OC.prev (the owner restores the known-good first)")
+    else:
+        usb_cfg = load_plist(usb_oc / "config.plist")
+        if usb_cfg is None:
+            reasons.append("the USB's EFI/OC/config.plist is missing or unreadable")
+
+    usb_digest = tree_digest(sha_tree(usb_oc)) if usb_oc.is_dir() else None
+    if live_promote(pr, usb_digest, read_known_good_txt(usb_efi)):
+        reasons.append("PR %s already promoted and not rolled back: after the F8 daily boot is confirmed release the "
+                       "lock; otherwise tools/efi-stage --promote --rollback --apply --pr %s first" % (pr, pr))
+    print("diff of the new USB tree vs USB EFI/OC:")
+    if usb_oc.is_dir():
+        if tree_digest(diff_summary(usb_oc, work)) == usb_digest:
+            reasons.append("nothing to promote: the USB EFI/OC already is this tree")
+    else:
+        for k in sorted(h_new):
+            print(" + %s" % k)
+
+    print("profile keys (internal tested | USB now | USB new):")
+    delta = {}
+    for key in PROFILE_KEYS:
+        old, new = (get_key(usb_cfg, key) if usb_cfg is not None else _ABSENT), get_key(new_cfg, key)
+        changed = old != new or type(old) is not type(new)
+        if changed:
+            delta[kpath(key)] = [jval(old), jval(new)]
+        print(" %s %s: %s | %s | %s" % ("*" if changed else " ", kpath(key), show(get_key(int_cfg, key)),
+                                         show(old) if usb_cfg is not None else "?", show(new)))
+    if any(kpath(k) in delta for k in SIP_KEYS):  # never an agent step: no flag lifts this (ADR-0011, ADR-0012)
+        reasons.append("this changes SIP/SecureBootModel on the daily install: an owner step (approval matrix); the "
+                       "tool will not do it")
+
+    if usb_cfg is not None:
+        if instance_id(new_cfg) != instance_id(usb_cfg):
+            reasons.append("InstanceIdentifier %s differs from the USB's current %s: the daily install's visibility "
+                           "would change (promote the daily profile with --daily-config)"
+                           % (show(instance_id(new_cfg)), show(instance_id(usb_cfg))))
+        names = identity_diff(new_cfg, usb_cfg)
+        print("identity equal to the USB's: %s" % ("yes" if not names else "no (differs: %s)" % ", ".join(names)))
+        if names:
+            reasons.append("the SMBIOS identity differs from the USB's at %s (values not shown): the daily install's "
+                           "identity must not change" % ", ".join(names))
+    else:
+        print("identity equal to the USB's: unknown (no USB config)")
+
+    r = ocvalidate_reason(work)
+    if r:
+        reasons.append(r)
+
+    boot = bootstrap_file(usb_efi)
+    bver, over = (oc_version(boot) if boot else "unknown"), oc_version(work / "OpenCore.efi")
+    print("OpenCore.efi (new tree): %s; USB bootstrap EFI/BOOT/BOOTx64.efi: %s (never touched)"
+          % (show_version(over), show_version(bver)))
+    if usb_oc.is_dir() and h_new.get("OpenCore.efi") != sha_tree(usb_oc).get("OpenCore.efi"):
+        print("WARNING: OpenCore.efi changes; bootstrap compatibility is proven only by the F8 boot (not a refusal).")
+
+    size = sum((work / k).stat().st_size for k in h_new)
+    free = shutil.disk_usage(str(USB_MOUNT)).free
+    print("USB free space: %.1f MiB (new tree %.1f MiB; needs at least twice that)" % (free / 1048576.0, size / 1048576.0))
+    if free < 2 * size:
+        reasons.append("not enough free space on the USB (%d bytes free, %d needed)" % (free, 2 * size))
+    if usb_new.exists():
+        print("leftover EFI/OC.new on the USB: %s" % ("will be removed" if not a.apply else "removing it"))
+
+    finish(reasons, a.apply, "promote")
+
+    # ---- writes (every gate passed). Only EFI/OC, OC.new, OC.prev and KNOWN-GOOD.* (+ .tmp) on the USB. ----------
+    for name in ("efi-state.yaml", "efi-history.jsonl"):
+        local_state(name)
+    stamp = utc_now("%Y%m%dT%H%M%SZ")
+    backup = ROOT / "backups-local/usb-known-good" / stamp
+    if backup.exists():
+        backup = backup.with_name("%s-%d" % (stamp, os.getpid()))
+    backup_rel = backup.relative_to(ROOT).as_posix()
+    prev_existed = usb_prev.exists()
+
+    def untouched(extra=""):
+        return ("USB state: EFI/OC untouched%s. Next: fix the cause and rerun tools/efi-stage --promote --pr %s "
+                "--apply." % (extra, pr))
+
+    h_prev = sha_tree(usb_oc)
+    try:  # (1) back up the USB EFI/OC and KNOWN-GOOD.*, then hash-check the copy
+        shutil.copytree(str(usb_oc), str(backup / "OC"))
+        for name in KNOWN_GOOD:
+            if (usb_efi / name).is_file():
+                shutil.copy2(str(usb_efi / name), str(backup / name))
+        if sha_tree(backup / "OC") != h_prev:
+            raise OSError("the backup copy does not match the USB EFI/OC")
+    except Exception as e:
+        die("the backup to %s failed (%s). %s" % (backup_rel, e, untouched()))
+    if usb_new.exists():  # (2) a leftover from an earlier failed run
+        try:
+            shutil.rmtree(str(usb_new))
+        except Exception as e:
+            die("could not remove the leftover EFI/OC.new (%s). %s" % (e, untouched()))
+        print("removed a leftover EFI/OC.new from an earlier run")
+    try:  # (3) copy to EFI/OC.new and hash every file
+        shutil.copytree(str(work), str(usb_new))
+        got = sha_tree(usb_new)
+        if got != h_new:
+            raise OSError("hash mismatch on EFI/OC.new: %s" % ", ".join(
+                sorted(k for k in set(got) | set(h_new) if got.get(k) != h_new.get(k))[:5]))
+    except Exception as e:
+        shutil.rmtree(str(usb_new), ignore_errors=True)
+        die("copying to the USB failed (%s). %s" % (e, untouched(", EFI/OC.new removed")))
+
+    # (4)-(8): the critical section. The history entry is written BEFORE the swap (state swapping) so that a crash
+    # or kill from here on still leaves the record the USB rollback and gate A need; it is finalised below.
+    _SIG["defer"] = True
+    entry = {"utc": utc_now(), "action": "promote", "pr": pr, "sha_tree_internal": tree_digest(h_int),
+             "sha_tree_usb_new": tree_digest(h_new), "sha_tree_usb_prev": tree_digest(h_prev), "daily_config": src,
+             "profile_delta": delta, "backup": backup_rel, "known_good": "not-written", "state": "swapping"}
+    try:
+        record(entry)
+    except Exception as e:
+        shutil.rmtree(str(usb_new), ignore_errors=True)
+        die("could not write the history entry (%s). %s" % (e, untouched(", EFI/OC.new removed")))
+    rollback_next = "Next: tools/efi-stage --promote --rollback --apply --pr %s" % pr
+    phase = "remove-prev"
+    try:
+        if usb_prev.exists():
+            shutil.rmtree(str(usb_prev))
+        phase = "rename-old"
+        mv(usb_oc, usb_prev)
+        phase = "rename-new"
+        mv(usb_new, usb_oc)
+        phase = "verify"
+        got = sha_tree(usb_oc)  # (5)
+        if got != h_new:
+            raise OSError("hash mismatch on EFI/OC: %s" % ", ".join(
+                sorted(k for k in set(got) | set(h_new) if got.get(k) != h_new.get(k))[:5]))
+        phase = "known-good"
+        write_known_good(usb_efi, h_new, known_good_fields("promote", pr, h_new, over, tree_digest(h_prev), src, delta))
+        entry["known_good"] = "written"
+        phase = "sync"
+        os.sync()  # (7)
+    except Exception as e:
+        # Decide from what is on the USB now, not from `phase` (a signal or error may land inside a rename).
+        oc_there, new_there, prev_there = usb_oc.is_dir(), usb_new.is_dir(), usb_prev.is_dir()
+        if oc_there and new_there:  # the swap never happened: EFI/OC is still the old tree
+            shutil.rmtree(str(usb_new), ignore_errors=True)
+            entry["state"] = "aborted"
+            finalise(entry)
+            gone = ""
+            if prev_existed:
+                gone = (", the older EFI/OC.prev was removed" if not prev_there
+                        else ", the older EFI/OC.prev may be partly removed" if phase == "remove-prev" else "")
+            die("the swap did not start (%s). %s" % (e, untouched(", EFI/OC.new removed" + gone)))
+        if not oc_there:  # between the renames: EFI/OC.prev holds the old tree
+            try:
+                if not prev_there:
+                    raise OSError("EFI/OC.prev is missing too")
+                mv(usb_prev, usb_oc)
+            except Exception as e2:
+                entry["state"] = "failed"
+                finalise(entry)
+                die("OWNER STEP: the USB has no EFI/OC now (%s; restore failed: %s). USB state: EFI/OC.prev = %s, "
+                    "EFI/OC.new = %s. The previous tree is also %s/OC in this checkout. Next: tools/efi-stage --promote "
+                    "--rollback --apply --pr %s renames EFI/OC.prev back when it matches this promote's record; "
+                    "otherwise the owner copies %s/OC to EFI/OC on the USB before the next F8 boot."
+                    % (e, e2, "the previous known-good" if usb_prev.is_dir() else "missing",
+                       "the new tree" if usb_new.is_dir() else "missing", backup_rel, pr, backup_rel))
+            shutil.rmtree(str(usb_new), ignore_errors=True)
+            entry["state"] = "aborted"
+            finalise(entry)
+            die("the swap failed (%s); EFI/OC was renamed back from EFI/OC.prev. %s"
+                % (e, untouched(" (restored), EFI/OC.new removed" + (", the older EFI/OC.prev was removed"
+                                                                     if prev_existed else ""))))
+        # EFI/OC is there and EFI/OC.new is gone: the swap happened, EFI/OC is the new tree
+        entry["state"] = "failed"
+        if phase == "known-good":
+            entry["known_good"] = "failed"
+            finalise(entry)
+            die("EFI/KNOWN-GOOD.* could not be written (%s). USB state: EFI/OC = the new tree (verified), EFI/OC.prev = "
+                "the previous known-good, KNOWN-GOOD.* stale (no .tmp left). %s, fix the cause, then promote again."
+                % (e, rollback_next))
+        finalise(entry)
+        die("the USB EFI/OC could not be verified after the swap (%s). USB state: EFI/OC = the unverified new tree, "
+            "EFI/OC.prev = the previous known-good, KNOWN-GOOD.* not updated. %s, fix the cause, then promote again."
+            % (e, rollback_next))
+    entry["state"] = "done"
+    finalise(entry)  # (8)
+    print("promoted to the USB: EFI/OC = new tree (sha_tree %s), EFI/OC.prev = previous known-good, KNOWN-GOOD.* %s; "
+          "backup %s. The EFI lock stays held. Next: one owner request: F8 -> USB, boot the daily install and confirm "
+          "(the boot report says booted_from: usb, no flags). Release the lock (tools/efi-lock release --pr %s) only "
+          "after that confirmation. If it fails: the owner reboots (internal boot #1 -> dev install) and a session of "
+          "this PR runs tools/efi-stage --promote --rollback --apply --pr %s."
+          % (tree_digest(h_new)[:12], entry["known_good"], backup_rel, pr, pr))
+    end_critical("promotion")
+
+
+def promote_rollback(a, pr):
+    usb_efi = USB_MOUNT / "EFI"
+    cur, prev, bad, new = usb_efi / "OC", usb_efi / "OC.prev", usb_efi / "OC.bad", usb_efi / "OC.new"
+    # Recovery (an interrupted promote left no EFI/OC): EFI/OC.prev goes back to EFI/OC, and EFI/OC.new, if present,
+    # is kept as EFI/OC.bad. Same gates and integrity check as a normal rollback.
+    recover = not cur.is_dir()
+    src = cur if not recover else (new if new.is_dir() else None)
+    h_cur = sha_tree(src) if src is not None else {}
+    h_prev = sha_tree(prev) if prev.is_dir() else {}
+    usb_digest = tree_digest(sha_tree(cur)) if cur.is_dir() else None
+    mine = promote_entries(pr, usb_digest)
+    backups = [e.get("backup") for e in mine if e.get("action") == "promote" and e.get("backup")]
+    where = backups[-1] if backups else "backups-local/usb-known-good/ in the clone that promoted"
+    reasons = []
+    r = marker_reason(pr)
+    if r:
+        reasons.append(r)
+    if recover:
+        print("the USB has no EFI/OC (an interrupted promote): recovery restores EFI/OC.prev%s"
+              % (" and keeps EFI/OC.new as EFI/OC.bad" if src is not None else ""))
+    if not prev.is_dir():
+        reasons.append("the USB has no EFI/OC.prev to roll back to" + (
+            " and no EFI/OC: OWNER STEP: restore the known-good by hand from %s" % where if recover else ""))
+    if mine and mine[-1]["action"] == "promote-rollback":
+        reasons.append("the last promote entry for %s is already a rollback: a second one would put the failed tree "
+                       "back" % pr)
+    print("USB EFI/OC%s sha_tree %s; EFI/OC.prev sha_tree %s" % (
+        ".new" if recover else "", tree_digest(h_cur)[:12] if h_cur else "none",
+        tree_digest(h_prev)[:12] if h_prev else "none"))
+    if h_prev:
+        # Integrity: EFI/OC.prev must be the tree the promote of this PR replaced. The USB's own KNOWN-GOOD.txt works
+        # from either clone (ADR-0011); this clone's history covers a promote whose KNOWN-GOOD write never happened.
+        want = tree_digest(h_prev)
+        kg = read_known_good_txt(usb_efi)
+        via = None
+        if kg and kg.get("action") == "promote" and pr_key(kg.get("pr", "")) == pr_key(pr) \
+                and kg.get("previous_sha_tree") == want:
+            via = "EFI/KNOWN-GOOD.txt"
+        elif mine and mine[-1]["action"] == "promote" and mine[-1].get("sha_tree_usb_prev") == want:
+            via = "this clone's history"
+        if via:
+            print("EFI/OC.prev is the tree the promote of %s replaced (checked via %s)" % (pr, via))
+        else:
+            reasons.append("EFI/OC.prev (sha_tree %s) is not the tree the promote of %s replaced (checked "
+                           "EFI/KNOWN-GOOD.txt and this clone's history): refusing to restore it. Owner step: restore "
+                           "the known-good by hand from %s" % (want[:12], pr, where))
+    finish(reasons, a.apply, "roll back the USB")
+
+    for name in ("efi-state.yaml", "efi-history.jsonl"):
+        local_state(name)
+    bad_existed = bad.exists()
+    _SIG["defer"] = True
+    entry = {"utc": utc_now(), "action": "promote-rollback", "pr": pr, "sha_tree_usb_restored": tree_digest(h_prev),
+             "sha_tree_usb_bad": tree_digest(h_cur) if h_cur else None, "known_good": "not-written",
+             "state": "swapping"}
+    if recover:
+        entry["recovered"] = True
+    try:
+        record(entry)
+    except Exception as e:
+        die("could not write the history entry (%s). USB state: unchanged. Next: fix the cause and rerun." % e)
+    phase = "remove-bad"
+    try:
+        if src is not None:
+            if bad.exists():
+                shutil.rmtree(str(bad))
+            phase = "rename-cur"
+            mv(src, bad)
+        phase = "rename-prev"
+        mv(prev, cur)
+        phase = "verify"
+        got = sha_tree(cur)
+        if got != h_prev:
+            raise OSError("hash mismatch on the restored EFI/OC: %s" % ", ".join(
+                sorted(k for k in set(got) | set(h_prev) if got.get(k) != h_prev.get(k))[:5]))
+        phase = "known-good"
+        write_known_good(usb_efi, h_prev, known_good_fields(
+            "promote-rollback", pr, h_prev, oc_version(cur / "OpenCore.efi"),
+            tree_digest(h_cur) if h_cur else None, "restored tree", {},
+            note="restored by rollback of promote for %s" % pr))
+        entry["known_good"] = "written"
+        phase = "sync"
+        os.sync()
+    except Exception as e:
+        # Decide from what is on the USB now, not from `phase`.
+        cur_there, prev_there = cur.is_dir(), prev.is_dir()
+        if prev_there and (cur_there or recover):  # nothing was restored yet
+            entry["state"] = "aborted"
+            finalise(entry)
+            what = "unchanged (no EFI/OC; EFI/OC.prev = the previous known-good)" if recover and not cur_there \
+                else "EFI/OC unchanged"
+            gone = ""
+            if bad_existed and not recover:
+                gone = (", the older EFI/OC.bad was removed" if not bad.exists()
+                        else ", the older EFI/OC.bad may be partly removed" if phase == "remove-bad" else "")
+            die("the rollback did not start (%s). USB state: %s%s. Next: fix the cause and rerun the rollback."
+                % (e, what, gone))
+        if prev_there and not cur_there:  # normal rollback between the renames: EFI/OC was moved to EFI/OC.bad
+            try:
+                mv(bad, cur)
+            except Exception as e2:
+                entry["state"] = "failed"
+                finalise(entry)
+                die("OWNER STEP: the USB has no EFI/OC now (rename failed: %s; restore failed: %s). USB state: "
+                    "EFI/OC.prev = the previous known-good, EFI/OC.bad = the promoted tree. Owner: rename EFI/OC.prev "
+                    "to EFI/OC on the USB before the next F8 boot (backup: %s)." % (e, e2, where))
+            entry["state"] = "aborted"
+            finalise(entry)
+            die("the rollback rename failed (%s); EFI/OC was put back. USB state: unchanged (EFI/OC = the promoted "
+                "tree, EFI/OC.prev = the previous known-good). Next: fix the cause and rerun the rollback." % e)
+        entry["state"] = "failed"
+        if not cur_there:
+            finalise(entry)
+            die("OWNER STEP: the USB has neither EFI/OC nor EFI/OC.prev now (%s). Owner: restore the known-good by "
+                "hand from %s before the next F8 boot." % (e, where))
+        if phase == "known-good":
+            entry["known_good"] = "failed"
+            finalise(entry)
+            die("the rollback itself succeeded: EFI/OC = the previous known-good (restored, verified), EFI/OC.bad = "
+                "the failed tree. But EFI/KNOWN-GOOD.* could not be written (%s): it is stale (no .tmp left). Next: "
+                "fix the cause, then promote again (tools/efi-stage --promote --pr %s ... --apply rewrites "
+                "KNOWN-GOOD.*)." % (e, pr))
+        finalise(entry)
+        die("OWNER STEP: the restored USB EFI/OC could not be verified against EFI/OC.prev as read before the swap "
+            "(%s). USB state: EFI/OC = the unverified restored tree, EFI/OC.bad = the failed tree, no EFI/OC.prev. "
+            "Owner: check the USB before the next F8 boot; the known-good backup is %s." % (e, where))
+    entry["state"] = "done"
+    finalise(entry)
+    print("rolled back the USB: EFI/OC = previous known-good (sha_tree %s)%s, KNOWN-GOOD.* %s. Next: one owner "
+          "request: F8 -> USB, confirm the daily install boots; then a session of this PR releases the lock "
+          "(tools/efi-lock release --pr %s)." % (tree_digest(h_prev)[:12], ", failed tree kept as EFI/OC.bad"
+                                                 if h_cur else "", entry["known_good"], pr))
+    end_critical("rollback")
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("candidate", nargs="?")
 ap.add_argument("--apply", action="store_true")
@@ -200,11 +982,21 @@ ap.add_argument("--accept-issues", default="", help="reason for staging despite 
 ap.add_argument("--kernel-patches", default=None, help="kernel-patches.json recipe (default: <candidate>/../../kernel-patches.json; must exist)")
 ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-out: stage Kernel/Patch exactly as committed")
 ap.add_argument("--accept-patch-change", default="", help="reason for staging a Kernel/Patch that differs from the live config (recorded)")
+ap.add_argument("--promote", action="store_true",
+                help="promote the tested internal EFI/OC to the known-good USB (daily profile; ADR-0012); with --rollback: restore the USB's EFI/OC.prev")
+ap.add_argument("--daily-config", default="",
+                help="with --promote: the PR's Ryzentosh-EFI release config.plist (no dev overlay); default: the internal config")
 a = ap.parse_args()
 
 
 # Never run from a worktree copy: the lock, backups-local/ and .private/ live only in the main checkout (ADR-0008).
 require_main_checkout("efi-stage")
+
+if a.promote:
+    promote(a)  # never falls through to the internal-ESP stage or rollback below
+    sys.exit(0)
+if a.daily_config:
+    die("--daily-config goes with --promote only")
 
 if a.apply:
     require_cwd_root("efi-stage", "apply")
@@ -265,7 +1057,7 @@ if a.rollback:
         shutil.rmtree(prev, ignore_errors=True)  # never leave a partial EFI/OC.prev behind
         die("EFI/OC is rolled back and the marker says rolled-back, but EFI/OC.prev could not be rebuilt (%s) and was "
             "removed. Do not roll back again. Tell the owner." % e)
-    subprocess.run(["sync"])
+    os.sync()
     print("rolled back: EFI/OC <- EFI/OC.prev (failed tree kept as EFI/OC.bad); ESP marker now rolled-back. "
           "Next: the owner reboots into the dev install; a session of this PR releases the lock "
           "(tools/efi-lock release --pr %s)." % a.pr.strip())
@@ -322,7 +1114,7 @@ current.rename(prev)
 shutil.copytree(staged, current)
 if sha_tree(current) != hashes:
     die("post-copy hash mismatch on the ESP! EFI/OC.prev still holds the previous tree.")
-subprocess.run(["sync"])
+os.sync()
 shutil.rmtree(work)
-record({"ts": TS, "action": "stage", "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text()), "marker": _marker})
+record({"ts": TS, "utc": utc_now(), "action": "stage", "pr": a.pr.strip(), "sha_tree": tree_digest(hashes), "candidate": str(cand), "kernel_patches": str(recipe) if recipe else None, "accepted_patch_change": a.accept_patch_change, "accepted_issues": a.accept_issues, "backup": str(backup), "lock": json.loads(LOCK.read_text()), "marker": _marker})
 print("staged to internal ESP EFI/OC (previous tree in EFI/OC.prev and %s). Next: internal EFI/OC is BIOS boot #1, so a restart boots this candidate. Restart only when boot-relevant bytes changed, every agent has saved and stopped, and the staged tree is verified (efi-and-boot.md); otherwise the PR thread asks the owner." % backup)

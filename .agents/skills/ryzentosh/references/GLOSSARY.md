@@ -13,9 +13,9 @@ Use these terms as written. "Not:" lists words to avoid.
 - **Control plane / component repo**: `ownback/Ryzentosh` holds policies, agents, tools and AI issues. Each `Ryzentosh-*` repo holds one component's code. Not: root project, subproject.
 - **Internal ESP**: the EFI system partition of the internal disk, shared with Linux (Limine). Agents write only the paths listed in efi-and-boot.md (`EFI/OC*`, `opencore-*.txt`, `RYZENTOSH-BRIDGE/`). Not: boot disk, EFI drive.
 - **Staging**: writing an EFI candidate to `EFI/OC*` with `tools/efi-stage` while holding the EFI lock. Not: install, flash.
-- **Promotion**: copying a tested candidate to the USB, making it the new known-good. It is an owner step. Not: deploy, release.
-- **EFI lock**: `tools/efi-lock`, held by the staging session for its PR until promotion or rollback. Not: mutex file.
-- **Known-good USB**: `/Volumes/BIOS`, the daily install's EFI (F8) and the owner's recovery path. Never written by an agent. Not: backup stick, automatic fallback.
+- **Promotion**: making a tested candidate the USB known-good with `tools/efi-stage --promote` (daily profile, kept identity; ADR-0012), run by the lock-holding tester or developer; the owner's F8 daily boot is its boot test. Not: deploy, release, a verbatim copy.
+- **EFI lock**: `tools/efi-lock`, held by the staging session for its PR until the owner confirms the promoted daily boot, or a rollback. Not: mutex file.
+- **Known-good USB**: `/Volumes/BIOS`, the daily install's EFI (F8) and the owner's recovery path. Written only by `tools/efi-stage --promote` (never directly by an agent). Not: backup stick, automatic fallback.
 - **ESP lock marker**: `EFI/OC.lock` on the internal ESP, the ESP-visible half of the EFI lock (ADR-0011); it lets either install's clone roll back for the PR it names. Not: a second lock.
 - **Central AI issue**: an AI-discovered issue filed in `ownback/Ryzentosh`. Human issues stay in the component repo. Not: master issue, tracker issue.
 - **Target**: a component named in a central AI issue; each target gets its own Issue thread and PR. Not: component label.

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """EFI lock (ADR-0008, ADR-0011). Held by the session doing the staging: the tester or developer (sonnet or above) of
-the PR thread under test. Acquire the EFI lock before staging; release it only after promotion or rollback, from a
-session of the same PR (release needs --pr matching the lock).
+the PR thread under test. Acquire the EFI lock before staging; release it only after the owner confirms the promoted F8
+daily boot, or after a rollback (internal or USB), from a session of the same PR (release needs --pr matching the lock).
 
 The lock has two halves. The clone-local file (.agents/state/locks/efi.lock) belongs to the clone that took it. The
 ESP marker EFI/OC.lock on the shared internal ESP (JSON: PR, holder role, install role dev|daily, state, created UTC,

@@ -51,7 +51,7 @@ Workers are `repo-scout`, `issue-investigator`, `scout-web`, `scout-prior-art`, 
 - Do not spawn agents, widen scope, copy study-only code, or edit shared control-plane state.
 - Reviewers are read-only. Scouts and investigators are read-only unless their brief names a durable output file (never in the Issue worktree: Issue-stage agents write no files there; durable evidence, including RE findings, goes in the issue comment/handoff). Developer changes only the implementation scope in the plan, including the component's `docs/LLMs/STATE.md` for that PR.
 - One writing worker at a time per thread. Parallel work happens across threads, each in its own worktree.
-- Only a tester or developer running on sonnet or above may stage an EFI candidate. Acquire the EFI lock before staging; release it only after promotion or rollback, from a session of the same PR (see [EFI safety](efi-and-boot.md)).
+- Only a tester or developer running on sonnet or above may stage an EFI candidate or promote it to the USB (`tools/efi-stage --promote`, ADR-0012). Acquire the EFI lock before staging; release it only after the owner confirms the promoted F8 daily boot, or after a rollback, from a session of the same PR (see [EFI safety](efi-and-boot.md)).
 
 ## Shared engineering rules
 

@@ -1,6 +1,7 @@
 # ADR-0011: Boot roles and cross-install EFI rollback (#84)
 
 - **Status:** Accepted (pending owner approval of PR #87)
+- **Amended by ADR-0012 (2026-12-12):** promotion to the USB moves from "Owner performs" to the tester or developer of the PR holding the lock, through `tools/efi-stage --promote` only (approval matrix in `efi-and-boot.md`); the owner-present F8 daily boot is its boot test and the lock is released only after it (or after a USB rollback, `--promote --rollback`). Promotion also reads only `EFI/OC/` (siblings stay out).
 - **Date:** 2026-12-11
 - **Refs:** ownback/Ryzentosh#84. **Amends ADR-0006** (boot roles; header note added there). Builds on ADR-0008 (EFI safety, lock per PR) and ADR-0010 (guard scope). Where they differ, this ADR wins for the topics below.
 
