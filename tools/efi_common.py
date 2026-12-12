@@ -201,11 +201,12 @@ def verify_esp(tool):
 
 # --- EFI trees and history -------------------------------------------------------------------------------------------
 def sha_tree(p):
-    """{relative path: sha256} of every file under one EFI/OC tree. Only that directory is read, so the siblings
-    EFI/OC.prev, OC.bad, OC.new and OC.lock are never part of a tree; macOS `._*` files are skipped."""
+    """{relative path: sha256} of every file under one tree (EFI/OC, or the USB's EFI/BOOT for KNOWN-GOOD.sha256). Only
+    that directory is read, so the siblings EFI/OC.prev, OC.bad, OC.new and OC.lock are never part of a tree. macOS
+    `._*` (AppleDouble) and `.DS_Store` files are skipped; other dotfiles (e.g. BOOT/.contentVisibility) are kept."""
     out = {}
     for f in sorted(Path(p).rglob("*")):
-        if f.is_file() and not f.name.startswith("._"):
+        if f.is_file() and not f.name.startswith("._") and f.name != ".DS_Store":
             out[str(f.relative_to(p))] = hashlib.sha256(f.read_bytes()).hexdigest()
     return out
 
@@ -216,8 +217,9 @@ def tree_manifest(hashes):
 
 
 def tree_digest(hashes):
-    """The tree hash recorded in history and KNOWN-GOOD.txt: sha256 of tree_manifest (so it equals
-    `shasum -a 256 EFI/KNOWN-GOOD.sha256` on the USB)."""
+    """sha_tree: the OC-only tree hash used by the gates, history and KNOWN-GOOD.txt. Defined as the sha256 of the
+    sorted `<hex>  OC/<relpath>` lines of the OC tree (tree_manifest); stable, and independent of EFI/BOOT and of the
+    KNOWN-GOOD.sha256 file format (ADR-0012)."""
     return hashlib.sha256(tree_manifest(hashes).encode()).hexdigest()
 
 

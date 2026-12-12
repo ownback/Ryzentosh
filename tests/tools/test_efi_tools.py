@@ -720,8 +720,27 @@ IDENT = {"SystemProductName": "TestMac1,1", "SystemSerialNumber": "TESTSERIAL001
 CSR_GUID = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
 OC_BUILD = b"\x00OpenCore REL-108-2025-06-02\x00"
 KG_KEYS = ["utc", "action", "pr", "sha_tree", "opencore_version", "previous_sha_tree", "daily_config", "profile_delta"]
-KG_HEADER = ("# Ryzentosh known-good USB EFI, written by tools/efi-stage --promote (ADR-0012). "
-             "Verify: cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256")
+KG_HEADER = ["Ryzentosh known-good EFI", "Contains SMBIOS identity: do not publish.",
+             "# Written by tools/efi-stage --promote (ADR-0012). Verify: cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256"]
+USB_EFI = ["._KNOWN-GOOD.txt", "BOOT", "KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC", "OC.prev"]
+
+
+def kg_manifest(boot, oc):
+    """The confirmed real-USB format: `<hex>  ./BOOT/<rel>` and `./OC/<rel>` lines sorted by path (no `._*`)."""
+    lines = [("./BOOT/" + k, v) for k, v in boot.items() if not Path(k).name.startswith("._")] + \
+        [("./OC/" + k, v) for k, v in oc.items()]
+    return "".join("%s  %s\n" % (hashlib.sha256(v).hexdigest(), path) for path, v in sorted(lines))
+
+
+def oc_digest(oc):
+    """sha_tree: sha256 of the sorted `<hex>  OC/<rel>` lines of the OC tree (independent of KNOWN-GOOD.sha256)."""
+    return hashlib.sha256("".join("%s  OC/%s\n" % (hashlib.sha256(oc[k]).hexdigest(), k)
+                                  for k in sorted(oc)).encode()).hexdigest()
+
+
+def kg_fields(text):
+    lines = text.splitlines()
+    return lines[:3], dict(l.split(": ", 1) for l in lines[3:]), [l.split(": ", 1)[0] for l in lines[3:]]
 
 
 def oc_config(profile, timeout=5, instance=None, boot_args="keepsyms=1", ident=False):
@@ -779,6 +798,10 @@ class EfiPromote(EfiBase):
         uefi = self.usb / "EFI"
         (uefi / "BOOT").mkdir(parents=True)
         (uefi / "BOOT/BOOTx64.efi").write_bytes(b"bootstrap " + OC_BUILD)
+        (uefi / "BOOT/.contentVisibility").write_text("Disabled")  # dotfiles are part of the manifest
+        (uefi / "BOOT/.contentFlavour").write_text("Auto")
+        (uefi / "BOOT/._BOOTx64.efi").write_bytes(b"appledouble")      # AppleDouble: never hashed or copied
+        (uefi / "._KNOWN-GOOD.txt").write_bytes(b"appledouble")
         (uefi / "OC").mkdir()
         write_payload(uefi / "OC", opencore=b"old-usb " + OC_BUILD, kext=b"old-lilu")
         (uefi / "OC/config.plist").write_bytes(plistlib.dumps(oc_config("daily", timeout=10, ident=True)))
@@ -826,6 +849,7 @@ class EfiPromote(EfiBase):
                   " ~ Kexts/Lilu.kext/Contents/MacOS/Lilu", "* Misc/Boot/Timeout: 5 | 10 | 5",
                   "Misc/Boot/InstanceIdentifier: \"RZTEST\" | \"\" | \"\"", "identity equal to the USB's: yes",
                   "OpenCore.efi (new tree): 1.0.8; USB bootstrap EFI/BOOT/BOOTx64.efi: 1.0.8", "USB free space:",
+                  "WARNING: OpenCore.efi changes; bootstrap compatibility is proven only by the F8 boot",
                   "ocvalidate: OK", "daily config: Ryzentosh-EFI/EFI/OC/config.plist", "DRY RUN: --apply would pass"):
             self.assertIn(s, dry.stdout)
         self.assertNotIn("NOTE: this changes SIP", dry.stdout)
@@ -837,8 +861,7 @@ class EfiPromote(EfiBase):
         self.assertEqual(p.returncode, 0, self.out(p))
         self.assertIn("The EFI lock stays held", p.stdout)
         uefi = self.usb / "EFI"
-        self.assertEqual(sorted(x.name for x in uefi.iterdir()),
-                         ["BOOT", "KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC", "OC.prev"])  # no OC.new, no .tmp
+        self.assertEqual(sorted(x.name for x in uefi.iterdir()), USB_EFI)  # no OC.new, no .tmp
         old_oc = self.before("OC")
         self.assertEqual(snap(uefi / "OC.prev"), old_oc)
         internal, new = snap(self.esp / "EFI/OC"), snap(uefi / "OC")
@@ -848,26 +871,26 @@ class EfiPromote(EfiBase):
                 self.assertEqual(new[k], internal[k], k)
         self.assertEqual(self.usb_cfg(), oc_config("daily", ident=True))
         self.assertEqual(snap(uefi / "BOOT"), self.before("BOOT"))
-        # KNOWN-GOOD.sha256: sorted `<hex>  OC/<relpath>` lines, checkable with shasum -c from EFI/
+        # KNOWN-GOOD.sha256: the real USB's format (./BOOT and ./OC lines), checkable with shasum -c from EFI/
         manifest = (uefi / "KNOWN-GOOD.sha256").read_text()
-        want = "".join("%s  OC/%s\n" % (hashlib.sha256(new[k]).hexdigest(), k) for k in sorted(new))
-        self.assertEqual(manifest, want)
+        self.assertEqual(manifest, kg_manifest(self.before("BOOT"), new))
+        self.assertTrue(manifest.startswith(hashlib.sha256(b"Auto").hexdigest() + "  ./BOOT/.contentFlavour\n"))
+        self.assertNotIn("._", manifest)
+        self.assertEqual((uefi / "._KNOWN-GOOD.txt").read_bytes(), b"appledouble")  # left alone
         checker = shutil.which("sha256sum") or shutil.which("shasum")
         if checker:
             cmd = [checker, "-c", "KNOWN-GOOD.sha256"] if checker.endswith("sha256sum") else \
                 [checker, "-a", "256", "-c", "KNOWN-GOOD.sha256"]
             c = subprocess.run(cmd, cwd=str(uefi), capture_output=True, text=True)
             self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
-        sha_tree = hashlib.sha256(manifest.encode()).hexdigest()
-        prev_manifest = "".join("%s  OC/%s\n" % (hashlib.sha256(old_oc[k]).hexdigest(), k) for k in sorted(old_oc))
-        txt = (uefi / "KNOWN-GOOD.txt").read_text().splitlines()
-        self.assertEqual(txt[0], KG_HEADER)
-        kv = dict(l.split(": ", 1) for l in txt[1:])
-        self.assertEqual([l.split(": ", 1)[0] for l in txt[1:]], KG_KEYS)
+        sha_tree = oc_digest(new)  # OC-only, independent of the manifest file
+        head, kv, keys = kg_fields((uefi / "KNOWN-GOOD.txt").read_text())
+        self.assertEqual(head, KG_HEADER)
+        self.assertEqual(keys, KG_KEYS)
         self.assertRegex(kv["utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual((kv["action"], kv["pr"], kv["sha_tree"], kv["opencore_version"], kv["previous_sha_tree"],
                           kv["daily_config"], kv["profile_delta"]),
-                         ("promote", PR, sha_tree, "1.0.8", hashlib.sha256(prev_manifest.encode()).hexdigest(),
+                         ("promote", PR, sha_tree, "1.0.8", oc_digest(old_oc),
                           "Ryzentosh-EFI/EFI/OC/config.plist", '{"Misc/Boot/Timeout": [10, 5]}'))
         # history: the stage entry carries the tree hash; the promote entry has exactly the ADR-0012 shape
         hist = self.history_entries()
@@ -887,7 +910,8 @@ class EfiPromote(EfiBase):
                           "Ryzentosh-EFI/EFI/OC/config.plist", {"Misc/Boot/Timeout": [10, 5]}, "written"))
         self.assertRegex(rec["backup"], r"^backups-local/usb-known-good/\d{8}T\d{6}Z$")
         backup = snap(self.root / rec["backup"])
-        self.assertEqual(backup, {k[4:]: v for k, v in self.usb_before.items() if not k.startswith("EFI/BOOT/")})
+        self.assertEqual(backup, {k[4:]: v for k, v in self.usb_before.items()
+                                  if not k.startswith(("EFI/BOOT/", "EFI/._"))})  # never BOOT, never ._*
         # promote never touches the internal ESP, the marker or the lock; the work copy is gone
         self.assertEqual(snap(self.esp), esp_before)
         self.assertEqual(self.lock.read_text(), lock_before)
@@ -965,6 +989,15 @@ class EfiPromote(EfiBase):
         self.assert_refused(self.promote(), "has no sha_tree", "restage first")
         log.write_text('{"ts": "frozen"}\n')
         self.assert_refused(self.promote(), "no stage entry for", "restage first")
+
+    def test_09b_finder_litter_on_the_internal_tree_is_ignored(self):
+        # Finder litter on the ESP does not change the staged digest, and it never reaches the USB
+        (self.esp / "EFI/OC/.DS_Store").write_bytes(b"finder")
+        (self.esp / "EFI/OC/Kexts/._Lilu.kext").write_bytes(b"appledouble")
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        names = [Path(k).name for k in snap(self.usb / "EFI/OC")]
+        self.assertFalse([n for n in names if n == ".DS_Store" or n.startswith("._")])
 
     # 10-14 -------------------------------------------------------------------------------------------------------------
     def test_10_payload_byte_differs(self):
@@ -1068,16 +1101,26 @@ class EfiPromote(EfiBase):
                          "--no-kernel-patches", "--apply")
         self.assert_refused(p, "not enough free space on the USB")
 
-    def test_18_bootstrap_version_mismatch_warns_only(self):
-        (self.usb / "EFI/BOOT/BOOTx64.efi").write_bytes(b"bootstrap \x00REL-107-2024-12-02\x00")
+    def test_18_version_rule_and_opencore_change_warning(self):
+        # binaries without a real REL stamp (only the template): the template is never parsed as a version
+        (self.usb / "EFI/BOOT/BOOTx64.efi").write_bytes(b"bootstrap without a stamp")
+        tmpl = b"x\x00REL-XXX-YYYY-MM-DD\x00"
+        (self.cand / "OpenCore.efi").write_bytes(tmpl)
+        shutil.rmtree(str(self.root / "backups-local/efi"))  # a re-stage within the same second reuses the backup name
+        st = self.stage_cmd(str(self.cand), "--apply", "--pr", PR, "--no-kernel-patches")
+        self.assertEqual(st.returncode, 0, self.out(st))
+        dry = self.promote(apply=False)
+        self.assertIn("OpenCore.efi (new tree): unknown (no REL stamp); USB bootstrap EFI/BOOT/BOOTx64.efi: unknown "
+                      "(no REL stamp)", dry.stdout)
+        self.assertIn("WARNING: OpenCore.efi changes; bootstrap compatibility is proven only by the F8 boot", dry.stdout)
+        # the same OpenCore.efi bytes as the USB's: no warning; the warning never refuses
+        (self.usb / "EFI/OC/OpenCore.efi").write_bytes(tmpl)
+        self.usb_before = snap(self.usb)
         p = self.promote()
         self.assertEqual(p.returncode, 0, self.out(p))
-        self.assertIn("WARNING: OpenCore 1.0.8 differs from the USB bootstrap 1.0.7", p.stdout)
-        self.assertEqual((self.usb / "EFI/BOOT/BOOTx64.efi").read_bytes(), b"bootstrap \x00REL-107-2024-12-02\x00")
-        (self.usb / "EFI/BOOT/BOOTx64.efi").write_bytes(b"no version here")
-        dry = self.promote(apply=False)
-        self.assertIn("USB bootstrap EFI/BOOT/BOOTx64.efi: unknown", dry.stdout)
-        self.assertNotIn("WARNING", dry.stdout)
+        self.assertNotIn("WARNING", p.stdout)
+        self.assertEqual(kg_fields((self.usb / "EFI/KNOWN-GOOD.txt").read_text())[1]["opencore_version"], "unknown")
+        self.assertEqual(snap(self.usb / "EFI/BOOT"), self.before("BOOT"))
 
     # 19-20 -------------------------------------------------------------------------------------------------------------
     def test_19_promote_rollback(self):
@@ -1097,12 +1140,11 @@ class EfiPromote(EfiBase):
         self.assertFalse((uefi / "OC.prev").exists())
         self.assertEqual(snap(self.esp), esp_before)  # the internal ESP and its marker are untouched
         manifest = (uefi / "KNOWN-GOOD.sha256").read_text()
-        self.assertEqual(manifest, "".join("%s  OC/%s\n" % (hashlib.sha256(old[k]).hexdigest(), k) for k in sorted(old)))
-        txt = (uefi / "KNOWN-GOOD.txt").read_text().splitlines()
-        kv = dict(l.split(": ", 1) for l in txt[1:])
-        self.assertEqual([l.split(": ", 1)[0] for l in txt[1:]], KG_KEYS + ["note"])
+        self.assertEqual(manifest, kg_manifest(self.before("BOOT"), old))
+        head, kv, keys = kg_fields((uefi / "KNOWN-GOOD.txt").read_text())
+        self.assertEqual((head, keys), (KG_HEADER, KG_KEYS + ["note"]))
         self.assertEqual((kv["action"], kv["sha_tree"], kv["note"]),
-                         ("promote-rollback", hashlib.sha256(manifest.encode()).hexdigest(),
+                         ("promote-rollback", oc_digest(old),
                           "restored by rollback of promote for %s" % PR_SHORT))
         rec = self.history_entries()[-1]
         self.assertEqual(sorted(rec), ["action", "known_good", "pr", "sha_tree_usb_bad", "sha_tree_usb_restored", "state",
@@ -1145,7 +1187,8 @@ class EfiPromote(EfiBase):
         uefi = self.usb / "EFI"
         manifest = (uefi / "KNOWN-GOOD.sha256").read_text()
         self.assertNotIn("sibling", manifest)
-        self.assertTrue(all(l.split("  ", 1)[1].startswith("OC/") for l in manifest.splitlines()))
+        self.assertTrue(all(l.split("  ", 1)[1].startswith(("./OC/", "./BOOT/")) for l in manifest.splitlines()))
+        self.assertNotIn("OC.", manifest)
         for tree in (uefi / "OC", uefi / "OC.prev"):
             self.assertFalse([f for f in tree.rglob("*") if "sibling" in f.name or f.name.startswith("OC.")])
         self.assertEqual(snap(uefi / "OC.bad"), {"sibling-file": b"sibling"})  # untouched by a promote
@@ -1247,8 +1290,7 @@ class EfiPromote(EfiBase):
         self.assertNotIn("F8 ->", self.out(p))
         self.assertNotIn("promoted to the USB", self.out(p))
         uefi = self.usb / "EFI"
-        self.assertEqual(sorted(x.name for x in uefi.iterdir()),
-                         ["BOOT", "KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC", "OC.prev"])
+        self.assertEqual(sorted(x.name for x in uefi.iterdir()), USB_EFI)
         self.assertEqual((uefi / "KNOWN-GOOD.txt").read_text(), "old known-good\n")
         rec = self.history_entries()[-1]
         self.assertEqual((rec["action"], rec["known_good"], rec["state"]), ("promote", "failed", "failed"))
@@ -1262,6 +1304,7 @@ class EfiPromote(EfiBase):
         self.assertEqual(self.promote().returncode, 0)
         p = self.patched(self.KG_FAIL, "efi-stage", "--promote", "--rollback", "--apply", "--pr", PR)
         self.assertNotEqual(p.returncode, 0, self.out(p))
+        self.assertIn("the rollback itself succeeded", p.stderr)
         self.assertIn("then promote again", p.stderr)
         self.assertNotIn("F8 ->", self.out(p))
         self.assertNotIn("rolled back the USB", self.out(p))
@@ -1367,10 +1410,10 @@ class EfiPromote(EfiBase):
                  "os.rename = rn\n")
         p = self.patched(patch, *self.promote_args())
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn("USB state: EFI/OC untouched, EFI/OC.new removed, the older EFI/OC.prev was already removed",
+        self.assertIn("USB state: EFI/OC untouched, EFI/OC.new removed, the older EFI/OC.prev was removed",
                       p.stderr)
         self.assertEqual(sorted(x.name for x in (self.usb / "EFI").iterdir()),
-                         ["BOOT", "KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC"])
+                         ["._KNOWN-GOOD.txt", "BOOT", "KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC"])
         self.assertEqual(snap(self.usb / "EFI/OC"), self.before("OC"))
         self.assertEqual(self.history_entries()[-1]["state"], "aborted")
         self.assertEqual(self.promote().returncode, 0)  # an aborted promote does not block the rerun
@@ -1453,16 +1496,124 @@ class EfiPromote(EfiBase):
         self.assertEqual(snap(self.usb), self.usb_before)
 
     def test_s7_signal_during_the_swap_is_deferred(self):
+        import signal
         patch = ("import os, signal\norig = os.rename\n"
                  "def rn(a, b):\n    r = orig(a, b)\n    if a.endswith('OC.new'):\n"
                  "        os.kill(os.getpid(), signal.SIGTERM)\n    return r\n"
                  "os.rename = rn\n")
         p = self.patched(patch, *self.promote_args())
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn("the swap was finished first", p.stderr)
+        self.assertIn("promotion completed; signal %d received after the swap" % signal.SIGTERM, p.stderr)
         rec = self.history_entries()[-1]
         self.assertEqual((rec["state"], rec["known_good"]), ("done", "written"))
         self.assertIn("action: promote", (self.usb / "EFI/KNOWN-GOOD.txt").read_text())
+
+    # Round 3 --------------------------------------------------------------------------------------------------------
+    KILL_AT = ("import os\norig = os.rename\n"
+               "def rn(a, b):\n    if %s:\n        os._exit(137)\n    r = orig(a, b)\n%s    return r\n"
+               "os.rename = rn\n")
+
+    def test_n1_killed_rollback_does_not_count_as_a_rollback(self):
+        self.assertEqual(self.promote().returncode, 0)
+        promoted = snap(self.usb / "EFI/OC")
+        # killed after its pre-swap record, before the first rename
+        r = self.patched(self.KILL_AT % ("b.endswith('OC.bad')", ""), "efi-stage", "--promote", "--rollback",
+                         "--apply", "--pr", PR)
+        self.assertEqual(r.returncode, 137)
+        self.assertEqual((self.history_entries()[-1]["action"], self.history_entries()[-1]["state"]),
+                         ("promote-rollback", "swapping"))
+        self.assertEqual(snap(self.usb / "EFI/OC"), promoted)
+        p = self.promote()  # the promote is still live: refused
+        self.assertIn("already promoted and not rolled back", p.stderr)
+        r = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)  # the rerun succeeds
+        self.assertEqual(r.returncode, 0, self.out(r))
+        self.assertEqual(snap(self.usb / "EFI/OC"), self.before("OC"))
+        self.assertEqual(self.history_entries()[-1]["state"], "done")
+        again = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn("already a rollback", self.out(again))
+
+    def test_n2_signal_inside_a_rename_with_a_closed_stderr(self):
+        import signal
+        driver = self.t / "drv.py"
+        tool = str(self.root / "tools/efi-stage")
+        driver.write_text(
+            "import runpy, os, signal, sys\norig = os.rename\n"
+            "def rn(a, b):\n    r = orig(a, b)\n    if b.endswith('OC.prev'):\n        os.kill(os.getpid(), signal.SIGTERM)\n"
+            "    return r\n"
+            "os.rename = rn\nsys.argv = [%r] + %r\nrunpy.run_path(%r, run_name='__main__')\n"
+            % (tool, list(self.promote_args()[1:]), tool))
+        rfd, wfd = os.pipe()
+        proc = subprocess.Popen([PY, str(driver)], cwd=str(self.root), env=env(self.tool_env()),
+                                stdout=subprocess.PIPE, stderr=wfd)
+        os.close(wfd)
+        os.close(rfd)  # the reader is gone: writes to stderr fail with EPIPE
+        proc.communicate(timeout=60)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertTrue((self.usb / "EFI/OC").is_dir())  # the swap finished: never a USB without EFI/OC
+        self.assertEqual(snap(self.usb / "EFI/OC.prev"), self.before("OC"))
+        self.assertEqual(self.history_entries()[-1]["state"], "done")
+
+    def test_n2_failure_inside_the_first_rename_is_judged_from_the_disk(self):
+        # the rename succeeds and then an error is raised (as a signal handler once could): EFI/OC is already gone
+        patch = self.KILL_AT % ("False", "    if b.endswith('OC.prev'):\n        raise OSError('late failure')\n")
+        p = self.patched(patch, *self.promote_args())
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("EFI/OC was renamed back from EFI/OC.prev", p.stderr)
+        self.assertEqual(snap(self.usb / "EFI/OC"), self.before("OC"))
+        self.assertFalse((self.usb / "EFI/OC.new").exists())
+        self.assertEqual(self.history_entries()[-1]["state"], "aborted")
+
+    def test_n3_rollback_recovers_a_usb_without_efi_oc(self):
+        p = self.patched(self.KILL_AT % ("False", "    if b.endswith('OC.prev'):\n        os._exit(137)\n"),
+                         *self.promote_args())
+        self.assertEqual(p.returncode, 137)
+        uefi = self.usb / "EFI"
+        self.assertFalse((uefi / "OC").exists())
+        new_tree = snap(uefi / "OC.new")
+        dry = self.stage_cmd("--promote", "--rollback", "--pr", PR)
+        self.assertEqual(dry.returncode, 0, self.out(dry))
+        self.assertIn("the USB has no EFI/OC (an interrupted promote)", dry.stdout)
+        r = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assertEqual(r.returncode, 0, self.out(r))
+        self.assertEqual(snap(uefi / "OC"), self.before("OC"))
+        self.assertEqual(snap(uefi / "OC.bad"), new_tree)
+        self.assertFalse((uefi / "OC.new").exists() or (uefi / "OC.prev").exists())
+        self.assertTrue(self.history_entries()[-1].get("recovered"))
+
+    def test_n3_recovery_refuses_an_oc_prev_that_does_not_match(self):
+        self.patched(self.KILL_AT % ("False", "    if b.endswith('OC.prev'):\n        os._exit(137)\n"),
+                     *self.promote_args())
+        (self.usb / "EFI/OC.prev/OpenCore.efi").write_bytes(b"something else")
+        for d in (self.root / "staging").glob("promote-*"):  # os._exit skipped the cleanup of the killed run
+            shutil.rmtree(str(d))
+        self.usb_before = snap(self.usb)
+        backup = self.history_entries()[-1]["backup"]
+        r = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assert_refused(r, "is not the tree the promote of %s replaced" % PR, "Owner step", backup)
+
+    def test_sighup_during_the_swap_is_deferred(self):
+        import signal
+        patch = ("import os, signal\norig = os.rename\n"
+                 "def rn(a, b):\n    r = orig(a, b)\n    if b.endswith('OC.prev'):\n"
+                 "        os.kill(os.getpid(), signal.SIGHUP)\n    return r\n"
+                 "os.rename = rn\n")
+        p = self.patched(patch, *self.promote_args())
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("promotion completed; signal %d received after the swap" % signal.SIGHUP, p.stderr)
+        self.assertEqual(self.history_entries()[-1]["state"], "done")
+        self.assertFalse(list((self.root / "staging").glob("promote-*")))
+
+    def test_known_good_manifest_is_re_verified(self):
+        patch = ("import os\norig = os.replace\n"
+                 "def rp(a, b):\n    if a.endswith('KNOWN-GOOD.sha256.tmp'):\n"
+                 "        t = open(a).read()\n        open(a, 'w').write('0' * 64 + t[64:])\n"
+                 "    return orig(a, b)\n"
+                 "os.replace = rp\n")
+        p = self.patched(patch, *self.promote_args())
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("KNOWN-GOOD.sha256 does not verify: ./BOOT/.contentFlavour", p.stderr)
+        self.assertEqual(self.history_entries()[-1]["known_good"], "failed")
 
     # C: the USB rollback restores only the tree the promote replaced -------------------------------------------------
     def test_rollback_from_a_clone_without_history_uses_known_good_txt(self):
