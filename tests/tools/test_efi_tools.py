@@ -363,6 +363,11 @@ class EfiLock(EfiBase):
         # Breaking another PR's lock is an owner step: no flag or variable for it in either tool.
         for name in ("efi-lock", "efi-stage"):
             text = (REPO / "tools" / name).read_text() + (REPO / "tools/efi_common.py").read_text()
+            if name == "efi-stage":
+                # ADR-0012 (amends ADR-0011 "No override"): the one approval flag, --owner-approved-sip-change, only
+                # lifts the new SIP/SecureBootModel refusal of --promote; it breaks no lock and skips no other gate.
+                self.assertEqual(text.count('ap.add_argument("--owner-approved-sip-change"'), 1)
+                text = text.replace("--owner-approved-sip-change", "")
             for bad in ("--force", "--break", "--owner", "--approved", "OWNER_APPROVED", "--steal"):
                 self.assertNotIn(bad, text, (name, bad))
         text = (REPO / "tools/efi_common.py").read_text()
@@ -717,7 +722,8 @@ IDENT = {"SystemProductName": "TestMac1,1", "SystemSerialNumber": "TESTSERIAL001
          "SystemUUID": "11111111-2222-3333-4444-555555555555", "ROM": "a1b2c3d4e5f6"}
 CSR_GUID = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
 OC_BUILD = b"\x00OpenCore REL-108-2025-06-02\x00"
-KG_KEYS = ["utc", "action", "pr", "sha_tree", "opencore_version", "previous_sha_tree", "daily_config", "profile_delta"]
+KG_KEYS = ["utc", "action", "pr", "sha_tree", "opencore_version", "previous_sha_tree", "daily_config", "profile_delta",
+           "sip_change_approval"]
 KG_HEADER = ("# Ryzentosh known-good USB EFI, written by tools/efi-stage --promote (ADR-0012). "
              "Verify: cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256")
 
@@ -864,9 +870,9 @@ class EfiPromote(EfiBase):
         self.assertEqual([l.split(": ", 1)[0] for l in txt[1:]], KG_KEYS)
         self.assertRegex(kv["utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual((kv["action"], kv["pr"], kv["sha_tree"], kv["opencore_version"], kv["previous_sha_tree"],
-                          kv["daily_config"], kv["profile_delta"]),
+                          kv["daily_config"], kv["profile_delta"], kv["sip_change_approval"]),
                          ("promote", PR, sha_tree, "1.0.8", hashlib.sha256(prev_manifest.encode()).hexdigest(),
-                          "Ryzentosh-EFI/EFI/OC/config.plist", '{"Misc/Boot/Timeout": [10, 5]}'))
+                          "Ryzentosh-EFI/EFI/OC/config.plist", '{"Misc/Boot/Timeout": [10, 5]}', "none"))
         # history: the stage entry carries the tree hash; the promote entry has exactly the ADR-0012 shape
         hist = self.history_entries()
         stage = [e for e in hist if e.get("action") == "stage"][-1]
@@ -877,7 +883,8 @@ class EfiPromote(EfiBase):
         rec = hist[-1]
         self.assertEqual(sorted(rec), sorted(["utc", "action", "pr", "sha_tree_internal", "sha_tree_usb_new",
                                               "sha_tree_usb_prev", "daily_config", "profile_delta", "backup",
-                                              "known_good"]))
+                                              "known_good", "sip_change_approval"]))
+        self.assertIsNone(rec["sip_change_approval"])
         self.assertEqual((rec["action"], rec["pr"], rec["sha_tree_internal"], rec["sha_tree_usb_new"],
                           rec["sha_tree_usb_prev"], rec["daily_config"], rec["profile_delta"], rec["known_good"]),
                          ("promote", PR, stage["sha_tree"], sha_tree, kv["previous_sha_tree"],
@@ -1084,7 +1091,8 @@ class EfiPromote(EfiBase):
         esp_before = snap(self.esp)
         dry = self.stage_cmd("--promote", "--rollback", "--pr", PR)
         self.assertEqual(dry.returncode, 0, self.out(dry))
-        self.assertIn("EFI/OC.prev is the tree the last promote of %s replaced" % PR, dry.stdout)
+        self.assertIn("EFI/OC.prev is the tree the promote of %s replaced (checked via EFI/KNOWN-GOOD.txt)" % PR,
+                      dry.stdout)
         self.assertEqual(snap(uefi / "OC"), promoted)
         p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR_SHORT)
         self.assertEqual(p.returncode, 0, self.out(p))
@@ -1118,6 +1126,10 @@ class EfiPromote(EfiBase):
                             "no EFI/OC.prev to roll back to")
         shutil.copytree(str(self.usb / "EFI/OC"), str(self.usb / "EFI/OC.prev"))
         self.usb_before = snap(self.usb)
+        # no promote record anywhere (old-format KNOWN-GOOD.txt, no history entry): refused, owner restores by hand
+        self.assert_refused(self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR),
+                            "is not the tree the promote of %s replaced" % PR, "Owner step",
+                            "backups-local/usb-known-good/ in the clone that promoted")
         self.write_marker(OTHER)
         self.assert_refused(self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR), "marker names")
         p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR, "--daily-config", str(self.daily))
@@ -1149,7 +1161,7 @@ class EfiPromote(EfiBase):
                              (["--promote", "--pr", PR, "--accept-issues", "x"], "takes no --accept-issues"),
                              (["--promote", "--pr", PR, "--no-kernel-patches"], "--daily-config only"),
                              (["--promote", "--apply"], "--promote needs --pr"),
-                             (["--daily-config", str(self.daily)], "--daily-config goes with --promote only")):
+                             (["--daily-config", str(self.daily)], "--daily-config and --owner-approved-sip-change go with --promote only")):
             with self.subTest(args):
                 self.assert_refused(self.stage_cmd(*args), needle)
 
@@ -1164,14 +1176,123 @@ class EfiPromote(EfiBase):
         self.assertIn("<identity> is borked", p.stdout)
         self.assertNotIn(IDENT["SystemSerialNumber"], self.out(p))
 
-    def test_sip_change_is_reported(self):
+    def test_sip_change_needs_the_owner_approval_flag(self):
         cfg = oc_config("daily")
         cfg["NVRAM"]["Add"][CSR_GUID]["csr-active-config"] = bytes(4)
         self.daily.write_bytes(plistlib.dumps(cfg))
         p = self.promote(apply=False)
-        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertEqual(p.returncode, 1, self.out(p))
         self.assertIn("NOTE: this changes SIP", p.stdout)
         self.assertIn("* NVRAM/Add/%s/csr-active-config: <030a0000> | <030a0000> | <00000000>" % CSR_GUID, p.stdout)
+        self.assertIn("pass --owner-approved-sip-change", p.stdout)
+        self.assert_refused(self.promote(), "SIP (csr-active-config) or SecureBootModel would change")
+        self.assert_refused(self.stage_cmd("--owner-approved-sip-change", "x"), "go with --promote only")
+        for bad, needle in (("  ", "is empty"), ("see /tmp/x", "contains a path"), ("ok ~/notes", "contains a path"),
+                            ("serial %s" % IDENT["SystemSerialNumber"], "contains an identity value")):
+            with self.subTest(bad):
+                p = self.promote("--owner-approved-sip-change", bad)
+                self.assert_refused(p, needle)
+                self.assertNotIn(IDENT["SystemSerialNumber"], self.out(p))
+        # the flag lifts only the SIP refusal: no lock -> still refused
+        lock = self.lock.read_text()
+        self.lock.unlink()
+        reason = "owner approved SIP 0x0 on PR 42 (2026-12-12)"
+        self.assert_refused(self.promote("--owner-approved-sip-change", reason), "EFI lock not held")
+        self.lock.write_text(lock)
+        p = self.promote("--owner-approved-sip-change", reason)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        rec = self.history_entries()[-1]
+        self.assertEqual((rec["sip_change_approval"], rec["profile_delta"]["NVRAM/Add/%s/csr-active-config" % CSR_GUID]),
+                         (reason, ["030a0000", "00000000"]))
+        kv = dict(l.split(": ", 1) for l in (self.usb / "EFI/KNOWN-GOOD.txt").read_text().splitlines()[1:])
+        self.assertEqual(kv["sip_change_approval"], reason)
+
+    def test_sip_flag_without_a_sip_change_is_refused(self):
+        self.assert_refused(self.promote("--owner-approved-sip-change", "owner said so"),
+                            "SIP and SecureBootModel do not change")
+        p = self.stage_cmd("--promote", "--rollback", "--pr", PR, "--owner-approved-sip-change", "x")
+        self.assert_refused(p, "takes no --owner-approved-sip-change")
+        self.assertIn("ScanPolicy", self.promote(apply=False).stdout)  # the expected dev->daily delta stays ungated
+
+    # A: one promote per PR until it is rolled back -------------------------------------------------------------------
+    def test_re_promote_refused_until_rolled_back(self):
+        self.assertEqual(self.promote().returncode, 0)
+        self.usb_before = snap(self.usb)
+        msg = ("PR %s already promoted and not rolled back: after the F8 daily boot is confirmed release the lock; "
+               "otherwise tools/efi-stage --promote --rollback --apply --pr %s first" % (PR, PR))
+        self.assert_refused(self.promote(), msg, "nothing to promote")
+        dry = self.promote(apply=False)
+        self.assertEqual(dry.returncode, 1)
+        self.assertIn(msg, dry.stdout)
+        # without the history entry (another clone) the USB itself still says there is nothing to promote
+        log = self.root / ".agents/state/local/efi-history.jsonl"
+        log.write_text("".join(l + "\n" for l in log.read_text().splitlines() if '"promote"' not in l))
+        p = self.promote()
+        self.assert_refused(p, "nothing to promote: the USB EFI/OC already is this tree")
+        self.assertNotIn("already promoted", self.out(p))
+
+    def test_promote_rollback_then_promote_again(self):
+        self.assertEqual(self.promote().returncode, 0)
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertEqual(self.history_entries()[-1]["action"], "promote")
+
+    def test_known_good_write_failure_names_rollback_then_repromote(self):
+        patch = ("import os\norig = os.replace\n"
+                 "def rp(a, b):\n    if 'KNOWN-GOOD' in a:\n        raise OSError('simulated manifest failure')\n"
+                 "    return orig(a, b)\n"
+                 "os.replace = rp\n")
+        p = self.patched(patch, "efi-stage", "--promote", "--pr", PR, "--daily-config", str(self.daily),
+                         "--no-kernel-patches", "--apply")
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("Next: tools/efi-stage --promote --rollback --apply --pr %s, fix the cause, then promote again"
+                      % PR, p.stderr)
+        self.assertEqual(self.history_entries()[-1]["known_good"], "failed")
+        # the stale KNOWN-GOOD.txt is not a promote of this PR: the rollback is verified through this clone's history
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("checked via this clone's history", p.stdout)
+
+    # C: the USB rollback restores only the tree the promote replaced -------------------------------------------------
+    def test_rollback_from_a_clone_without_history_uses_known_good_txt(self):
+        self.assertEqual(self.promote().returncode, 0)
+        old = snap(self.usb / "EFI/OC.prev")
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR, clone=self.root2)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("checked via EFI/KNOWN-GOOD.txt", p.stdout)
+        self.assertEqual(snap(self.usb / "EFI/OC"), old)
+
+    def test_rollback_refuses_an_oc_prev_that_is_not_the_replaced_tree(self):
+        self.assertEqual(self.promote().returncode, 0)
+        (self.usb / "EFI/OC.prev/Drivers/OpenRuntime.efi").write_bytes(b"swapped since the promote")
+        self.usb_before = snap(self.usb)
+        backup = self.history_entries()[-1]["backup"]
+        for clone in (self.root, self.root2):
+            p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR, clone=clone)
+            self.assert_refused(p, "is not the tree the promote of %s replaced" % PR, "Owner step")
+        self.assertIn(backup, self.out(self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)))
+
+    # B: a test override can never reach a real volume ----------------------------------------------------------------
+    def test_overrides_under_volumes_are_refused_before_any_helper_call(self):
+        link = self.t / "link-to-bios"
+        os.symlink("/Volumes/BIOS", str(link))
+        for var, path in (("usb_mount", "/Volumes/BIOS"), ("usb_mount", "/volumes/BIOS"), ("usb_mount", str(link)),
+                          ("esp", "/Volumes/NO NAME"), ("esp", "/volumes/NO NAME/EFI")):
+            with self.subTest((var, path)):
+                saved = getattr(self, var)
+                setattr(self, var, Path(path))
+                try:
+                    runs = [self.promote(apply=False), self.promote()]
+                    if var == "esp":  # efi-lock reaches the same check through esp_problem (it never uses the USB)
+                        runs.append(self.lock_cmd("release", "--pr", PR))
+                    for p in runs:
+                        self.assertNotEqual(p.returncode, 0)
+                        self.assertIn("is under /Volumes", p.stderr)
+                finally:
+                    setattr(self, var, saved)
+                self.assertFalse(self.sudo_log.exists())
 
 
 if __name__ == "__main__":

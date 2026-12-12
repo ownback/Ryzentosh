@@ -353,10 +353,45 @@ def known_good_texts(hashes, fields):
     return tree_manifest(hashes), txt
 
 
-def known_good_fields(action, pr, hashes, version, prev_digest, daily_src, delta, note=None):
+def known_good_fields(action, pr, hashes, version, prev_digest, daily_src, delta, sip_approval=None, note=None):
     return [("utc", utc_now()), ("action", action), ("pr", pr), ("sha_tree", tree_digest(hashes)),
             ("opencore_version", version), ("previous_sha_tree", prev_digest or "none"), ("daily_config", daily_src),
-            ("profile_delta", json.dumps(delta, sort_keys=True))] + ([("note", note)] if note else [])
+            ("profile_delta", json.dumps(delta, sort_keys=True)), ("sip_change_approval", sip_approval or "none")] \
+        + ([("note", note)] if note else [])
+
+
+def read_known_good_txt(efi_dir):
+    """`key: value` pairs of the USB's EFI/KNOWN-GOOD.txt, or None when missing or not in the ADR-0012 format."""
+    try:
+        lines = (efi_dir / "KNOWN-GOOD.txt").read_text().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    out = {}
+    for line in lines:
+        if line.startswith("#") or not line.strip():
+            continue
+        k, sep, v = line.partition(": ")
+        if not sep:
+            return None
+        out[k] = v
+    return out if "action" in out and "pr" in out else None
+
+
+def promote_entries(pr):
+    """This clone's promote-family history entries for the PR, oldest first."""
+    return [e for e in read_history() if e.get("action") in ("promote", "promote-rollback")
+            and pr_key(entry_pr(e)) == pr_key(pr)]
+
+
+def sip_approval_problem(reason):
+    """None when an --owner-approved-sip-change reason is fit for history and KNOWN-GOOD.txt (no identity, no paths)."""
+    if not reason.strip():
+        return "is empty"
+    if any(v in reason for v in identity_values()):
+        return "contains an identity value"
+    if str(Path.home()) in reason or any(t.startswith(("/", "~")) for t in reason.split()):
+        return "contains a path"
+    return None
 
 
 def write_known_good(efi_dir, hashes, fields):
@@ -446,6 +481,13 @@ def promote(a):
         die("--kernel-patches/--no-kernel-patches go with --daily-config only")
     if a.rollback and a.daily_config:
         die("--promote --rollback takes no --daily-config")
+    if a.owner_approved_sip_change:
+        if a.rollback:
+            die("--promote --rollback takes no --owner-approved-sip-change")
+        bad = sip_approval_problem(a.owner_approved_sip_change)
+        if bad:
+            die("the --owner-approved-sip-change reason %s; give the owner's approval in words (no identity, no paths)"
+                % bad)
     if a.apply:
         require_cwd_root("efi-stage", "promote")
     verify_volume("efi-stage", "internal")  # the marker and the tested tree
@@ -473,6 +515,10 @@ def promote_tree(a, pr):
     r = staged_reason(pr, tree_digest(h_int))
     if r:
         reasons.append(r)
+    mine = promote_entries(pr)
+    if mine and mine[-1]["action"] == "promote":
+        reasons.append("PR %s already promoted and not rolled back: after the F8 daily boot is confirmed release the "
+                       "lock; otherwise tools/efi-stage --promote --rollback --apply --pr %s first" % (pr, pr))
 
     # Build the new USB tree in a work dir (it holds the private identity; removed on every exit).
     work_root = ROOT / ("staging" if a.apply else "temp/efi-dryrun") / ("promote-%s-%d" % (TS, os.getpid()))
@@ -525,7 +571,8 @@ def promote_tree(a, pr):
 
     print("diff of the new USB tree vs USB EFI/OC:")
     if usb_oc.is_dir():
-        diff_summary(usb_oc, work)
+        if tree_digest(diff_summary(usb_oc, work)) == tree_digest(sha_tree(usb_oc)):
+            reasons.append("nothing to promote: the USB EFI/OC already is this tree")
     else:
         for k in sorted(h_new):
             print(" + %s" % k)
@@ -539,9 +586,16 @@ def promote_tree(a, pr):
             delta[kpath(key)] = [jval(old), jval(new)]
         print(" %s %s: %s | %s | %s" % ("*" if changed else " ", kpath(key), show(get_key(int_cfg, key)),
                                          show(old) if usb_cfg is not None else "?", show(new)))
+    sip_approval = a.owner_approved_sip_change.strip() or None
     if any(kpath(k) in delta for k in SIP_KEYS):
         print("NOTE: this changes SIP (csr-active-config) or SecureBootModel on the daily install: a new SIP change. "
-              "The PR thread asks the owner first (approval matrix).")
+              "The PR thread asks the owner first (approval matrix); --apply needs --owner-approved-sip-change "
+              "\"<reason>\" after the owner's explicit approval on the PR.")
+        if not sip_approval:
+            reasons.append("the daily install's SIP (csr-active-config) or SecureBootModel would change: pass "
+                           "--owner-approved-sip-change \"<reason>\" only after the owner's explicit approval on the PR")
+    elif sip_approval:
+        reasons.append("--owner-approved-sip-change was given but SIP and SecureBootModel do not change: drop it")
 
     if usb_cfg is not None:
         if instance_id(new_cfg) != instance_id(usb_cfg):
@@ -631,19 +685,22 @@ def promote_tree(a, pr):
             % (e, untouched % " (restored), EFI/OC.new removed"))
     entry = {"utc": utc_now(), "action": "promote", "pr": pr, "sha_tree_internal": tree_digest(h_int),
              "sha_tree_usb_new": tree_digest(h_new), "sha_tree_usb_prev": tree_digest(h_prev), "daily_config": src,
-             "profile_delta": delta, "backup": backup_rel, "known_good": "not-written"}
+             "profile_delta": delta, "sip_change_approval": sip_approval, "backup": backup_rel,
+             "known_good": "not-written"}
     if sha_tree(usb_oc) != h_new:  # (5) re-verify in place
         record(entry)
         die("the USB EFI/OC does not match the promoted tree after the swap. USB state: EFI/OC = the unverified new "
             "tree, EFI/OC.prev = the previous known-good, KNOWN-GOOD.* not updated. Next: tools/efi-stage --promote "
             "--rollback --apply --pr %s" % pr)
     try:  # (6) KNOWN-GOOD.* via tmp + rename
-        write_known_good(usb_efi, h_new, known_good_fields("promote", pr, h_new, over, tree_digest(h_prev), src, delta))
+        write_known_good(usb_efi, h_new, known_good_fields("promote", pr, h_new, over, tree_digest(h_prev), src, delta,
+                                                            sip_approval))
         entry["known_good"] = "written"
     except OSError as e:
         entry["known_good"] = "failed"
         print("WARNING: EFI/KNOWN-GOOD.* could not be written (%s). The new tree is in place and verified, but the "
-              "manifest is stale; history records known_good: failed." % e, file=sys.stderr)
+              "manifest is stale; history records known_good: failed. Next: tools/efi-stage --promote --rollback "
+              "--apply --pr %s, fix the cause, then promote again." % (e, pr), file=sys.stderr)
     subprocess.run(["sync"])  # (7)
     record(entry)  # (8)
     print("promoted to the USB: EFI/OC = new tree (sha_tree %s), EFI/OC.prev = previous known-good, KNOWN-GOOD.* %s; "
@@ -665,8 +722,7 @@ def promote_rollback(a, pr):
         reasons.append("the USB has no EFI/OC to roll back from")
     if not prev.is_dir():
         reasons.append("the USB has no EFI/OC.prev to roll back to")
-    mine = [e for e in read_history() if e.get("action") in ("promote", "promote-rollback")
-            and pr_key(entry_pr(e)) == pr_key(pr)]
+    mine = promote_entries(pr)
     if mine and mine[-1]["action"] == "promote-rollback":
         reasons.append("the last promote entry for %s is already a rollback: a second one would put the failed tree "
                        "back" % pr)
@@ -674,9 +730,25 @@ def promote_rollback(a, pr):
     h_prev = sha_tree(prev) if prev.is_dir() else {}
     print("USB EFI/OC sha_tree %s; EFI/OC.prev sha_tree %s" % (tree_digest(h_cur)[:12] if h_cur else "none",
                                                               tree_digest(h_prev)[:12] if h_prev else "none"))
-    if mine and mine[-1]["action"] == "promote" and h_prev:
-        same = mine[-1].get("sha_tree_usb_prev") == tree_digest(h_prev)
-        print("EFI/OC.prev %s the tree the last promote of %s replaced" % ("is" if same else "is NOT", pr))
+    if h_prev:
+        # Integrity: EFI/OC.prev must be the tree the promote of this PR replaced. The USB's own KNOWN-GOOD.txt works
+        # from either clone (ADR-0011); this clone's history covers a promote whose KNOWN-GOOD write never happened.
+        want = tree_digest(h_prev)
+        kg = read_known_good_txt(usb_efi)
+        via = None
+        if kg and kg.get("action") == "promote" and pr_key(kg.get("pr", "")) == pr_key(pr) \
+                and kg.get("previous_sha_tree") == want:
+            via = "EFI/KNOWN-GOOD.txt"
+        elif mine and mine[-1]["action"] == "promote" and mine[-1].get("sha_tree_usb_prev") == want:
+            via = "this clone's history"
+        if via:
+            print("EFI/OC.prev is the tree the promote of %s replaced (checked via %s)" % (pr, via))
+        else:
+            backups = [e.get("backup") for e in mine if e.get("action") == "promote" and e.get("backup")]
+            where = backups[-1] if backups else "backups-local/usb-known-good/ in the clone that promoted"
+            reasons.append("EFI/OC.prev (sha_tree %s) is not the tree the promote of %s replaced (checked "
+                           "EFI/KNOWN-GOOD.txt and this clone's history): refusing to restore it. Owner step: restore "
+                           "the known-good by hand from %s" % (want[:12], pr, where))
     finish(reasons, a.apply, "roll back the USB")
 
     try:
@@ -730,6 +802,8 @@ ap.add_argument("--no-kernel-patches", action="store_true", help="explicit opt-o
 ap.add_argument("--accept-patch-change", default="", help="reason for staging a Kernel/Patch that differs from the live config (recorded)")
 ap.add_argument("--promote", action="store_true",
                 help="promote the tested internal EFI/OC to the known-good USB (daily profile; ADR-0012); with --rollback: restore the USB's EFI/OC.prev")
+ap.add_argument("--owner-approved-sip-change", default="",  # the only approval flag (ADR-0012); never set unasked
+                help="with --promote --apply: reason for a SIP (csr-active-config) or SecureBootModel change on the daily install; pass it only after the owner's explicit approval on the PR (recorded; no identity, no paths)")
 ap.add_argument("--daily-config", default="",
                 help="with --promote: the PR's Ryzentosh-EFI release config.plist (no dev overlay); default: the internal config")
 a = ap.parse_args()
@@ -741,8 +815,8 @@ require_main_checkout("efi-stage")
 if a.promote:
     promote(a)  # never falls through to the internal-ESP stage or rollback below
     sys.exit(0)
-if a.daily_config:
-    die("--daily-config goes with --promote only")
+if a.daily_config or a.owner_approved_sip_change:
+    die("--daily-config and --owner-approved-sip-change go with --promote only")
 
 if a.apply:
     require_cwd_root("efi-stage", "apply")

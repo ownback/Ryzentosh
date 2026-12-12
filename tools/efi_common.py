@@ -147,7 +147,14 @@ def volume_problem(role):
     name, uuid, kind, mount, var, verb = VOLUMES[role]
     override = bool(os.environ.get(var))
     sudo, diskutil = ("sudo", "diskutil") if override else ("/usr/bin/sudo", "/usr/sbin/diskutil")
-    if not override and sys.platform != "darwin":
+    if override:
+        # The override takes sudo/diskutil from PATH, so it must never reach a real volume: a test path under /Volumes
+        # (any case: APFS is case-insensitive; symlinks resolved) is refused before any helper or diskutil call.
+        real = os.path.realpath(str(mount)).casefold()
+        if real == "/volumes" or real.startswith("/volumes/"):
+            return ("%s is under /Volumes: %s is a test-only override and never points at a real volume."
+                    % (mount, var))
+    elif sys.platform != "darwin":
         return "the %s is only reachable on the Ryzentosh Mac (this machine is not macOS)." % name
     try:
         if not mount.exists():
