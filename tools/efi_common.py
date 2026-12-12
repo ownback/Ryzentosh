@@ -148,12 +148,13 @@ def volume_problem(role):
     override = bool(os.environ.get(var))
     sudo, diskutil = ("sudo", "diskutil") if override else ("/usr/bin/sudo", "/usr/sbin/diskutil")
     if override:
-        # The override takes sudo/diskutil from PATH, so it must never reach a real volume: a test path under /Volumes
-        # (any case: APFS is case-insensitive; symlinks resolved) is refused before any helper or diskutil call.
-        real = os.path.realpath(str(mount)).casefold()
-        if real == "/volumes" or real.startswith("/volumes/"):
-            return ("%s is under /Volumes: %s is a test-only override and never points at a real volume."
-                    % (mount, var))
+        # The override takes sudo/diskutil from PATH, so it must never reach a real volume. Refused before any helper
+        # or diskutil call: a realpath with a `Volumes` component (any case: APFS is case-insensitive; symlinks
+        # resolved; also /System/Volumes/Data/Volumes/...) or a path that is itself a mount point.
+        real = os.path.realpath(str(mount))
+        if "volumes" in [c.casefold() for c in Path(real).parts] or os.path.ismount(real):
+            return ("%s is under /Volumes or a mount point: %s is a test-only override and never points at a real "
+                    "volume." % (mount, var))
     elif sys.platform != "darwin":
         return "the %s is only reachable on the Ryzentosh Mac (this machine is not macOS)." % name
     try:
@@ -181,6 +182,11 @@ def volume_problem(role):
 
 def esp_problem():
     return volume_problem("internal")
+
+
+def overrides_mixed():
+    """True when only one of the two test-only mount overrides is set (tools/efi-stage --promote refuses that)."""
+    return len({bool(os.environ.get(v[4])) for v in VOLUMES.values()}) > 1
 
 
 def verify_volume(tool, role):
@@ -213,6 +219,26 @@ def tree_digest(hashes):
     """The tree hash recorded in history and KNOWN-GOOD.txt: sha256 of tree_manifest (so it equals
     `shasum -a 256 EFI/KNOWN-GOOD.sha256` on the USB)."""
     return hashlib.sha256(tree_manifest(hashes).encode()).hexdigest()
+
+
+def update_record(entry):
+    """Replace the newest history line with the same utc/action/pr as `entry` by `entry` (tmp + rename), or append it.
+    Used to finalise a promote entry that was recorded before the USB swap."""
+    log = local_state("efi-history.jsonl")
+    lines = log.read_text().splitlines()
+    key = (entry.get("utc"), entry.get("action"), entry.get("pr"))
+    for i in range(len(lines) - 1, -1, -1):
+        try:
+            e = json.loads(lines[i])
+        except ValueError:
+            continue
+        if isinstance(e, dict) and (e.get("utc"), e.get("action"), e.get("pr")) == key:
+            lines[i] = json.dumps(entry).replace(str(Path.home()), "~")
+            tmp = log.with_name(log.name + ".tmp")
+            tmp.write_text("".join(l + "\n" for l in lines))
+            os.replace(str(tmp), str(log))
+            return
+    record(entry)
 
 
 def read_history():

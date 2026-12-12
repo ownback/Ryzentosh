@@ -20,7 +20,7 @@ Promotion (the tested candidate becomes the USB known-good) was an owner step "u
    - **Boot test of the daily profile** is the owner's F8 → USB daily boot after promotion, **with the EFI lock still held**. The lock is released only after the owner confirms that boot, or after a USB rollback. A broken USB cannot strand the machine: internal (boot #1) still boots the dev install, where an agent runs the USB rollback.
    - **SIP/SecureBootModel:** the dry run prints the `PROFILE_KEYS` table (internal tested, USB now, USB new; identity excluded). A change of `csr-active-config` or `SecureBootModel` between the USB's current config and the new one is a new SIP change: the PR thread asks the owner first (approval matrix), and **the tool refuses it, dry run and `--apply` alike** ("this changes SIP/SecureBootModel on the daily install: an owner step (approval matrix); the tool will not do it"). No flag lifts this refusal; a SIP/SecureBootModel change on the daily install stays an owner step. `ScanPolicy`, `AllowSetDefault` and the other `PROFILE_KEYS` stay ungated: they are the expected dev → daily delta.
    - **`EFI/BOOT` on the USB is never written, copied or touched.** Its `BOOTx64.efi` is read only to print the bootstrap version next to the tree's `OpenCore.efi` version (from the `REL-NNN-YYYY-MM-DD` build string; `unknown` when not found). A mismatch is a warning, not a refusal; the F8 boot and the USB rollback cover it. The detection is pinned with fake binaries only; it has not been run against the real 1.0.8 bootstrap.
-3. **Volume checks (tests use fake mount points).** An override (`RYZENTOSH_ESP_MOUNT` / `RYZENTOSH_USB_MOUNT`) takes `sudo`/`diskutil` from `PATH`, so it is refused, before any helper or `diskutil` call, when its realpath is `/Volumes` or under it (case-insensitive, symlinks resolved): an override can never reach a real ESP or USB, and a spoofed `diskutil` can never authorise a real volume. Without an override the tools always call `/usr/bin/sudo` and `/usr/sbin/diskutil` by absolute path. `efi_common.volume_problem(role)` generalises the ESP check: `internal` (partition UUID `63F7967D-…`, `/Volumes/NO NAME`, `RYZENTOSH_ESP_MOUNT`) and `usb` (volume UUID `09529A66-…`, `/Volumes/BIOS`, `RYZENTOSH_USB_MOUNT`). A missing mount point is mounted through the existing `ryzentosh-priv mount usb|internal` verb (no new helper verb, no reinstall); an already mounted volume (FSKit auto-mounts the USB at login) is used as it is, but its UUID and exact mount point are always checked (a second volume at `/Volumes/BIOS 1` is refused). The UUID must be the value of a `… UUID:` field of `diskutil info`, which tolerates `Partition UUID`, `Disk / Partition UUID` and `Volume UUID` (MBR FAT32). The variables move mount points for tests only; the UUID check always runs.
+3. **Volume checks (tests use fake mount points).** An override (`RYZENTOSH_ESP_MOUNT` / `RYZENTOSH_USB_MOUNT`) takes `sudo`/`diskutil` from `PATH`, so it is refused, before any helper or `diskutil` call, when its realpath is `/Volumes` or under it (case-insensitive, symlinks resolved): an override can never reach a real ESP or USB, and a spoofed `diskutil` can never authorise a real volume. Without an override the tools always call `/usr/bin/sudo` and `/usr/sbin/diskutil` by absolute path. `efi_common.volume_problem(role)` generalises the ESP check: `internal` (partition UUID `63F7967D-…`, `/Volumes/NO NAME`, `RYZENTOSH_ESP_MOUNT`) and `usb` (volume UUID `09529A66-…`, `/Volumes/BIOS`, `RYZENTOSH_USB_MOUNT`). A missing mount point is mounted through the existing `ryzentosh-priv mount usb|internal` verb (no new helper verb, no reinstall); an already mounted volume (FSKit auto-mounts the USB at login) is used as it is, but its UUID and exact mount point are always checked (a second volume at `/Volumes/BIOS 1` is refused). The UUID must be the value of a `… UUID:` field of `diskutil info`, which tolerates `Partition UUID`, `Disk / Partition UUID` and `Volume UUID` (MBR FAT32). The variables move mount points for tests only; the UUID check always runs. `--promote` refuses unless both are set or neither is. An override is refused before any helper or `diskutil` call when any component of its realpath is `Volumes` (any case, e.g. `/System/Volumes/Data/Volumes/...`) or when it is itself a mount point.
 
 ## PROFILE_KEYS
 
@@ -35,35 +35,52 @@ Promotion (the tested candidate becomes the USB known-good) was an owner step "u
 
 ## Write order and failure states
 
-1. Back up the USB `EFI/OC` and `EFI/KNOWN-GOOD.*` to `backups-local/usb-known-good/<UTC>/`.
+1. Back up the USB `EFI/OC` and `EFI/KNOWN-GOOD.*` to `backups-local/usb-known-good/<UTC>/` and hash-check the copy (a mismatch refuses).
 2. Remove a leftover `EFI/OC.new` (reported).
 3. Copy to `EFI/OC.new`; SHA-256 every file.
-4. Remove the old `EFI/OC.prev`; rename `EFI/OC` → `EFI/OC.prev`; rename `EFI/OC.new` → `EFI/OC`.
+4. **Record first:** append the `promote` history entry with `state: "swapping"` and `known_good: "not-written"`. Then remove the old `EFI/OC.prev`; rename `EFI/OC` → `EFI/OC.prev`; rename `EFI/OC.new` → `EFI/OC`.
 5. Re-verify `EFI/OC` per file.
-6. Write `EFI/KNOWN-GOOD.sha256` and `.txt`, each via `<name>.tmp` + fsync + rename.
-7. `sync`.
-8. Append the history entry.
+6. Write `EFI/KNOWN-GOOD.sha256` and `.txt`, each via `<name>.tmp` + fsync + rename (on a failure the `.tmp` files are removed).
+7. `os.sync()`.
+8. Finalise the history entry (`state: "done"`, or `"failed"`/`"aborted"` on a failure).
+
+Steps 4-8 are one critical section: any exception there prints the USB state and the exact next command, and the entry recorded before the swap means a crash or kill still leaves what the USB rollback and gate A need. The read-backs in steps 3 and 5 may be served from the page cache; the owner's F8 boot is the real read test.
 
 Only `EFI/OC`, `EFI/OC.new`, `EFI/OC.prev`, `EFI/OC.bad` and `EFI/KNOWN-GOOD.*` (plus their `.tmp`) on the USB are ever written. Siblings (`OC.prev`, `OC.bad`, `OC.new`, `OC.lock`) are never part of a tree, hash or copy. Each failure prints what the USB now holds and the next command:
 
-| Failure | USB state | Next step |
-|---|---|---|
-| Any gate, the backup, or steps 2-3 | `EFI/OC` untouched; `OC.new` removed | Fix the cause and rerun |
-| Between the renames | The tool renames `OC.prev` back to `OC` | If that fails: one precise owner request (rename `EFI/OC.prev` back, or copy from the printed backup path) |
-| Step 5 | New tree unverified, `OC.prev` = previous | `--promote --rollback --apply` (a history entry with `known_good: "not-written"` is recorded) |
-| Step 6 | Tree in place; manifest stale | History records `known_good: "failed"`; the tool says so and names the next step: `--promote --rollback --apply --pr X`, fix the cause, promote again |
+| Failure | USB state | History `state` | Next step |
+|---|---|---|---|
+| Any gate, the backup (or its hash check), or steps 2-3 | `EFI/OC` untouched; `OC.new` removed | none | Fix the cause and rerun |
+| Removing the old `OC.prev` or the first rename | `EFI/OC` untouched; `OC.new` removed; the message says if the older `OC.prev` was already (partly) removed | `aborted` (does not block a rerun) | Fix the cause and rerun |
+| The second rename | The tool renames `OC.prev` back to `OC`; `OC.new` removed | `aborted` | Fix the cause and rerun |
+| The second rename and the restore | No `EFI/OC`; `OC.prev` = previous known-good; `OC.new` = new tree | `failed` | **OWNER STEP**: rename `EFI/OC.prev` back, or copy the printed backup path |
+| Step 5 (I/O error or hash mismatch) | New tree unverified, `OC.prev` = previous | `failed`, `known_good: "not-written"` | `--promote --rollback --apply --pr X`, fix the cause, promote again |
+| Step 6 | New tree verified; manifest stale, no `.tmp` | `failed`, `known_good: "failed"` | Same; the tool exits non-zero and prints no success/F8 text |
+| Killed after step 4 started | Any of the above | `swapping` | Gate A refuses a rerun; `--promote --rollback --apply` (verified through history) |
+
+**Signals:** SIGTERM/SIGINT before step 4 exit cleanly and remove the identity-bearing work dir; from step 4 through step 8 they are deferred until the critical section ends, then the tool exits non-zero. Run `--apply` with a long Bash timeout (≥ 10 min) or in the background.
 
 **The lock is not released by promote.** Release it only after the owner confirms the F8 daily boot, or after a USB rollback.
 
+**One promote per PR until it is rolled back (gate A):** a promote is refused while this clone's last non-aborted promote-family entry for the PR is a `promote`, unless the USB already holds the tree that promote replaced (it never swapped, or it was rolled back from any clone) or the USB's `KNOWN-GOOD.txt` records a `promote-rollback` of the PR whose `sha_tree` is the USB's current tree (a rollback run from the other clone).
+
 ## USB rollback
 
-`--promote --rollback --apply --pr <PR>` needs the marker naming the PR in state `held`, the USB `EFI/OC.prev`, and **`EFI/OC.prev` being the tree the promote of the PR replaced**: the USB's own `EFI/KNOWN-GOOD.txt` must say `action: promote`, that PR, and a `previous_sha_tree` equal to the digest of `OC.prev` (works from either clone, ADR-0011); if the file is missing, unreadable or not a promote of the PR (e.g. the step-5/6 failures), this clone's last promote-family entry for the PR must be a `promote` with `sha_tree_usb_prev` equal to that digest. Otherwise it refuses and names the backup to restore from by hand (owner step). The dry run lists the same refusals. It moves `EFI/OC` → `EFI/OC.bad` (replacing an older one) and `EFI/OC.prev` → `EFI/OC`, verifies the restored tree against `OC.prev` as read before the swap, regenerates `KNOWN-GOOD.*` (`.txt` notes "restored by rollback of promote for <PR>") and appends a `promote-rollback` entry. It does not rebuild `EFI/OC.prev` and does not change the marker. A second rollback is refused while the PR's last promote-history entry is already a rollback (and, across clones, by the missing `OC.prev`).
+`--promote --rollback --apply --pr <PR>` needs the marker naming the PR in state `held`, the USB `EFI/OC.prev`, and **`EFI/OC.prev` being the tree the promote of the PR replaced**: the USB's own `EFI/KNOWN-GOOD.txt` must say `action: promote`, that PR, and a `previous_sha_tree` equal to the digest of `OC.prev` (works from either clone, ADR-0011); if the file is missing, unreadable or not a promote of the PR (e.g. the step-5/6 failures), this clone's last non-aborted promote-family entry for the PR must be a `promote` with `sha_tree_usb_prev` equal to that digest. Otherwise it refuses and names the backup to restore from by hand (owner step). The dry run lists the same refusals. It records its entry (`state: "swapping"`) first, moves `EFI/OC` → `EFI/OC.bad` (replacing an older one) and `EFI/OC.prev` → `EFI/OC`, verifies the restored tree against `OC.prev` as read before the swap, regenerates `KNOWN-GOOD.*` (`.txt` notes "restored by rollback of promote for <PR>") and finalises the entry. It does not rebuild `EFI/OC.prev` and does not change the marker. A second rollback is refused while the PR's last promote-history entry is already a rollback (and, across clones, by the missing `OC.prev`).
+
+| Rollback failure | USB state | Next step |
+|---|---|---|
+| Removing the old `OC.bad` or `OC` → `OC.bad` | `EFI/OC` unchanged (message says if the older `OC.bad` was removed); entry `aborted` | Fix the cause and rerun the rollback |
+| `OC.prev` → `OC` | The tool puts `OC.bad` back as `OC`: unchanged; entry `aborted` | Fix the cause and rerun the rollback |
+| That and the restore | No `EFI/OC`; `OC.prev` = previous known-good; `OC.bad` = promoted tree | **OWNER STEP**: rename `EFI/OC.prev` to `EFI/OC` |
+| Verify | `EFI/OC` = unverified restored tree, `OC.bad` = failed tree, no `OC.prev` | **OWNER STEP**: check the USB; the backup path is printed |
+| `KNOWN-GOOD.*` write | Restored tree verified; manifest stale, no `.tmp`; exits non-zero | Fix the cause, then promote again (rewrites `KNOWN-GOOD.*`) |
 
 ## History entries (clone-local, home paths written as `~`)
 
 - `stage` entries gain `pr`, `utc` (UTC ISO) and `sha_tree`.
-- `promote`: `{utc, action, pr, sha_tree_internal, sha_tree_usb_new, sha_tree_usb_prev, daily_config (repo-relative or "internal"), profile_delta {key: [USB old, new]} (non-identity only, bytes as hex), backup (repo-relative), known_good ("written"|"failed"|"not-written")}`.
-- `promote-rollback`: `{utc, action, pr, sha_tree_usb_restored, sha_tree_usb_bad, known_good}`.
+- `promote`: `{utc, action, pr, sha_tree_internal, sha_tree_usb_new, sha_tree_usb_prev, daily_config (checkout-relative, "internal", or "outside-checkout:<file name>"; never a home path), profile_delta {key: [USB old, new]} (non-identity only, bytes as hex), backup (repo-relative), known_good ("written"|"failed"|"not-written"), state ("swapping"|"done"|"failed"|"aborted")}`.
+- `promote-rollback`: `{utc, action, pr, sha_tree_usb_restored, sha_tree_usb_bad, known_good, state}`.
 
 ## KNOWN-GOOD format
 
@@ -71,7 +88,7 @@ Only `EFI/OC`, `EFI/OC.new`, `EFI/OC.prev`, `EFI/OC.bad` and `EFI/KNOWN-GOOD.*` 
 
 - `sha_tree` = sha256 of the tree manifest below, so it equals `shasum -a 256 EFI/KNOWN-GOOD.sha256`.
 - `EFI/KNOWN-GOOD.sha256`: `shasum -a 256` lines `<hex>  OC/<relpath>`, sorted by path, so `cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256` works.
-- `EFI/KNOWN-GOOD.txt`: a `# …` header line, then `key: value` lines in this order: `utc`, `action` (`promote`|`promote-rollback`), `pr`, `sha_tree`, `opencore_version`, `previous_sha_tree`, `daily_config`, `profile_delta` (JSON), and for a rollback `note: restored by rollback of promote for <PR>`. No identity, no paths beyond the repo-relative daily-config source.
+- `EFI/KNOWN-GOOD.txt`: a `# …` header line, then `key: value` lines in this order: `utc`, `action` (`promote`|`promote-rollback`), `pr`, `sha_tree`, `opencore_version`, `previous_sha_tree`, `daily_config`, `profile_delta` (JSON), and for a rollback `note: restored by rollback of promote for <PR>`. No identity, no paths beyond the checkout-relative daily-config source (`outside-checkout:<file name>` otherwise).
 
 ## Consequences
 

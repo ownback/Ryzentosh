@@ -8,7 +8,7 @@ Read the PR against these checks. Report only concrete defects, each with file:l
 ## EFI safety
 - Only `EFI/OC*`, `opencore-*.txt` and `RYZENTOSH-BRIDGE/` are writable on the internal ESP. `EFI/OC*` is written only through `tools/efi-stage` with the EFI lock held. The `RYZENTOSH-BRIDGE/` mailbox needs no lock. The Linux ESP files (Limine) stay untouchable.
 - No direct write to an ESP (except the bridge mailbox `RYZENTOSH-BRIDGE/`), the USB (`/Volumes/BIOS`) or `/Library`. Never `/System`.
-- Promotion stays an owner step.
+- Promotion to the USB runs only through `tools/efi-stage --promote` (ADR-0012): daily profile, the lock held until the owner confirms the F8 daily boot; a SIP/SecureBootModel change on the daily install stays an owner step.
 
 ## Licensing and provenance
 - Study-only sources are studied and reimplemented, never copied. No code from AI-prohibited sources.
