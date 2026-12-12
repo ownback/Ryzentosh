@@ -1615,6 +1615,71 @@ class EfiPromote(EfiBase):
         self.assertIn("KNOWN-GOOD.sha256 does not verify: ./BOOT/.contentFlavour", p.stderr)
         self.assertEqual(self.history_entries()[-1]["known_good"], "failed")
 
+    # Mount hygiene: unmount only what this run mounted ------------------------------------------------------------
+    def unmounted_volumes(self, *roles):
+        """Take the given volumes "off line" and give the fake helper mount/unmount verbs that bring them back/away."""
+        cases = []
+        for role in roles:
+            vol = {"internal": self.esp, "usb": self.usb}[role]
+            away = self.t / ("away-" + role)
+            vol.rename(away)
+            cases.append("  'mount %s') mv '%s' '%s' ;;\n  'unmount %s') mv '%s' '%s' ;;\n"
+                         % (role, away, vol, role, vol, away))
+        fake_bin(self.bin, "sudo", 'printf "%%s\\n" "$*" >> \'%s\'\ncase "$3 $4" in\n%s  *) exit 1 ;;\nesac\n'
+                 % (self.sudo_log, "".join(cases)))
+
+    def helper_calls(self):
+        log = self.sudo_log.read_text().splitlines() if self.sudo_log.exists() else []
+        return [" ".join(l.split()[2:]) for l in log]  # "-n <helper> mount usb" -> "mount usb"
+
+    def test_mount_this_run_mounted_is_unmounted(self):
+        self.unmounted_volumes("internal", "usb")
+        p = self.promote(apply=False)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertEqual(self.helper_calls(), ["mount internal", "mount usb", "unmount usb", "unmount internal"])
+        self.assertFalse(self.esp.exists() or self.usb.exists())
+        self.assertIn("efi-stage: unmounted what this run mounted: known-good USB (%s), internal ESP (%s)."
+                      % (self.usb, self.esp), p.stderr)
+
+    def test_mount_unmounted_after_apply_refusal_and_exception_with_the_exit_code_kept(self):
+        self.unmounted_volumes("internal", "usb")
+        p = self.promote()  # a full --apply
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("F8 ->", p.stdout)
+        self.assertEqual(self.helper_calls()[-2:], ["unmount usb", "unmount internal"])
+        self.sudo_log.unlink()
+        p = self.promote()  # refused (already promoted): same exit code as always
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("already promoted and not rolled back", p.stderr)
+        self.assertEqual(self.helper_calls(), ["mount internal", "mount usb", "unmount usb", "unmount internal"])
+        self.sudo_log.unlink()
+        p = self.patched("def boom(*a, **k):\n    raise RuntimeError('boom')\n"
+                         "shutil.disk_usage = boom\n", *self.promote_args()[:-1])  # dry run, uncaught exception
+        self.assertIn("RuntimeError: boom", p.stderr)
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(self.helper_calls(), ["mount internal", "mount usb", "unmount usb", "unmount internal"])
+        self.assertFalse(self.esp.exists() or self.usb.exists())
+
+    def test_mount_already_mounted_is_never_unmounted(self):
+        p = self.promote(apply=False)  # both already mounted (setUp)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertEqual(self.helper_calls(), [])
+        self.assertNotIn("unmount", p.stderr)
+        # FSKit auto-mounted the USB, the internal ESP was not mounted: only the internal ESP is unmounted again
+        self.unmounted_volumes("internal")
+        p = self.stage_cmd("--promote", "--rollback", "--pr", PR)
+        self.assertEqual(self.helper_calls(), ["mount internal", "unmount internal"])
+        self.assertTrue(self.usb.is_dir())
+        self.assertFalse(self.esp.exists())
+
+    def test_mount_failed_unmount_is_reported_and_keeps_the_exit_code(self):
+        self.unmounted_volumes("usb")
+        fake_bin(self.bin, "sudo", 'printf "%%s\\n" "$*" >> \'%s\'\ncase "$3 $4" in\n  \'mount usb\') mv \'%s\' \'%s\' ;;\n'
+                 '  *) exit 1 ;;\nesac\n' % (self.sudo_log, self.t / "away-usb", self.usb))
+        p = self.promote(apply=False)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("could not unmount known-good USB (%s)" % self.usb, p.stderr)
+
     # C: the USB rollback restores only the tree the promote replaced -------------------------------------------------
     def test_rollback_from_a_clone_without_history_uses_known_good_txt(self):
         self.assertEqual(self.promote().returncode, 0)

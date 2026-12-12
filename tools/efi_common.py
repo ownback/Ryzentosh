@@ -136,6 +136,11 @@ def _uuid_found(info, uuid):
     return False
 
 
+# (role, sudo) for each volume this process mounted through the root helper (a mount point that did not exist before the call and did after).
+# Only these are ever unmounted again (unmount_what_this_run_mounted); an already mounted volume never is.
+MOUNTED_HERE = []
+
+
 def volume_problem(role):
     """None when the role's mount point is that volume (UUID and exact mount point match), else a one-line reason.
     Never raises. role: "internal" (the shared ESP) or "usb" (the known-good USB).
@@ -158,9 +163,11 @@ def volume_problem(role):
     elif sys.platform != "darwin":
         return "the %s is only reachable on the Ryzentosh Mac (this machine is not macOS)." % name
     try:
-        if not mount.exists():
+        if not mount.exists():  # not mounted before this run: mount it, and remember that this run did
             subprocess.run([sudo, "-n", "/usr/local/libexec/ryzentosh-priv", "mount", verb], check=False,
                            capture_output=True)  # no stray sudo/helper stderr (status must stay quiet)
+            if mount.exists() and role not in [m[0] for m in MOUNTED_HERE]:
+                MOUNTED_HERE.append((role, sudo))  # unmounted later through the same sudo
         if not mount.exists():
             return ("%s is not mounted: the %s is not attached or could not be mounted (ryzentosh-priv mount %s)."
                     % (mount, name, verb))
@@ -178,6 +185,31 @@ def volume_problem(role):
         return ("%s is not the mount point of the %s (diskutil reports %s)."
                 % (mount, name, mount_points[0] if mount_points else "no mount point"))
     return None
+
+
+def unmount_what_this_run_mounted(tool):
+    """Best effort, for atexit: unmount through the root helper (`ryzentosh-priv unmount <role>`, the same `sudo -n`
+    path as the mount) only the volumes this process mounted, newest first, and say so in one line on stderr. A volume
+    that was already mounted (e.g. FSKit's auto-mount of the USB) is never unmounted. Never raises, so it never masks
+    the run's exit code."""
+    done, failed = [], []
+    while MOUNTED_HERE:
+        role, sudo = MOUNTED_HERE.pop()
+        name, _uuid, _kind, mount, _var, verb = VOLUMES[role]
+        try:
+            subprocess.run([sudo, "-n", "/usr/local/libexec/ryzentosh-priv", "unmount", verb], check=False,
+                           capture_output=True, timeout=120)
+            (failed if mount.exists() else done).append("%s (%s)" % (name, mount))
+        except Exception:
+            failed.append("%s (%s)" % (name, mount))
+    try:
+        if done or failed:
+            print("%s: %s." % (tool, "; ".join(
+                (["unmounted what this run mounted: " + ", ".join(done)] if done else []) +
+                (["could not unmount " + ", ".join(failed) + " (this run mounted it; ryzentosh-priv unmount)"]
+                 if failed else []))), file=sys.stderr)
+    except Exception:
+        pass
 
 
 def esp_problem():

@@ -62,7 +62,7 @@ from efi_common import (ESP_MOUNT, INSTALLS, LOCK, ROOT, USB_MOUNT, authorize_ro
                         corrupt_marker_exit, entry_pr, local_state, overrides_mixed, pr_key, read_history,
                         read_marker, record, require_cwd_root, require_lock_pr, require_main_checkout, sha_tree,
                         tree_digest, tree_manifest, update_record, utc_now, valid_pr, verify_esp as _verify_esp,
-                        verify_volume, write_marker)
+                        unmount_what_this_run_mounted, verify_volume, write_marker)
 
 SMBIOS = ROOT / ".private/smbios.json"
 TS = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -574,6 +574,9 @@ def promote(a):
         die("--promote --rollback takes no --daily-config")
     if a.apply:
         require_cwd_root("efi-stage", "promote")
+    # Leave the volumes as found: on any exit (success, refusal, exception, signal before the swap) unmount only what
+    # this run mounted through the helper; an already mounted volume (FSKit's USB auto-mount) stays mounted.
+    atexit.register(unmount_what_this_run_mounted, "efi-stage")
     verify_volume("efi-stage", "internal")  # the marker and the tested tree
     verify_volume("efi-stage", "usb")       # the only volume promote writes
     if a.rollback:

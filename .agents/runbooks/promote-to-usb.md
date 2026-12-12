@@ -10,9 +10,17 @@ off). A daily config with SIP on, or `SecureBootModel` other than Disabled, is t
 
 ## Sequence
 1. PR X's candidate (dev profile) is staged on internal with `tools/efi-stage <OC> --apply --pr X`, booted and tested as usual (`booted_from: internal`). The lock stays held for X. A stage from before ADR-0012 has no `sha_tree` in its history entry: restage first.
-2. Dry run, from the clone root:
-   `tools/efi-stage --promote --pr X --daily-config <Ryzentosh-EFI checkout at X's commit>/EFI/OC/config.plist`
-   (add `--kernel-patches PATH` or `--no-kernel-patches` exactly as the stage did). Review the per-file diff, the profile table (internal tested | USB now | USB new), "identity equal to the USB's", the OpenCore and bootstrap versions, the free space and the refusal list. It writes nothing to the USB.
+2. Dry run, from the clone root. `--daily-config` is the Ryzentosh-EFI `EFI/OC/config.plist` from a Ryzentosh-EFI
+   checkout at X's commit, with that checkout's recipe (or `--no-kernel-patches` when the tested tree was staged that
+   way). First check that the checkout is fresh (the Mac's was stale once):
+   `git -C Ryzentosh-EFI fetch -q origin && git -C Ryzentosh-EFI log -1 --format='%H %s'` must show the
+   Ryzentosh-EFI commit X tested (otherwise check it out first). Then:
+   `tools/efi-stage --promote --pr X --daily-config Ryzentosh-EFI/EFI/OC/config.plist --kernel-patches Ryzentosh-EFI/kernel-patches.json`
+   A `--daily-config` outside a checkout without `--kernel-patches` stops with "kernel-patch recipe
+   outside-checkout:kernel-patches.json not found; pass --kernel-patches PATH or --no-kernel-patches": correct, pass
+   the recipe. Review the per-file diff, the profile table (internal tested | USB now | USB new), "identity equal to the USB's", the OpenCore and bootstrap versions, the free space and the refusal list. It writes nothing to the USB. Promote (dry run and `--apply`) unmounts on exit
+   only the volumes it mounted itself (e.g. the internal ESP at `/Volumes/NO NAME`); an already mounted volume, such as
+   the auto-mounted USB, stays mounted.
 3. A SIP/SecureBootModel change on the daily install is refused by the tool (dry run and `--apply`): it is an owner step (approval matrix). Report it to the owner with one precise request and stop; no flag lifts it. Ask the owner first if the dry run prints the "OpenCore.efi changes" warning (the tool does not refuse it; the F8 boot proves bootstrap compatibility). Versions print only from a real REL stamp, otherwise "unknown (no REL stamp)". Any refusal: fix the cause (never work around it) and rerun the dry run. One promote per PR: a second one is refused until the first is rolled back.
 4. `tools/efi-stage --promote --pr X --daily-config <same plist> --apply`, run with a long Bash timeout (at least 10 minutes) or in the background: a signal during the USB swap is deferred until the swap is finished, and an interrupted tool call must not leave you guessing. It backs up the USB tree to `backups-local/usb-known-good/<UTC>/`, writes `EFI/OC` (previous tree in `EFI/OC.prev`) and `EFI/KNOWN-GOOD.*`, and records a `promote` history entry. It never touches `EFI/BOOT` and **does not release the lock**.
 5. One owner request: F8 → USB, boot the daily install, confirm. The daily clone's boot report must say `booted_from: usb` with no flags.
