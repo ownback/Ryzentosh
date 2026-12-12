@@ -1,6 +1,8 @@
-"""tools/efi-lock and tools/efi-stage gates, in scratch control-plane copies (ADR-0008, ADR-0011). No real ESP and no
-real lock are used: a fake ESP directory (RYZENTOSH_ESP_MOUNT) plus fake `sudo`/`diskutil` on PATH. The ESP partition
-UUID check (verify_esp) still runs against the fake `diskutil info` output."""
+"""tools/efi-lock and tools/efi-stage gates, in scratch control-plane copies (ADR-0008, ADR-0011, ADR-0012). No real
+ESP, USB or lock is used: fake ESP and USB directories (RYZENTOSH_ESP_MOUNT, RYZENTOSH_USB_MOUNT) plus fake
+`sudo`/`diskutil`/`ocvalidate` on PATH. The UUID and mount-point checks still run against the fake `diskutil info`
+output, which answers by its argument (the USB path gets the USB's volume UUID, anything else the ESP's)."""
+import hashlib
 import json
 import os
 import plistlib
@@ -19,6 +21,8 @@ PR_SHORT = "ownback/Ryzentosh-EFI#42"
 OTHER = "ownback/Ryzentosh-EFI#43"
 STALE = "ownback/Ryzentosh#25"
 ESP_UUID = "63F7967D-8567-4B43-A507-CEB98095FF48"
+USB_UUID = "09529A66-EA62-3722-B753-6172ED2D3E2F"
+ZERO_UUID = "00000000-0000-0000-0000-000000000000"
 
 
 def make_clone(path):
@@ -46,9 +50,9 @@ class EfiBase(unittest.TestCase):
         self.bin = self.t / "bin"
         fake_bin(self.bin, "sudo", "exit 1\n")
         self.esp = self.t / "esp"
-        # Like the real tool: reports the volume's own mount point, whatever path inside it was asked about.
-        fake_bin(self.bin, "diskutil", "echo '   Partition UUID: %s'\necho '   Mount Point:               %s'\n"
-                 % (ESP_UUID, self.esp))
+        self.usb = self.t / "usb"        # the known-good USB volume (created by the promote tests only)
+        self.usb_mount = self.usb        # what RYZENTOSH_USB_MOUNT points to
+        self.write_diskutil()
         self.badbin = self.t / "badbin"
         fake_bin(self.badbin, "sudo", "exit 1\n")
         fake_bin(self.badbin, "diskutil", "echo '   Partition UUID: 00000000-0000-0000-0000-000000000000'\n")
@@ -64,12 +68,27 @@ class EfiBase(unittest.TestCase):
         (self.esp / "EFI/BOOT").mkdir()
         (self.esp / "EFI/BOOT/BOOTX64.EFI").write_text("limine")
 
+    def write_diskutil(self, esp_uuid=ESP_UUID, usb_uuid=USB_UUID, usb_mount=None, esp_label="Partition UUID"):
+        # Like the real tool: reports the volume's own mount point, whatever path inside it was asked about. The USB is
+        # an MBR FAT32 volume: its UUID is the `Volume UUID`, next to an unrelated partition UUID.
+        fake_bin(self.bin, "diskutil",
+                 "case \"$2\" in\n"
+                 "  '%s'|'%s'/*) echo '   Volume Name:               BIOS'\n"
+                 "    echo '   Disk / Partition UUID:     %s'\n"
+                 "    echo '   Volume UUID:               %s'\n"
+                 "    echo '   Mount Point:               %s' ;;\n"
+                 "  *) echo '   %s: %s'\n    echo '   Mount Point:               %s' ;;\n"
+                 "esac\n" % (self.usb, self.usb, "C0FFEE00-0000-4000-8000-000000000001", usb_uuid,
+                             usb_mount or self.usb, esp_label, esp_uuid, self.esp))
+
+    def tool_env(self, bin=None):
+        return {"PATH": "%s:%s" % (bin or self.bin, env()["PATH"]), "RYZENTOSH_ESP_MOUNT": str(self.esp),
+                "RYZENTOSH_USB_MOUNT": str(self.usb_mount)}
+
     def tool(self, name, *args, cwd=None, base=None, clone=None, bin=None):
         clone = clone or self.root
         base = base or clone
-        return run([PY, str(base / "tools" / name)] + list(args), cwd or clone,
-                   extra_env={"PATH": "%s:%s" % (bin or self.bin, env()["PATH"]),
-                              "RYZENTOSH_ESP_MOUNT": str(self.esp)})
+        return run([PY, str(base / "tools" / name)] + list(args), cwd or clone, extra_env=self.tool_env(bin))
 
     def patched(self, patch_src, tool, *args, clone=None):
         """Run a tool in-process under runpy after `patch_src` (a test-only driver kept outside the clone)."""
@@ -77,8 +96,7 @@ class EfiBase(unittest.TestCase):
         driver = self.t / "driver.py"
         driver.write_text("import runpy, shutil, sys\n%s\nsys.argv = [%r] + %r\nrunpy.run_path(%r, run_name='__main__')\n"
                           % (patch_src, str(clone / "tools" / tool), list(args), str(clone / "tools" / tool)))
-        return run([PY, str(driver)], clone, extra_env={"PATH": "%s:%s" % (self.bin, env()["PATH"]),
-                                                        "RYZENTOSH_ESP_MOUNT": str(self.esp)})
+        return run([PY, str(driver)], clone, extra_env=self.tool_env())
 
     def lock_cmd(self, *args, **kw):
         return self.tool("efi-lock", *args, **kw)
@@ -350,7 +368,12 @@ class EfiLock(EfiBase):
         text = (REPO / "tools/efi_common.py").read_text()
         self.assertEqual([l for l in text.splitlines() if "environ" in l and "RYZENTOSH" in l],
                          ['ESP_MOUNT = Path(os.environ.get("RYZENTOSH_ESP_MOUNT") or ESP_MOUNT_DEFAULT)',
-                          '    override = bool(os.environ.get("RYZENTOSH_ESP_MOUNT"))'])
+                          'USB_MOUNT = Path(os.environ.get("RYZENTOSH_USB_MOUNT") or USB_MOUNT_DEFAULT)'])
+        # the only other environment read: the per-role test override of those two mount points
+        self.assertEqual([l.strip() for l in text.splitlines() if "environ" in l and "RYZENTOSH" not in l],
+                         ["override = bool(os.environ.get(var))"])
+        self.assertIn('"RYZENTOSH_ESP_MOUNT", "internal")', text)
+        self.assertIn('"RYZENTOSH_USB_MOUNT", "usb")', text)
 
 
 class EfiStage(EfiBase):
@@ -687,6 +710,468 @@ class EfiStage(EfiBase):
         ignore = (REPO / ".gitignore").read_text().splitlines()
         self.assertIn(".agents/state/local/", ignore)  # the clone-local history
         self.assertIn(".agents/state/locks/*.lock", ignore)
+
+
+# --- tools/efi-stage --promote (ADR-0012): the known-good USB gets the daily profile ------------------------------------
+IDENT = {"SystemProductName": "TestMac1,1", "SystemSerialNumber": "TESTSERIAL001", "MLB": "TESTMLB0000000001",
+         "SystemUUID": "11111111-2222-3333-4444-555555555555", "ROM": "a1b2c3d4e5f6"}
+CSR_GUID = "7C436110-AB2A-4BBB-A880-FE41995C9F82"
+OC_BUILD = b"\x00OpenCore REL-108-2025-06-02\x00"
+KG_KEYS = ["utc", "action", "pr", "sha_tree", "opencore_version", "previous_sha_tree", "daily_config", "profile_delta"]
+KG_HEADER = ("# Ryzentosh known-good USB EFI, written by tools/efi-stage --promote (ADR-0012). "
+             "Verify: cd EFI && shasum -a 256 -c KNOWN-GOOD.sha256")
+
+
+def oc_config(profile, timeout=5, instance=None, boot_args="keepsyms=1", ident=False):
+    dev = profile == "dev"
+    cfg = {"Kernel": {"Patch": []},
+           "Misc": {"Boot": {"Timeout": timeout, "InstanceIdentifier": "RZTEST" if dev else ""},
+                    "Security": {"ScanPolicy": 0x80103 if dev else 0x10F0103, "AllowSetDefault": not dev,
+                                 "SecureBootModel": "Disabled"},
+                    "Debug": {"AppleDebug": dev, "Target": 67 if dev else 3}},
+           "NVRAM": {"Add": {CSR_GUID: {"csr-active-config": bytes.fromhex("030a0000"), "boot-args": boot_args}}},
+           "DeviceProperties": {"Add": {"PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x0)": {"model": "x"}}},
+           "PlatformInfo": {"Generic": {}}}
+    if instance is not None:
+        cfg["Misc"]["Boot"]["InstanceIdentifier"] = instance
+    if ident:
+        gen = cfg["PlatformInfo"]["Generic"]
+        gen.update({k: v for k, v in IDENT.items() if k != "ROM"})
+        gen["ROM"] = bytes.fromhex(IDENT["ROM"])
+    return cfg
+
+
+def write_payload(oc, opencore=b"payload " + OC_BUILD, kext=b"lilu-binary"):
+    (oc / "Kexts/Lilu.kext/Contents/MacOS").mkdir(parents=True, exist_ok=True)
+    (oc / "Drivers").mkdir(exist_ok=True)
+    (oc / "OpenCore.efi").write_bytes(opencore)
+    (oc / "Kexts/Lilu.kext/Contents/MacOS/Lilu").write_bytes(kext)
+    (oc / "Drivers/OpenRuntime.efi").write_bytes(b"runtime")
+
+
+def snap(root):
+    """{relative path: bytes} of every file under root (missing root -> {})."""
+    root = Path(root)
+    return {str(f.relative_to(root)): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()} \
+        if root.exists() else {}
+
+
+class EfiPromote(EfiBase):
+    def setUp(self):
+        super().setUp()
+        self.sudo_log = self.t / "sudo.log"
+        fake_bin(self.bin, "sudo", 'echo "$@" >> %s\nexit 1\n' % self.sudo_log)
+        fake_bin(self.bin, "ocvalidate", "exit 0\n")
+        priv = self.root / ".private"
+        priv.mkdir()
+        (priv / "smbios.json").write_text(json.dumps(IDENT))
+        # The PR's tested candidate (dev profile) and its Ryzentosh-EFI release config (daily profile, no overlay).
+        self.cand = self.t / "cand/EFI/OC"
+        self.cand.mkdir(parents=True)
+        write_payload(self.cand)
+        (self.cand / "config.plist").write_bytes(plistlib.dumps(oc_config("dev")))
+        self.daily = self.root / "Ryzentosh-EFI/EFI/OC/config.plist"
+        self.daily.parent.mkdir(parents=True)
+        self.write_daily()
+        # The USB: OpenCore 1.0.8 bootstrap, the current daily tree (Timeout 10), old KNOWN-GOOD files.
+        uefi = self.usb / "EFI"
+        (uefi / "BOOT").mkdir(parents=True)
+        (uefi / "BOOT/BOOTx64.efi").write_bytes(b"bootstrap " + OC_BUILD)
+        (uefi / "OC").mkdir()
+        write_payload(uefi / "OC", opencore=b"old-usb " + OC_BUILD, kext=b"old-lilu")
+        (uefi / "OC/config.plist").write_bytes(plistlib.dumps(oc_config("daily", timeout=10, ident=True)))
+        (uefi / "KNOWN-GOOD.txt").write_text("old known-good\n")
+        (uefi / "KNOWN-GOOD.sha256").write_text("old manifest\n")
+        self.acquire()
+        p = self.stage_cmd(str(self.cand), "--apply", "--pr", PR, "--no-kernel-patches")
+        self.assertEqual(p.returncode, 0, p.stderr + p.stdout)
+        self.usb_before = snap(self.usb)
+
+    def write_daily(self, **kw):
+        self.daily.write_bytes(plistlib.dumps(oc_config("daily", **kw)))
+
+    def promote(self, *extra, apply=True, daily=True, **kw):
+        args = ["--promote", "--pr", PR] + (["--daily-config", str(self.daily), "--no-kernel-patches"] if daily else [])
+        return self.stage_cmd(*(args + (["--apply"] if apply else []) + list(extra)), **kw)
+
+    def usb_cfg(self, name="OC"):
+        return plistlib.loads((self.usb / "EFI" / name / "config.plist").read_bytes())
+
+    def out(self, p):
+        return p.stdout + p.stderr
+
+    def assert_refused(self, p, *needles):
+        self.assertNotEqual(p.returncode, 0, self.out(p))
+        for n in needles:
+            self.assertIn(n, self.out(p))
+        self.assertEqual(snap(self.usb), self.usb_before)  # nothing on the USB changed
+        self.assertFalse(list((self.root / "staging").glob("promote-*")))  # the identity-bearing work copy is gone
+
+    def before(self, name):
+        """The snapshot of USB EFI/<name> taken before the action, keyed like snap(EFI/<name>)."""
+        pre = "EFI/%s/" % name
+        return {k[len(pre):]: v for k, v in self.usb_before.items() if k.startswith(pre)}
+
+    def history_entries(self):
+        return [json.loads(l) for l in self.history().splitlines()]
+
+    # 1 -----------------------------------------------------------------------------------------------------------------
+    def test_01_happy_path_dry_run_then_apply(self):
+        esp_before, lock_before = snap(self.esp), self.lock.read_text()
+        dry = self.promote(apply=False)
+        self.assertEqual(dry.returncode, 0, self.out(dry))
+        for s in ("diff of the new USB tree vs USB EFI/OC:", " ~ OpenCore.efi", " ~ config.plist",
+                  " ~ Kexts/Lilu.kext/Contents/MacOS/Lilu", "* Misc/Boot/Timeout: 5 | 10 | 5",
+                  "Misc/Boot/InstanceIdentifier: \"RZTEST\" | \"\" | \"\"", "identity equal to the USB's: yes",
+                  "OpenCore.efi (new tree): 1.0.8; USB bootstrap EFI/BOOT/BOOTx64.efi: 1.0.8", "USB free space:",
+                  "ocvalidate: OK", "daily config: Ryzentosh-EFI/EFI/OC/config.plist", "DRY RUN: --apply would pass"):
+            self.assertIn(s, dry.stdout)
+        self.assertNotIn("NOTE: this changes SIP", dry.stdout)
+        self.assertEqual(snap(self.usb), self.usb_before)
+        self.assertFalse(list((self.root / "temp/efi-dryrun").glob("promote-*")))
+        self.assertFalse(self.sudo_log.exists())  # an already mounted USB (FSKit) is used as it is, never remounted
+
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("The EFI lock stays held", p.stdout)
+        uefi = self.usb / "EFI"
+        self.assertEqual(sorted(x.name for x in uefi.iterdir()),
+                         ["BOOT", "KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC", "OC.prev"])  # no OC.new, no .tmp
+        old_oc = self.before("OC")
+        self.assertEqual(snap(uefi / "OC.prev"), old_oc)
+        internal, new = snap(self.esp / "EFI/OC"), snap(uefi / "OC")
+        self.assertEqual(sorted(internal), sorted(new))
+        for k in internal:  # the payload is the tested bytes; only config.plist carries the daily profile
+            if k != "config.plist":
+                self.assertEqual(new[k], internal[k], k)
+        self.assertEqual(self.usb_cfg(), oc_config("daily", ident=True))
+        self.assertEqual(snap(uefi / "BOOT"), self.before("BOOT"))
+        # KNOWN-GOOD.sha256: sorted `<hex>  OC/<relpath>` lines, checkable with shasum -c from EFI/
+        manifest = (uefi / "KNOWN-GOOD.sha256").read_text()
+        want = "".join("%s  OC/%s\n" % (hashlib.sha256(new[k]).hexdigest(), k) for k in sorted(new))
+        self.assertEqual(manifest, want)
+        checker = shutil.which("sha256sum") or shutil.which("shasum")
+        if checker:
+            cmd = [checker, "-c", "KNOWN-GOOD.sha256"] if checker.endswith("sha256sum") else \
+                [checker, "-a", "256", "-c", "KNOWN-GOOD.sha256"]
+            c = subprocess.run(cmd, cwd=str(uefi), capture_output=True, text=True)
+            self.assertEqual(c.returncode, 0, c.stdout + c.stderr)
+        sha_tree = hashlib.sha256(manifest.encode()).hexdigest()
+        prev_manifest = "".join("%s  OC/%s\n" % (hashlib.sha256(old_oc[k]).hexdigest(), k) for k in sorted(old_oc))
+        txt = (uefi / "KNOWN-GOOD.txt").read_text().splitlines()
+        self.assertEqual(txt[0], KG_HEADER)
+        kv = dict(l.split(": ", 1) for l in txt[1:])
+        self.assertEqual([l.split(": ", 1)[0] for l in txt[1:]], KG_KEYS)
+        self.assertRegex(kv["utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual((kv["action"], kv["pr"], kv["sha_tree"], kv["opencore_version"], kv["previous_sha_tree"],
+                          kv["daily_config"], kv["profile_delta"]),
+                         ("promote", PR, sha_tree, "1.0.8", hashlib.sha256(prev_manifest.encode()).hexdigest(),
+                          "Ryzentosh-EFI/EFI/OC/config.plist", '{"Misc/Boot/Timeout": [10, 5]}'))
+        # history: the stage entry carries the tree hash; the promote entry has exactly the ADR-0012 shape
+        hist = self.history_entries()
+        stage = [e for e in hist if e.get("action") == "stage"][-1]
+        self.assertEqual((stage["pr"], stage["sha_tree"]),
+                         (PR, hashlib.sha256("".join("%s  OC/%s\n" % (hashlib.sha256(internal[k]).hexdigest(), k)
+                                                     for k in sorted(internal)).encode()).hexdigest()))
+        self.assertRegex(stage["utc"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        rec = hist[-1]
+        self.assertEqual(sorted(rec), sorted(["utc", "action", "pr", "sha_tree_internal", "sha_tree_usb_new",
+                                              "sha_tree_usb_prev", "daily_config", "profile_delta", "backup",
+                                              "known_good"]))
+        self.assertEqual((rec["action"], rec["pr"], rec["sha_tree_internal"], rec["sha_tree_usb_new"],
+                          rec["sha_tree_usb_prev"], rec["daily_config"], rec["profile_delta"], rec["known_good"]),
+                         ("promote", PR, stage["sha_tree"], sha_tree, kv["previous_sha_tree"],
+                          "Ryzentosh-EFI/EFI/OC/config.plist", {"Misc/Boot/Timeout": [10, 5]}, "written"))
+        self.assertRegex(rec["backup"], r"^backups-local/usb-known-good/\d{8}T\d{6}Z$")
+        backup = snap(self.root / rec["backup"])
+        self.assertEqual(backup, {k[4:]: v for k, v in self.usb_before.items() if not k.startswith("EFI/BOOT/")})
+        # promote never touches the internal ESP, the marker or the lock; the work copy is gone
+        self.assertEqual(snap(self.esp), esp_before)
+        self.assertEqual(self.lock.read_text(), lock_before)
+        self.assertFalse(list((self.root / "staging").glob("promote-*")))
+
+    # 2-5 ---------------------------------------------------------------------------------------------------------------
+    def test_02_usb_not_attached_or_helper_fails(self):
+        self.usb_mount = self.t / "no-usb"
+        for apply in (True, False):
+            p = self.promote(apply=apply)
+            self.assert_refused(p, "not attached or could not be mounted")
+        self.assertIn("/usr/local/libexec/ryzentosh-priv mount usb", self.sudo_log.read_text())  # the existing verb
+        self.assertFalse(self.usb_mount.exists())
+
+    def test_03_wrong_usb_volume_uuid(self):
+        self.write_diskutil(usb_uuid=ZERO_UUID)
+        for args in ((), ("--rollback",)):
+            p = self.promote(*args, daily=not args)
+            self.assert_refused(p, "is not the known-good USB (volume UUID %s not found)" % USB_UUID)
+
+    def test_03b_disk_partition_uuid_label_is_accepted(self):
+        self.write_diskutil(esp_label="Disk / Partition UUID")  # the label of current macOS diskutil
+        p = self.promote(apply=False)
+        self.assertEqual(p.returncode, 0, self.out(p))
+
+    def test_04_second_volume_mount_point_mismatch(self):
+        self.write_diskutil(usb_mount="%s 1" % self.usb)  # a second "BIOS" volume mounted at /Volumes/BIOS 1
+        p = self.promote()
+        self.assert_refused(p, "is not the mount point of the known-good USB")
+
+    def test_05_internal_partition_uuid_wrong(self):
+        self.write_diskutil(esp_uuid=ZERO_UUID)
+        p = self.promote()
+        self.assert_refused(p, "is not the internal ESP")
+
+    # 6-9 ---------------------------------------------------------------------------------------------------------------
+    def test_06_worktree_copy_and_cwd(self):
+        p = self.promote(cwd=self.t / "wt", base=self.t / "wt")
+        self.assert_refused(p, "worktree copy")
+        p = self.promote(cwd=self.t)
+        self.assert_refused(p, "run from the control-plane main checkout")
+
+    def test_07_lock_gate_apply_refuses_dry_run_still_runs(self):
+        self.lock.unlink()
+        p = self.promote()
+        self.assert_refused(p, "EFI lock not held")
+        dry = self.promote(apply=False)
+        self.assertEqual(dry.returncode, 1)
+        for s in ("diff of the new USB tree", "profile keys", "--apply would refuse", "EFI lock not held"):
+            self.assertIn(s, dry.stdout)
+        self.assertEqual(snap(self.usb), self.usb_before)
+        self.write_local_lock(self.lock, OTHER)
+        self.assert_refused(self.promote(), "held for %s" % OTHER)
+
+    def test_08_marker_gate(self):
+        cases = ((lambda: self.marker.unlink(), "no ESP lock marker"),
+                 (lambda: self.write_marker(OTHER), "marker names %s" % OTHER),
+                 (lambda: self.marker.write_text("{not json"), "corrupt"),
+                 (lambda: self.write_marker(PR, state="rolled-back"), "says rolled-back: restage first"))
+        for make, needle in cases:
+            with self.subTest(needle):
+                make()
+                self.assert_refused(self.promote(), needle)
+                self.write_marker(PR)
+
+    def test_09_internal_tree_must_be_the_last_staged_one(self):
+        (self.esp / "EFI/OC/Drivers/OpenRuntime.efi").write_bytes(b"changed after staging")
+        self.assert_refused(self.promote(), "is not the tree last staged for", "restage first")
+        (self.esp / "EFI/OC/Drivers/OpenRuntime.efi").write_bytes(b"runtime")
+        log = self.root / ".agents/state/local/efi-history.jsonl"
+        lines = [json.loads(l) for l in log.read_text().splitlines()]
+        for e in lines:
+            e.pop("sha_tree", None)  # a stage entry from before ADR-0012
+        log.write_text("".join(json.dumps(e) + "\n" for e in lines))
+        self.assert_refused(self.promote(), "has no sha_tree", "restage first")
+        log.write_text('{"ts": "frozen"}\n')
+        self.assert_refused(self.promote(), "no stage entry for", "restage first")
+
+    # 10-14 -------------------------------------------------------------------------------------------------------------
+    def test_10_payload_byte_differs(self):
+        patch = ("orig = shutil.copytree\n"
+                 "def ct(src, dst, *a, **k):\n    r = orig(src, dst, *a, **k)\n"
+                 "    if 'promote-' in str(dst) and str(dst).endswith('/OC'):\n"
+                 "        open(str(dst) + '/Kexts/Lilu.kext/Contents/MacOS/Lilu', 'wb').write(b'flipped')\n"
+                 "    return r\n"
+                 "shutil.copytree = ct\n")
+        p = self.patched(patch, "efi-stage", "--promote", "--pr", PR, "--daily-config", str(self.daily),
+                         "--no-kernel-patches", "--apply")
+        self.assert_refused(p, "payload differs from the tested internal EFI/OC: Kexts/Lilu.kext/Contents/MacOS/Lilu")
+
+    def test_11_daily_config_differs_outside_profile_keys(self):
+        self.write_daily(boot_args="debug=0x100 secret-looking-value-x9")
+        p = self.promote()
+        self.assert_refused(p, "outside PROFILE_KEYS at: NVRAM/Add/%s/boot-args" % CSR_GUID)
+        self.assertNotIn("secret-looking-value-x9", self.out(p))  # names only, never values
+        cfg = oc_config("daily")
+        cfg["Kernel"]["Patch"] = [{"Comment": "extra", "Find": b"\x01", "Replace": b"\x02"}]
+        cfg["DeviceProperties"]["Add"]["PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x0)"]["model"] = "y"
+        self.daily.write_bytes(plistlib.dumps(cfg))
+        p = self.promote()
+        self.assert_refused(p, "Kernel/Patch", "DeviceProperties/Add/PciRoot(0x0)/Pci(0x8,0x1)/Pci(0x0,0x0)/model")
+
+    def test_12_instance_identifier_must_equal_the_usbs(self):
+        self.write_daily(instance="RZTEST")
+        self.assert_refused(self.promote(), 'InstanceIdentifier "RZTEST" differs from the USB\'s current ""')
+        # without --daily-config the internal (dev, RZTEST) config is used: refused the same way
+        p = self.promote(daily=False)
+        self.assert_refused(p, 'InstanceIdentifier "RZTEST"', "daily config: internal")
+
+    def test_13_identity_differs_names_only_never_values(self):
+        cfg = oc_config("daily", timeout=10, ident=True)
+        usb_vals = {"SystemSerialNumber": "USBSERIAL0099", "MLB": "USBMLB000000000099"}
+        cfg["PlatformInfo"]["Generic"].update(usb_vals)
+        (self.usb / "EFI/OC/config.plist").write_bytes(plistlib.dumps(cfg))
+        self.usb_before = snap(self.usb)
+        for apply in (False, True):
+            p = self.promote(apply=apply)
+            self.assert_refused(p, "identity equal to the USB's: no (differs: SystemSerialNumber, MLB)",
+                                "SMBIOS identity differs from the USB's at SystemSerialNumber, MLB (values not shown)")
+            for v in list(IDENT.values()) + list(usb_vals.values()):
+                self.assertNotIn(v, self.out(p))
+
+    def test_13b_no_identity_value_in_output_known_good_or_history(self):
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        texts = {"stdout": p.stdout, "stderr": p.stderr, "KNOWN-GOOD.txt": (self.usb / "EFI/KNOWN-GOOD.txt").read_text(),
+                 "history": self.history()}
+        for name, text in texts.items():
+            for v in IDENT.values():
+                self.assertNotIn(v, text, name)
+            self.assertNotIn(str(Path.home()), text, name)
+        self.assertIn(IDENT["SystemSerialNumber"], self.usb_cfg()["PlatformInfo"]["Generic"]["SystemSerialNumber"])
+
+    def test_14_usb_oc_missing(self):
+        shutil.rmtree(str(self.usb / "EFI/OC"))
+        self.usb_before = snap(self.usb)
+        self.assert_refused(self.promote(), "the USB has no EFI/OC")
+
+    # 15-18 -------------------------------------------------------------------------------------------------------------
+    def test_15_leftover_oc_new_is_removed_and_reported(self):
+        (self.usb / "EFI/OC.new").mkdir()
+        (self.usb / "EFI/OC.new/half-copied").write_text("x")
+        dry = self.promote(apply=False)
+        self.assertIn("leftover EFI/OC.new on the USB: will be removed", dry.stdout)
+        self.assertTrue((self.usb / "EFI/OC.new/half-copied").exists())  # a dry run removes nothing
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("removed a leftover EFI/OC.new", p.stdout)
+        self.assertFalse((self.usb / "EFI/OC.new").exists())
+        self.assertNotIn("half-copied", (self.usb / "EFI/KNOWN-GOOD.sha256").read_text())
+
+    def test_16_copy_failure_leaves_oc_intact_and_no_oc_new(self):
+        patch = ("orig = shutil.copytree\n"
+                 "def ct(src, dst, *a, **k):\n    r = orig(src, dst, *a, **k)\n"
+                 "    if str(dst).endswith('OC.new'):\n        raise OSError('simulated copy failure')\n"
+                 "    return r\n"
+                 "shutil.copytree = ct\n")
+        p = self.patched(patch, "efi-stage", "--promote", "--pr", PR, "--daily-config", str(self.daily),
+                         "--no-kernel-patches", "--apply")
+        self.assert_refused(p, "simulated copy failure", "EFI/OC untouched, EFI/OC.new removed")
+
+    def test_16b_failed_final_rename_restores_oc(self):
+        patch = ("import os\norig = os.rename\n"
+                 "def rn(a, b):\n    if a.endswith('OC.new'):\n        raise OSError('simulated rename failure')\n"
+                 "    return orig(a, b)\n"
+                 "os.rename = rn\n")
+        p = self.patched(patch, "efi-stage", "--promote", "--pr", PR, "--daily-config", str(self.daily),
+                         "--no-kernel-patches", "--apply")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("EFI/OC was renamed back from EFI/OC.prev", p.stderr)
+        self.assertEqual(snap(self.usb / "EFI/OC"), self.before("OC"))
+        self.assertFalse((self.usb / "EFI/OC.new").exists())
+
+    def test_17_insufficient_free_space(self):
+        patch = ("import collections\nU = collections.namedtuple('U', 'total used free')\n"
+                 "shutil.disk_usage = lambda p: U(100, 90, 10)\n")
+        p = self.patched(patch, "efi-stage", "--promote", "--pr", PR, "--daily-config", str(self.daily),
+                         "--no-kernel-patches", "--apply")
+        self.assert_refused(p, "not enough free space on the USB")
+
+    def test_18_bootstrap_version_mismatch_warns_only(self):
+        (self.usb / "EFI/BOOT/BOOTx64.efi").write_bytes(b"bootstrap \x00REL-107-2024-12-02\x00")
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("WARNING: OpenCore 1.0.8 differs from the USB bootstrap 1.0.7", p.stdout)
+        self.assertEqual((self.usb / "EFI/BOOT/BOOTx64.efi").read_bytes(), b"bootstrap \x00REL-107-2024-12-02\x00")
+        (self.usb / "EFI/BOOT/BOOTx64.efi").write_bytes(b"no version here")
+        dry = self.promote(apply=False)
+        self.assertIn("USB bootstrap EFI/BOOT/BOOTx64.efi: unknown", dry.stdout)
+        self.assertNotIn("WARNING", dry.stdout)
+
+    # 19-20 -------------------------------------------------------------------------------------------------------------
+    def test_19_promote_rollback(self):
+        self.assertEqual(self.promote().returncode, 0)
+        uefi = self.usb / "EFI"
+        promoted, old = snap(uefi / "OC"), snap(uefi / "OC.prev")
+        esp_before = snap(self.esp)
+        dry = self.stage_cmd("--promote", "--rollback", "--pr", PR)
+        self.assertEqual(dry.returncode, 0, self.out(dry))
+        self.assertIn("EFI/OC.prev is the tree the last promote of %s replaced" % PR, dry.stdout)
+        self.assertEqual(snap(uefi / "OC"), promoted)
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR_SHORT)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertEqual(snap(uefi / "OC"), old)
+        self.assertEqual(snap(uefi / "OC.bad"), promoted)
+        self.assertFalse((uefi / "OC.prev").exists())
+        self.assertEqual(snap(self.esp), esp_before)  # the internal ESP and its marker are untouched
+        manifest = (uefi / "KNOWN-GOOD.sha256").read_text()
+        self.assertEqual(manifest, "".join("%s  OC/%s\n" % (hashlib.sha256(old[k]).hexdigest(), k) for k in sorted(old)))
+        txt = (uefi / "KNOWN-GOOD.txt").read_text().splitlines()
+        kv = dict(l.split(": ", 1) for l in txt[1:])
+        self.assertEqual([l.split(": ", 1)[0] for l in txt[1:]], KG_KEYS + ["note"])
+        self.assertEqual((kv["action"], kv["sha_tree"], kv["note"]),
+                         ("promote-rollback", hashlib.sha256(manifest.encode()).hexdigest(),
+                          "restored by rollback of promote for %s" % PR_SHORT))
+        rec = self.history_entries()[-1]
+        self.assertEqual(sorted(rec), ["action", "known_good", "pr", "sha_tree_usb_bad", "sha_tree_usb_restored", "utc"])
+        self.assertEqual((rec["action"], rec["known_good"], rec["sha_tree_usb_restored"]),
+                         ("promote-rollback", "written", kv["sha_tree"]))
+        # a second rollback: refused by history even if an OC.prev reappears; refused without OC.prev anyway
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assertIn("no EFI/OC.prev to roll back to", p.stderr)
+        shutil.copytree(str(uefi / "OC"), str(uefi / "OC.prev"))
+        self.usb_before = snap(self.usb)
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR)
+        self.assert_refused(p, "already a rollback")
+        self.assertEqual(snap(uefi / "OC.bad"), promoted)
+
+    def test_19b_promote_rollback_gates(self):
+        self.assert_refused(self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR),
+                            "no EFI/OC.prev to roll back to")
+        shutil.copytree(str(self.usb / "EFI/OC"), str(self.usb / "EFI/OC.prev"))
+        self.usb_before = snap(self.usb)
+        self.write_marker(OTHER)
+        self.assert_refused(self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR), "marker names")
+        p = self.stage_cmd("--promote", "--rollback", "--apply", "--pr", PR, "--daily-config", str(self.daily))
+        self.assert_refused(p, "takes no --daily-config")
+
+    def test_20_siblings_never_in_a_hash_or_copy(self):
+        for vol in (self.esp, self.usb):
+            for sib in ("OC.bad", "OC.new", "OC.lock.d"):
+                (vol / "EFI" / sib).mkdir(exist_ok=True)
+                (vol / "EFI" / sib / "sibling-file").write_text("sibling")
+        (self.usb / "EFI/OC.lock").write_text("not a USB file")
+        self.usb_before = snap(self.usb)
+        p = self.promote()
+        self.assertEqual(p.returncode, 0, self.out(p))
+        uefi = self.usb / "EFI"
+        manifest = (uefi / "KNOWN-GOOD.sha256").read_text()
+        self.assertNotIn("sibling", manifest)
+        self.assertTrue(all(l.split("  ", 1)[1].startswith("OC/") for l in manifest.splitlines()))
+        for tree in (uefi / "OC", uefi / "OC.prev"):
+            self.assertFalse([f for f in tree.rglob("*") if "sibling" in f.name or f.name.startswith("OC.")])
+        self.assertEqual(snap(uefi / "OC.bad"), {"sibling-file": b"sibling"})  # untouched by a promote
+        self.assertEqual((uefi / "OC.lock").read_text(), "not a USB file")
+        backup = self.root / self.history_entries()[-1]["backup"]
+        self.assertEqual(sorted(x.name for x in backup.iterdir()), ["KNOWN-GOOD.sha256", "KNOWN-GOOD.txt", "OC"])
+
+    def test_promote_flag_combinations(self):
+        for args, needle in ((["--promote", "--pr", PR, str(self.cand)], "takes no a candidate directory"),
+                             (["--promote", "--pr", PR, "--install", "dev"], "takes no --install"),
+                             (["--promote", "--pr", PR, "--accept-issues", "x"], "takes no --accept-issues"),
+                             (["--promote", "--pr", PR, "--no-kernel-patches"], "--daily-config only"),
+                             (["--promote", "--apply"], "--promote needs --pr"),
+                             (["--daily-config", str(self.daily)], "--daily-config goes with --promote only")):
+            with self.subTest(args):
+                self.assert_refused(self.stage_cmd(*args), needle)
+
+    def test_ocvalidate_missing_or_failing_refuses(self):
+        (self.bin / "ocvalidate").unlink()
+        if shutil.which("ocvalidate", path=env()["PATH"]):
+            self.skipTest("a real ocvalidate is on PATH")
+        self.assert_refused(self.promote(), "ocvalidate not found")
+        fake_bin(self.bin, "ocvalidate", "echo 'SystemSerialNumber %s is borked'\nexit 1\n" % IDENT["SystemSerialNumber"])
+        p = self.promote()
+        self.assert_refused(p, "ocvalidate reported issues")
+        self.assertIn("<identity> is borked", p.stdout)
+        self.assertNotIn(IDENT["SystemSerialNumber"], self.out(p))
+
+    def test_sip_change_is_reported(self):
+        cfg = oc_config("daily")
+        cfg["NVRAM"]["Add"][CSR_GUID]["csr-active-config"] = bytes(4)
+        self.daily.write_bytes(plistlib.dumps(cfg))
+        p = self.promote(apply=False)
+        self.assertEqual(p.returncode, 0, self.out(p))
+        self.assertIn("NOTE: this changes SIP", p.stdout)
+        self.assertIn("* NVRAM/Add/%s/csr-active-config: <030a0000> | <030a0000> | <00000000>" % CSR_GUID, p.stdout)
 
 
 if __name__ == "__main__":

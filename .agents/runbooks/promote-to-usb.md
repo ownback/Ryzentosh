@@ -1,0 +1,25 @@
+# Runbook: promote a tested candidate to the USB known-good (ADR-0012)
+
+For the PR thread's tester or developer (sonnet or above) whose session holds the EFI lock, on the dev install's
+control-plane **main checkout** on the Mac. Boot roles: internal `EFI/OC` is BIOS boot #1 (dev EFI, dev install); the
+daily install boots from the USB only via F8. The USB always gets the **daily** profile, never the dev profile.
+
+## Sequence
+1. PR X's candidate (dev profile) is staged on internal with `tools/efi-stage <OC> --apply --pr X`, booted and tested as usual (`booted_from: internal`). The lock stays held for X. A stage from before ADR-0012 has no `sha_tree` in its history entry: restage first.
+2. Dry run, from the clone root:
+   `tools/efi-stage --promote --pr X --daily-config <Ryzentosh-EFI checkout at X's commit>/EFI/OC/config.plist`
+   (add `--kernel-patches PATH` or `--no-kernel-patches` exactly as the stage did). Review the per-file diff, the profile table (internal tested | USB now | USB new), "identity equal to the USB's", the OpenCore and bootstrap versions, the free space and the refusal list. It writes nothing to the USB.
+3. Ask the owner first (one precise request) if the dry run prints the SIP/SecureBootModel note (a new SIP change on the daily install) or the bootstrap-version warning. Any refusal: fix the cause (never work around it) and rerun the dry run.
+4. `tools/efi-stage --promote --pr X --daily-config <same plist> --apply`. It backs up the USB tree to `backups-local/usb-known-good/<UTC>/`, writes `EFI/OC` (previous tree in `EFI/OC.prev`) and `EFI/KNOWN-GOOD.*`, and records a `promote` history entry. It never touches `EFI/BOOT` and **does not release the lock**.
+5. One owner request: F8 → USB, boot the daily install, confirm. The daily clone's boot report must say `booted_from: usb` with no flags.
+6. Confirmed: a session of X releases the lock (`tools/efi-lock release --pr X`), the developer tags Ryzentosh-EFI and updates COMPATIBILITY_MATRIX, and the PR thread records the promotion in the control-plane `docs/LLMs/STATE.md` through a control-plane PR.
+
+## USB rollback (the daily boot from the new USB tree failed)
+1. The owner reboots without F8: internal (boot #1) brings up the dev install.
+2. A session of X, in the dev clone's root: `tools/efi-stage --promote --rollback --pr X` (dry run: shows both tree hashes and whether `EFI/OC.prev` is the tree the promote replaced), then `tools/efi-stage --promote --rollback --apply --pr X`. It moves the failed tree to `EFI/OC.bad`, restores `EFI/OC.prev` to `EFI/OC`, verifies it, regenerates `KNOWN-GOOD.*` and records a `promote-rollback` entry. It needs the ESP marker for X in state `held` and the USB `EFI/OC.prev`; a second rollback is refused.
+3. One owner request: F8 → USB to confirm the old daily boots. Then a session of X releases the lock and marks the promotion failed on the PR.
+
+## Failure messages
+Every failure prints what the USB now holds and the next command. "EFI/OC untouched": fix and rerun. "renamed back from EFI/OC.prev": the old tree is in place; fix and rerun. "does not match the promoted tree after the swap": run the USB rollback above. "OWNER STEP": the USB has no `EFI/OC`; stop and send the owner the printed request (rename `EFI/OC.prev` back, or copy from the printed backup path) before anyone presses F8. Never write the USB by hand.
+
+Privacy: the tool prints identity key names only; `KNOWN-GOOD.txt` and history hold no identity values or home paths. Never paste `backups-local/usb-known-good/` contents anywhere.

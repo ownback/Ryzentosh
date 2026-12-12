@@ -512,6 +512,23 @@ class GuardPaths(unittest.TestCase):
                 p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash(cmd)))
                 self.assertEqual(p.returncode, 0, p.stderr)
 
+    def test_promote_tool_allowed_direct_usb_copy_blocked(self):
+        # ADR-0012: the USB is written only in-process by tools/efi-stage --promote; the guard logic is unchanged.
+        for cmd in ("tools/efi-stage --promote --pr O/R#1",
+                    "tools/efi-stage --promote --pr O/R#1 --apply",
+                    "tools/efi-stage --promote --pr O/R#1 --daily-config ../Ryzentosh-EFI/EFI/OC/config.plist --apply",
+                    "tools/efi-stage --promote --rollback --apply --pr O/R#1"):
+            with self.subTest(cmd):
+                p = run([PY, str(HOOK)], REPO, inp=json.dumps(bash(cmd)))
+                self.assertEqual(p.returncode, 0, p.stderr)
+        for inp in (bash("cp -R x /Volumes/BIOS/EFI/OC"), bash("cp -R x /run/media/someone/BIOS/EFI/OC"),
+                    write("/Volumes/BIOS/EFI/KNOWN-GOOD.txt")):
+            p = run([PY, str(HOOK)], REPO, inp=json.dumps(inp))
+            self.assertEqual(p.returncode, 2, inp)
+            self.assertIn("known-good USB", p.stderr)
+            self.assertIn("only through tools/efi-stage --promote", p.stderr)
+            self.assertNotIn("until a", p.stderr)
+
     def test_messages_point_to_policy(self):
         p = run([PY, str(HOOK)], REPO, inp=json.dumps(write("/Volumes/BIOS/EFI/OC/config.plist")))
         self.assertIn("efi-and-boot.md", p.stderr)
